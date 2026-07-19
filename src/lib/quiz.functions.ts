@@ -190,6 +190,29 @@ export const deleteVideo = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+// For extension-captured videos: verify ownership + transcript presence so the
+// dashboard can jump straight to question + tag generation without re-fetching.
+export const prepareExistingVideo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ video_id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: video } = await supabase
+      .from("videos")
+      .select("id, user_id, title, transcript")
+      .eq("id", data.video_id)
+      .maybeSingle();
+    if (!video || video.user_id !== userId) throw new Error("Video not found");
+    if (!video.transcript || video.transcript.trim().length < 20) {
+      throw new Error("This video has no transcript on file. Re-capture it from the extension.");
+    }
+    return {
+      video_id: video.id,
+      title: video.title,
+      transcript_length: video.transcript.length,
+    };
+  });
+
 // Step 2: generate + insert MCQ questions for a video. Clears any prior questions
 // on that video first so re-runs regenerate cleanly.
 export const generateQuestions = createServerFn({ method: "POST" })

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>YouTube University</title>
+  </head>
+  <body>
+    <header>
+      <h1>YouTube University</h1>
+    </header>
+
+    <!-- Shown when config.js still has placeholder credentials. -->
+    <section id="view-unconfigured" hidden>
+      <p class="msg msg-error">
+        Not configured yet. Add your Supabase URL and anon key to
+        <code>config.js</code>, then reload the extension.
+      </p>
+    </section>
+
+    <!-- Login. -->
+    <section id="view-auth" hidden>
+      <p class="hint">Log in with your YouTube University account.</p>
+      <form id="login-form">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required />
+
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required />
+
+        <button type="submit" id="login-btn" class="primary">Log in</button>
+      </form>
+      <p id="auth-status" class="msg" hidden></p>
+    </section>
+
+    <!-- Capture. -->
+    <section id="view-capture" hidden>
+      <p class="account">
+        <span id="account-email"></span>
+        <button id="logout-btn" class="link">Log out</button>
+      </p>
+
+      <button id="capture-btn" class="primary">Capture this video</button>
+
+      <p id="status" class="msg msg-idle">Ready.</p>
+
+      <div id="result" hidden>
+        <p class="result-title" id="result-title"></p>
+        <p class="result-meta" id="result-meta"></p>
+        <a id="app-link" class="app-button" href="#" target="_blank" rel="noopener noreferrer">
+          View quiz progress →
+        </a>
+      </div>
+    </section>
+
+    <script src="../config.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
