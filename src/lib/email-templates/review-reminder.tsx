@@ -21,9 +21,7 @@ interface Props {
 const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = 'https://youtube-recall.lovable.app/review' }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>
-      {dueCount} card{dueCount === 1 ? '' : 's'} waiting — a quick review keeps it in memory.
-    </Preview>
+        <Preview>{`${dueCount} card${dueCount === 1 ? '' : 's'} waiting — a quick review keeps it in memory.`}</Preview>
     <Body style={main}>
       <Container style={container}>
         <Heading style={h1}>Time to review 🧠</Heading>
