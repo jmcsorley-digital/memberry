@@ -85,36 +85,45 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          current_streak: number
           first_name: string | null
           last_name: string | null
           last_reviewed_on: string | null
+          longest_streak: number
           reminder_enabled: boolean
           reminder_hour: number
           review_cadence_days: number
+          streak_last_day: string | null
           timezone: string
           updated_at: string
           user_id: string
         }
         Insert: {
           created_at?: string
+          current_streak?: number
           first_name?: string | null
           last_name?: string | null
           last_reviewed_on?: string | null
+          longest_streak?: number
           reminder_enabled?: boolean
           reminder_hour?: number
           review_cadence_days?: number
+          streak_last_day?: string | null
           timezone?: string
           updated_at?: string
           user_id: string
         }
         Update: {
           created_at?: string
+          current_streak?: number
           first_name?: string | null
           last_name?: string | null
           last_reviewed_on?: string | null
+          longest_streak?: number
           reminder_enabled?: boolean
           reminder_hour?: number
           review_cadence_days?: number
+          streak_last_day?: string | null
           timezone?: string
           updated_at?: string
           user_id?: string
