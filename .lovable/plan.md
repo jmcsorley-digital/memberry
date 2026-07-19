@@ -1,80 +1,35 @@
-## Layout overhaul + streak gamification
+## Sidebar + topbar cleanup
 
-Restructure the authenticated shell into a sidebar + top bar, add a "Library" hub, and introduce a review-streak feature.
+Four small chrome tweaks. No backend work.
 
-### 1. New authenticated shell (`src/routes/_authenticated/route.tsx`)
+### 1. Remove "Account" group from the sidebar
+In `src/components/app-sidebar.tsx`, drop the `account` array and its `renderGroup("Account", account)` call. Settings stays reachable from the avatar dropdown in the topbar ("Account & reminders").
 
-Replace the current single header with a two-part chrome using shadcn `Sidebar`:
+### 2. Remove the streak pill from the topbar
+In `src/components/app-topbar.tsx`, delete the streak `Tooltip` block (the flame pill). Keep the profile fetch as-is for now — the avatar/initials still use it — just stop rendering the pill. The dashboard streak card is unaffected.
 
-```text
-┌─────────────┬─────────────────────────────────────────────┐
-│             │  Dashboard                     [+ Add video]│
-│  Sidebar    │  Turn what you watch into what you remember │
-│             │  [🔔] [🔥 9] [Avatar ▾]                     │
-│             ├─────────────────────────────────────────────┤
-│             │  <Outlet />                                 │
-└─────────────┴─────────────────────────────────────────────┘
-```
+### 3. Move the sidebar collapse trigger into the sidebar footer
+- Remove `<SidebarTrigger />` from the topbar (`app-topbar.tsx`).
+- Add a `SidebarFooter` to `app-sidebar.tsx` containing two icon buttons side by side:
+  - Sidebar collapse toggle (`SidebarTrigger` with the panel icon).
+  - Light/dark theme toggle (sun/moon icon).
+- When the sidebar is collapsed, the two buttons stack vertically so they still fit the narrow rail.
 
-**Left sidebar** (`src/components/app-sidebar.tsx`, new):
-- Group "Learn": Dashboard, Library, Review, Tags
-- Group "Tools": Suggest a question, Chrome extension
-- Group "Account": Settings
-- Collapsible to icon-only via `SidebarTrigger` in the top bar
-- Active-route highlighting via `useRouterState`
+### 4. Add a light/dark mode toggle
+No theme system exists yet, so add a minimal one:
+- New `src/components/theme-provider.tsx`: reads `localStorage` (`yu:theme`) inside `useEffect` (avoiding SSR hydration mismatch per project rules), toggles the `dark` class on `document.documentElement`, exposes `useTheme()` with `theme` and `toggle`.
+- Mount `<ThemeProvider>` inside `_authenticated/route.tsx` around the shell (auth routes are `ssr: false`, so this is safe).
+- The footer button calls `toggle()` and swaps sun/moon icons.
 
-**Top bar** (`src/components/app-topbar.tsx`, new):
-- Left: `SidebarTrigger` + dynamic H1 + supporting text (per-route, via a small `usePageHeader` map keyed by pathname; falls back to route title)
-- Right cluster:
-  - "Add YouTube video" button — opens a dialog wrapping the existing paste-URL + progress flow currently inline on the dashboard. The dashboard keeps the flow too but the button is available from any page.
-  - Streak pill: 🔥 + current streak number (grayed at 0). Tooltip shows "N-day review streak".
-  - Notification bell: placeholder with unread dot; opens a popover listing "N cards due today" and "Next review: …". No new backend now.
-  - User avatar dropdown (`DropdownMenu`): shows name/email, links to Account, Reminders, Tags, and Sign out.
+Default theme: whatever the user last picked, falling back to `prefers-color-scheme`. No settings-page control for now — just the sidebar footer button.
 
-### 2. New routes
-
-- **`/library`** (`src/routes/_authenticated/library.tsx`) — becomes the home for the video list currently on the dashboard. Same cards, delete, thumbnails, "Generate quiz" for captured videos.
-- **`/tags`** (`src/routes/_authenticated/tags.tsx`) — lists all tags for the user with video counts and a link to filter review by tag.
-- **`/suggest`** (`src/routes/_authenticated/suggest.tsx`) — pick a video, then the existing "Suggest a question" card (extracted from `videos.$id.tsx` into a reusable component). The card also stays on the per-video page.
-- **`/extension`** (`src/routes/_authenticated/extension.tsx`) — install instructions + download button (moved out of the dashboard tip line).
-
-Dashboard becomes a focused overview: greeting + streak, "Due today" card with Start review, weekly activity (small), and shortcuts. The video list moves to `/library`.
-
-### 3. Streak / gamification
-
-**Migration** (add to `public.profiles`):
-- `current_streak int not null default 0`
-- `longest_streak int not null default 0`
-- `streak_last_day date` (last day counted toward the streak)
-
-**Logic** (in `src/routes/_authenticated/review.tsx` on session complete):
-- If `streak_last_day` is today → no change.
-- Else if `streak_last_day` is yesterday → `current_streak += 1`.
-- Else → `current_streak = 1`.
-- `longest_streak = max(longest_streak, current_streak)`, set `streak_last_day = today`.
-
-**UI**:
-- Streak pill in the top bar (🔥 + number, muted when 0; "on fire" style at ≥7).
-- Dashboard streak card: current streak, longest, and 7-day dot row (green if reviewed that day, gray if not — derived from `reviews.reviewed_at`).
-- Small toast on session complete: "🔥 3-day streak!" when it increments.
-
-Milestones (visual only, no new table): 3, 7, 14, 30, 100. At each milestone the pill briefly animates and the toast text upgrades ("One week strong!").
-
-### 4. Small cleanup
-
-- Remove the header currently in `_authenticated/route.tsx` and the "Chrome extension" tip block from `dashboard.tsx` (moved to `/extension`).
-- Keep `FeedbackWidget` mounted at the shell level (unchanged).
-- Suggest-a-question card stays on the video page; the `/suggest` route reuses the same component for cross-video access.
+### Files touched
+- `src/components/app-sidebar.tsx` — remove Account group, add footer with two buttons.
+- `src/components/app-topbar.tsx` — remove SidebarTrigger and streak pill.
+- `src/components/theme-provider.tsx` — new.
+- `src/routes/_authenticated/route.tsx` — wrap shell in `ThemeProvider`.
 
 ### Out of scope
-
-- Real notifications backend (bell is a placeholder reading from existing `cards`).
-- Badges/achievements beyond streak milestones.
-- Reordering/customizing sidebar.
-
-### Technical notes
-
-- Uses shadcn `Sidebar`, `DropdownMenu`, `Dialog`, `Popover`, `Tooltip` — all already in the project.
-- Streak read: single `profiles` fetch already happening in dashboard; extend the selected columns.
-- The "Add YouTube video" dialog wraps the existing `startGeneration` + `GenerationProgress` flow — no changes to `quiz.functions.ts`.
-- Migration includes the 3 new columns plus a backfill of `current_streak = 0`. No new tables.
+- Streak logic itself (still recorded on review; still shown on dashboard card).
+- A theme picker in Settings.
+- System-preference live sync after first load.
