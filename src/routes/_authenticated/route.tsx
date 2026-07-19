@@ -4,7 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppTopbar } from "@/components/app-topbar";
-import { FeedbackWidget } from "@/components/feedback-widget";
 import { ThemeProvider } from "@/components/theme-provider";
 
 const SIDEBAR_STORAGE_KEY = "yu:sidebar";
@@ -81,7 +80,6 @@ function AuthedLayout() {
             </main>
           </SidebarInset>
         </div>
-        <FeedbackWidget />
       </SidebarProvider>
     </ThemeProvider>
   );
