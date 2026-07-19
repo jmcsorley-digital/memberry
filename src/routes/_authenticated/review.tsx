@@ -103,9 +103,39 @@ function Review() {
     await supabase.from("reviews").insert({ card_id: current.id, result });
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      await supabase
-        .from("profiles")
-        .upsert({ user_id: user.id, last_reviewed_on: todayISO() }, { onConflict: "user_id" });
+      const wasLast = queue.length === 1;
+      const today = todayISO();
+      const patch: {
+        user_id: string;
+        last_reviewed_on: string;
+        current_streak?: number;
+        longest_streak?: number;
+        streak_last_day?: string;
+      } = { user_id: user.id, last_reviewed_on: today };
+      if (wasLast) {
+        const { data: p } = await supabase
+          .from("profiles")
+          .select("current_streak, longest_streak, streak_last_day")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        const last = p?.streak_last_day ?? null;
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yStr = yesterday.toISOString().slice(0, 10);
+        let streak = p?.current_streak ?? 0;
+        if (last === today) {
+          /* already counted today */
+        } else if (last === yStr) {
+          streak += 1;
+        } else {
+          streak = 1;
+        }
+        patch.current_streak = streak;
+        patch.longest_streak = Math.max(p?.longest_streak ?? 0, streak);
+        patch.streak_last_day = today;
+      }
+      await supabase.from("profiles").upsert(patch, { onConflict: "user_id" });
+      window.dispatchEvent(new CustomEvent("yu:refresh"));
     }
     setQueue((q) => q.slice(1));
     setPicked(null);
