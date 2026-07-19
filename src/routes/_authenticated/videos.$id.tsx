@@ -8,9 +8,9 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, X, Trash2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { deleteVideo } from "@/lib/quiz.functions";
+import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags } from "@/lib/quiz.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
@@ -25,13 +25,17 @@ type Q = {
   choices: string[] | null;
   correct_index: number | null;
 };
-type V = { id: string; title: string | null; channel: string | null; youtube_url: string };
+type V = { id: string; title: string | null; channel: string | null; youtube_url: string; transcript: string | null };
 type Tag = { id: string; slug: string; label: string };
 
 function VideoPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const removeVideo = useServerFn(deleteVideo);
+  const prep = useServerFn(prepareExistingVideo);
+  const genQ = useServerFn(generateQuestions);
+  const genT = useServerFn(generateTags);
+  const [generating, setGenerating] = useState(false);
   const [video, setVideo] = useState<V | null>(null);
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
@@ -40,7 +44,7 @@ function VideoPage() {
   const load = useCallback(async () => {
     const { data: v } = await supabase
       .from("videos")
-      .select("id, title, channel, youtube_url")
+      .select("id, title, channel, youtube_url, transcript")
       .eq("id", id)
       .maybeSingle();
     setVideo(v);
@@ -106,6 +110,22 @@ function VideoPage() {
     }
   };
 
+  const runGenerate = async () => {
+    if (!video) return;
+    setGenerating(true);
+    try {
+      await prep({ data: { video_id: video.id } });
+      const q = await genQ({ data: { video_id: video.id } });
+      await genT({ data: { video_id: video.id } });
+      toast.success(`Generated ${q.count} questions.`);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Generation failed");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Link to="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -156,8 +176,18 @@ function VideoPage() {
         </p>
         <div className="mt-4 space-y-3">
           {questions.length === 0 ? (
-            <Card className="p-4 text-sm text-muted-foreground">
-              No questions yet.
+            <Card className="p-4">
+              <p className="text-sm text-muted-foreground">
+                {video?.transcript
+                  ? "This video was captured but hasn't been quizzed yet."
+                  : "No transcript on file for this video."}
+              </p>
+              {video?.transcript && (
+                <Button className="mt-3 gap-1.5" onClick={runGenerate} disabled={generating}>
+                  <Sparkles className="h-4 w-4" />
+                  {generating ? "Generating…" : "Generate quiz from transcript"}
+                </Button>
+              )}
             </Card>
           ) : (
             questions.map((q) => (
