@@ -17,7 +17,7 @@ import {
 } from "@/lib/quiz.functions";
 import { GenerationProgress, type ProgressStep } from "@/components/generation-progress";
 import { PlayCircle, Trash2, Sparkles } from "lucide-react";
-import { youtubeThumbnail } from "@/lib/sm2";
+import { youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/sm2";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — YouTube University" }] }),
@@ -45,6 +45,8 @@ function Dashboard() {
   const [url, setUrl] = useState("");
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [dueCount, setDueCount] = useState(0);
+  const [nextReviewOn, setNextReviewOn] = useState<string>(todayISO());
+  const [cadenceDays, setCadenceDays] = useState<number>(1);
   const [running, setRunning] = useState(false);
   const [steps, setSteps] = useState<ProgressStep[]>([]);
   const [pendingVideoId, setPendingVideoId] = useState<string | null>(null);
@@ -66,7 +68,18 @@ function Dashboard() {
       question_count: Array.isArray(row.questions) ? Number(row.questions[0]?.count ?? 0) : 0,
     }));
     setVideos(rows);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayISO();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("review_cadence_days, last_reviewed_on")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      const cad = prof?.review_cadence_days ?? 1;
+      setCadenceDays(cad);
+      setNextReviewOn(nextReviewDate(prof?.last_reviewed_on ?? null, cad));
+    }
     const { count } = await supabase
       .from("cards")
       .select("id", { count: "exact", head: true })
@@ -287,11 +300,18 @@ function Dashboard() {
       <section>
         <Card className="flex items-center justify-between p-4">
           <div>
-            <p className="text-sm text-muted-foreground">Due for review today</p>
+            <p className="text-sm text-muted-foreground">
+              {todayISO() >= nextReviewOn ? "Due for review today" : `Next review on ${nextReviewOn}`}
+            </p>
             <p className="text-2xl font-semibold">{dueCount}</p>
+            {todayISO() < nextReviewOn && cadenceDays > 1 && (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                On a {cadenceDays}-day cadence — change in Settings.
+              </p>
+            )}
           </div>
           <Link to="/review">
-            <Button disabled={dueCount === 0} className="gap-2">
+            <Button disabled={dueCount === 0 || todayISO() < nextReviewOn} className="gap-2">
               <PlayCircle className="h-4 w-4" /> Start review
             </Button>
           </Link>
