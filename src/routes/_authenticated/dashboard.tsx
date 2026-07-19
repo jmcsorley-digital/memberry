@@ -87,7 +87,7 @@ function Dashboard() {
     try {
       await gen({ data: { video_id: pendingVideoId, transcript: transcript.trim() } });
       toast.success("Questions generated. Open the video to review them.");
-      navigate({ to: "/_authenticated/videos/$id" as never, params: { id: pendingVideoId } as never });
+      navigate({ to: "/videos/$id", params: { id: pendingVideoId } });
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to generate");
     } finally {
