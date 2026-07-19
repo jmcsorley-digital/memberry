@@ -246,7 +246,22 @@ ${video.transcript.slice(0, 20000)}
         console.error("[generateQuestions] NoObjectGeneratedError, raw text:", error.text?.slice(0, 500));
         try {
           const parsed = JSON.parse(error.text ?? "{}");
-          mcqs = questionsSchema.parse(parsed).questions;
+          const rawArr: unknown[] = Array.isArray(parsed)
+            ? parsed
+            : Array.isArray((parsed as { questions?: unknown }).questions)
+              ? ((parsed as { questions: unknown[] }).questions)
+              : [];
+          mcqs = rawArr.map((q) => {
+            const o = q as Record<string, unknown>;
+            return {
+              question_text: String(o.question_text ?? o.question ?? ""),
+              choices: Array.isArray(o.choices) ? (o.choices as string[]) : [],
+              correct_index: Number(o.correct_index ?? 0),
+              distractor_kind: String(o.distractor_kind ?? "easy"),
+              answer: String(o.answer ?? ""),
+              talking_point: String(o.talking_point ?? ""),
+            };
+          });
         } catch {
           throw new Error("The model returned an unusable response. Try again.");
         }
