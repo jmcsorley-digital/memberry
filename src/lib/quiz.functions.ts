@@ -21,9 +21,36 @@ const questionsSchema = z.object({
   ),
 });
 
+const singleQuestionSchema = z.object({
+  question_text: z.string(),
+  choices: z.array(z.string()),
+  correct_index: z.number(),
+  distractor_kind: z.string(),
+  answer: z.string(),
+  talking_point: z.string(),
+});
+
 const tagsSchema = z.object({
   tags: z.array(z.object({ slug: z.string(), label: z.string() })),
 });
+
+// QA: reject questions that reference the transcript / meta-source instead
+// of the actual content or speaker.
+const META_REF_RE = /\b(transcript|this video|the video|the speaker|the narrator|according to (the|this)|in this (video|transcript|clip))\b/i;
+
+function isQualityQuestion(q: {
+  question_text: string;
+  answer: string;
+  choices: string[];
+  correct_index: number;
+}): boolean {
+  if (!q.question_text || q.question_text.trim().length < 10) return false;
+  if (!q.answer || q.answer.trim().length < 3) return false;
+  if (META_REF_RE.test(q.question_text)) return false;
+  if (META_REF_RE.test(q.answer)) return false;
+  if (q.choices.some((c) => META_REF_RE.test(c))) return false;
+  return true;
+}
 
 function slugify(s: string): string {
   return s
