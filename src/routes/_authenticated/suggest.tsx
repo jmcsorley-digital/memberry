@@ -1,68 +1,65 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Send } from "lucide-react";
+import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { SuggestQuestionCard } from "@/components/suggest-question-card";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { submitFeedback } from "@/lib/feedback.functions";
 
 export const Route = createFileRoute("/_authenticated/suggest")({
-  head: () => ({ meta: [{ title: "Suggest a question — YouTube University" }] }),
-  component: SuggestPage,
+  head: () => ({ meta: [{ title: "Leave feedback — YouTube University" }] }),
+  component: FeedbackPage,
 });
 
-type V = { id: string; title: string | null; channel: string | null };
+function FeedbackPage() {
+  const send = useServerFn(submitFeedback);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
 
-function SuggestPage() {
-  const [videos, setVideos] = useState<V[]>([]);
-  const [videoId, setVideoId] = useState<string | null>(null);
-
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase
-        .from("videos")
-        .select("id, title, channel")
-        .not("transcript", "is", null)
-        .order("created_at", { ascending: false });
-      const list = (data ?? []) as V[];
-      setVideos(list);
-      if (list[0]) setVideoId(list[0].id);
-    })();
-  }, []);
-
-  if (videos.length === 0) {
-    return (
-      <Card className="p-8 text-center">
-        <p className="text-sm text-muted-foreground">
-          Add a video first — you can suggest questions once we have a transcript on file.
-        </p>
-      </Card>
-    );
-  }
+  const submit = async () => {
+    const trimmed = msg.trim();
+    if (trimmed.length < 3) {
+      toast.error("Please write at least a few words.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await send({ data: { page_path: "/suggest", message: trimmed } });
+      toast.success("Thanks — feedback sent.");
+      setMsg("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to send feedback");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
-    <div className="space-y-4">
-      <Card className="p-4">
-        <label className="text-sm font-medium">Pick a video</label>
-        <Select value={videoId ?? undefined} onValueChange={(v) => setVideoId(v)}>
-          <SelectTrigger className="mt-2">
-            <SelectValue placeholder="Select a video" />
-          </SelectTrigger>
-          <SelectContent>
-            {videos.map((v) => (
-              <SelectItem key={v.id} value={v.id}>
-                {v.title ?? "Untitled"} {v.channel ? `· ${v.channel}` : ""}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+    <div className="max-w-2xl space-y-4">
+      <Card className="space-y-4 p-6">
+        <div>
+          <h2 className="text-lg font-semibold">Send feedback</h2>
+          <p className="text-sm text-muted-foreground">
+            Bug, missing question, idea — anything. Goes straight to Josh.
+          </p>
+        </div>
+        <Textarea
+          value={msg}
+          onChange={(e) => setMsg(e.target.value)}
+          placeholder="What's on your mind?"
+          rows={8}
+          maxLength={4000}
+          disabled={busy}
+        />
+        <div className="flex justify-end">
+          <Button onClick={submit} disabled={busy} className="gap-1.5">
+            <Send className="h-4 w-4" />
+            {busy ? "Sending…" : "Send feedback"}
+          </Button>
+        </div>
       </Card>
-      {videoId && <SuggestQuestionCard videoId={videoId} />}
     </div>
   );
 }
