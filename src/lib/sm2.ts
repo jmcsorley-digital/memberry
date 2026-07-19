@@ -36,3 +36,11 @@ export function extractYouTubeId(url: string): string | null {
     return null;
   }
 }
+
+export function youtubeThumbnail(videoId: string, quality: "hq" | "mq" = "hq"): string {
+  return `https://img.youtube.com/vi/${videoId}/${quality}default.jpg`;
+}
+
+export function youtubeEmbedUrl(videoId: string): string {
+  return `https://www.youtube.com/embed/${videoId}`;
+}
