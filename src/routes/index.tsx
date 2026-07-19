@@ -75,7 +75,7 @@ function Landing() {
           {[
             { icon: Youtube, title: "Watch", body: "Paste a YouTube URL or capture directly from the page with the extension." },
             { icon: Brain, title: "Get quizzed", body: "Active-recall questions surface the ideas that matter, so you engage instead of drift." },
-            { icon: Repeat, title: "Remember", body: "Spaced repetition schedules the things you chose to keep. Little effort, lasting recall." },
+            { icon: Repeat, title: "Remember", body: "Spaced repetition schedules the ideas you chose to keep — auto-tagged by topic so you can study just business, health, or whatever's on your mind this week." },
           ].map((s) => (
             <Card key={s.title} className="p-6">
               <s.icon className="h-6 w-6 text-primary" />
