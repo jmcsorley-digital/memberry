@@ -299,10 +299,28 @@ function Dashboard() {
         <h2 className="text-lg font-semibold">Your videos</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Tip: capture videos on YouTube directly with the{" "}
-          <a href="/youtube-university-extension.zip" download className="underline">
+          <button
+            type="button"
+            className="underline"
+            onClick={() => {
+              fetch("/youtube-university-extension.zip")
+                .then((r) => {
+                  if (!r.ok) throw new Error(`Download failed: ${r.status}`);
+                  return r.blob();
+                })
+                .then((blob) => {
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(blob);
+                  a.download = "youtube-university-extension.zip";
+                  a.click();
+                  URL.revokeObjectURL(a.href);
+                })
+                .catch((err) => toast.error(err.message));
+            }}
+          >
             Chrome extension
-          </a>
-          .
+          </button>
+          . Unzip, then load unpacked at chrome://extensions.
         </p>
         <div className="mt-3 space-y-2">
           {videos.length === 0 ? (
