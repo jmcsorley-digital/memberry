@@ -105,7 +105,13 @@ function Review() {
     if (user) {
       const wasLast = queue.length === 1;
       const today = todayISO();
-      const patch: Record<string, unknown> = { user_id: user.id, last_reviewed_on: today };
+      const patch: {
+        user_id: string;
+        last_reviewed_on: string;
+        current_streak?: number;
+        longest_streak?: number;
+        streak_last_day?: string;
+      } = { user_id: user.id, last_reviewed_on: today };
       if (wasLast) {
         const { data: p } = await supabase
           .from("profiles")
