@@ -5,8 +5,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { startGeneration, generateQuestions, generateTags } from "@/lib/quiz.functions";
+import {
+  startGeneration,
+  generateQuestions,
+  generateTags,
+  submitManualTranscript,
+} from "@/lib/quiz.functions";
 import { GenerationProgress, type ProgressStep } from "@/components/generation-progress";
 import { PlayCircle } from "lucide-react";
 
@@ -22,12 +28,15 @@ function Dashboard() {
   const start = useServerFn(startGeneration);
   const genQ = useServerFn(generateQuestions);
   const genT = useServerFn(generateTags);
+  const submitTranscript = useServerFn(submitManualTranscript);
   const [url, setUrl] = useState("");
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [dueCount, setDueCount] = useState(0);
   const [running, setRunning] = useState(false);
   const [steps, setSteps] = useState<ProgressStep[]>([]);
   const [pendingVideoId, setPendingVideoId] = useState<string | null>(null);
+  const [needManualTranscript, setNeedManualTranscript] = useState(false);
+  const [manualTranscript, setManualTranscript] = useState("");
 
   const refresh = async () => {
     const { data: v } = await supabase
@@ -60,8 +69,27 @@ function Dashboard() {
     setSteps((prev) => prev.map((s) => (s.key === key ? { ...s, ...patch } : s)));
   };
 
+  const runQuestionsAndTags = async (videoId: string) => {
+    updateStep("questions", { status: "running" });
+    const s2 = await genQ({ data: { video_id: videoId } });
+    updateStep("questions", { status: "done", detail: `${s2.count} questions ready` });
+
+    updateStep("tags", { status: "running" });
+    const s3 = await genT({ data: { video_id: videoId } });
+    updateStep("tags", {
+      status: "done",
+      detail: s3.tags.length ? `Tagged: ${s3.tags.map((t) => t.label).join(", ")}` : "No tags detected",
+    });
+
+    toast.success(`Generated ${s2.count} questions.`);
+    setTimeout(() => {
+      navigate({ to: "/videos/$id", params: { id: videoId } });
+    }, 600);
+  };
+
   const run = async (fromUrl: string) => {
     setSteps(initialSteps.map((s) => ({ ...s })));
+    setNeedManualTranscript(false);
     setRunning(true);
     let videoId = pendingVideoId;
     try {
@@ -71,32 +99,26 @@ function Dashboard() {
         const s1 = await start({ data: { url: fromUrl } });
         videoId = s1.video_id;
         setPendingVideoId(videoId);
+        if (s1.transcript_status === "failed") {
+          updateStep("fetch", {
+            status: "error",
+            error:
+              s1.transcript_error ??
+              "We couldn't pull the transcript automatically. Paste it below to continue.",
+          });
+          setNeedManualTranscript(true);
+          setRunning(false);
+          return;
+        }
         updateStep("fetch", {
           status: "done",
           detail: `${s1.title ?? "Video"} · ${s1.transcript_length.toLocaleString()} chars`,
         });
       } else {
-        updateStep("fetch", { status: "done", detail: "Using cached transcript" });
+        updateStep("fetch", { status: "done", detail: "Using saved transcript" });
       }
 
-      // Step 2
-      updateStep("questions", { status: "running" });
-      const s2 = await genQ({ data: { video_id: videoId } });
-      updateStep("questions", { status: "done", detail: `${s2.count} questions ready` });
-
-      // Step 3
-      updateStep("tags", { status: "running" });
-      const s3 = await genT({ data: { video_id: videoId } });
-      updateStep("tags", {
-        status: "done",
-        detail: s3.tags.length ? `Tagged: ${s3.tags.map((t) => t.label).join(", ")}` : "No tags detected",
-      });
-
-      toast.success(`Generated ${s2.count} questions.`);
-      const goId = videoId;
-      setTimeout(() => {
-        navigate({ to: "/videos/$id", params: { id: goId } });
-      }, 600);
+      await runQuestionsAndTags(videoId);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Something went wrong";
       setSteps((prev) => {
@@ -112,10 +134,36 @@ function Dashboard() {
     }
   };
 
+  const onSubmitManual = async () => {
+    if (!pendingVideoId) return;
+    const text = manualTranscript.trim();
+    if (text.length < 20) {
+      toast.error("Paste the full transcript (at least a few sentences).");
+      return;
+    }
+    setRunning(true);
+    try {
+      await submitTranscript({ data: { video_id: pendingVideoId, transcript: text } });
+      updateStep("fetch", {
+        status: "done",
+        detail: `Manual transcript · ${text.length.toLocaleString()} chars`,
+      });
+      setNeedManualTranscript(false);
+      setManualTranscript("");
+      await runQuestionsAndTags(pendingVideoId);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      toast.error(message);
+    } finally {
+      setRunning(false);
+    }
+  };
+
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim()) return;
     setPendingVideoId(null);
+    setManualTranscript("");
     run(url.trim());
   };
 
@@ -124,6 +172,8 @@ function Dashboard() {
   const onCancel = () => {
     setSteps([]);
     setPendingVideoId(null);
+    setNeedManualTranscript(false);
+    setManualTranscript("");
     refresh();
   };
 
@@ -153,6 +203,29 @@ function Dashboard() {
         ) : (
           <div className="mt-4">
             <GenerationProgress steps={steps} onRetry={onRetry} onCancel={onCancel} />
+            {needManualTranscript && (
+              <Card className="mt-4 p-4">
+                <h3 className="text-sm font-semibold">Paste the transcript manually</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  YouTube didn't return captions for this video. Open the video, click the "…"
+                  menu → "Show transcript", copy the text, and paste it here.
+                </p>
+                <Textarea
+                  className="mt-3 h-48"
+                  placeholder="Paste the transcript here…"
+                  value={manualTranscript}
+                  onChange={(e) => setManualTranscript(e.target.value)}
+                />
+                <div className="mt-3 flex gap-2">
+                  <Button size="sm" onClick={onSubmitManual} disabled={running}>
+                    {running ? "Continuing…" : "Continue with this transcript"}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={onCancel} disabled={running}>
+                    Cancel
+                  </Button>
+                </div>
+              </Card>
+            )}
           </div>
         )}
       </section>

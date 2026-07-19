@@ -71,10 +71,21 @@ export const startGeneration = createServerFn({ method: "POST" })
       .maybeSingle();
 
     let meta: { transcript: string; title: string | null; channel: string | null };
+    let transcriptError: string | null = null;
     if (existing?.transcript && existing.title) {
       meta = { transcript: existing.transcript, title: existing.title, channel: existing.channel };
     } else {
-      meta = await fetchYouTubeMeta(ytId);
+      try {
+        meta = await fetchYouTubeMeta(ytId);
+      } catch (err) {
+        transcriptError = err instanceof Error ? err.message : String(err);
+        console.warn("[startGeneration] transcript fetch failed:", transcriptError);
+        meta = {
+          transcript: existing?.transcript ?? "",
+          title: existing?.title ?? null,
+          channel: existing?.channel ?? null,
+        };
+      }
     }
 
     let videoId: string;
@@ -110,7 +121,33 @@ export const startGeneration = createServerFn({ method: "POST" })
       video_id: videoId,
       title: meta.title,
       transcript_length: meta.transcript.length,
+      transcript_status: (transcriptError ? "failed" : "ok") as "failed" | "ok",
+      transcript_error: transcriptError,
     };
+  });
+
+// Fallback: user pastes the transcript manually after auto-fetch fails.
+export const submitManualTranscript = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({ video_id: z.string().uuid(), transcript: z.string().min(20) })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: video } = await supabase
+      .from("videos")
+      .select("id, user_id")
+      .eq("id", data.video_id)
+      .maybeSingle();
+    if (!video || video.user_id !== userId) throw new Error("Video not found");
+    const { error } = await supabase
+      .from("videos")
+      .update({ transcript: data.transcript.trim() })
+      .eq("id", data.video_id);
+    if (error) throw new Error(error.message);
+    return { video_id: data.video_id, transcript_length: data.transcript.trim().length };
   });
 
 // Step 2: generate + insert MCQ questions for a video. Clears any prior questions
