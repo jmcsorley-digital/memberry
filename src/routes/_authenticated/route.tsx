@@ -40,6 +40,7 @@ function AuthedLayout() {
         .maybeSingle();
       if (!data?.onboarded_at && pathname !== "/onboarding") {
         navigate({ to: "/onboarding", replace: true });
+        setReady(true);
         return;
       }
       setReady(true);
