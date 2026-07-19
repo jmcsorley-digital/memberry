@@ -26,7 +26,6 @@ function Dashboard() {
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [dueCount, setDueCount] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [pendingVideoId, setPendingVideoId] = useState<string | null>(null);
 
   const refresh = async () => {
     const { data: v } = await supabase
@@ -53,6 +52,10 @@ function Dashboard() {
       toast.error("That doesn't look like a YouTube URL.");
       return;
     }
+    if (!transcript.trim()) {
+      toast.error("Paste the transcript so we can generate questions.");
+      return;
+    }
     setLoading(true);
     try {
       const { data: userRes } = await supabase.auth.getUser();
@@ -70,24 +73,12 @@ function Dashboard() {
         .select("id")
         .single();
       if (error) throw error;
-      setUrl("");
-      setPendingVideoId(inserted.id);
-      toast.success("Video saved. Paste a transcript to generate questions, or use the Chrome extension.");
-      await refresh();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to save");
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  const runGenerate = async () => {
-    if (!pendingVideoId || !transcript.trim()) return;
-    setLoading(true);
-    try {
-      await gen({ data: { video_id: pendingVideoId, transcript: transcript.trim() } });
-      toast.success("Questions generated. Open the video to review them.");
-      navigate({ to: "/videos/$id", params: { id: pendingVideoId } });
+      const result = await gen({ data: { video_id: inserted.id, transcript: transcript.trim() } });
+      setUrl("");
+      setTranscript("");
+      toast.success(`Generated ${result.count} questions${result.tags?.length ? ` · tagged ${result.tags.map((t) => t.label).join(", ")}` : ""}.`);
+      navigate({ to: "/videos/$id", params: { id: inserted.id } });
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to generate");
     } finally {
@@ -100,39 +91,29 @@ function Dashboard() {
       <section>
         <h1 className="text-2xl font-semibold">Add a video</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Paste a YouTube URL to save it. For best results, use the Chrome extension on the YouTube
-          page — it captures the transcript automatically. Or paste a transcript here to generate
-          placeholder questions now.
+          Paste a YouTube URL and its transcript. We'll generate multiple-choice questions and
+          auto-tag the video so you can filter later by topic. The Chrome extension will capture the
+          transcript automatically once it ships.
         </p>
         <Card className="mt-4 p-4">
-          <form onSubmit={addVideo} className="flex gap-2">
+          <form onSubmit={addVideo} className="space-y-3">
             <Input
               placeholder="https://www.youtube.com/watch?v=…"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               required
             />
-            <Button type="submit" disabled={loading}>Generate quiz</Button>
+            <Textarea
+              rows={5}
+              placeholder="Paste the video transcript here…"
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              required
+            />
+            <Button type="submit" disabled={loading}>
+              {loading ? "Generating…" : "Generate quiz"}
+            </Button>
           </form>
-          {pendingVideoId && (
-            <div className="mt-4 space-y-2 border-t pt-4">
-              <p className="text-sm font-medium">Optional: paste a transcript</p>
-              <Textarea
-                rows={4}
-                placeholder="Paste the transcript here to generate placeholder questions…"
-                value={transcript}
-                onChange={(e) => setTranscript(e.target.value)}
-              />
-              <div className="flex gap-2">
-                <Button onClick={runGenerate} disabled={loading || !transcript.trim()}>
-                  Create questions
-                </Button>
-                <Button variant="ghost" onClick={() => { setPendingVideoId(null); setTranscript(""); }}>
-                  Skip
-                </Button>
-              </div>
-            </div>
-          )}
         </Card>
       </section>
 
