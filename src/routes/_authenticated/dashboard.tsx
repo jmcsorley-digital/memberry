@@ -17,6 +17,7 @@ import {
 } from "@/lib/quiz.functions";
 import { GenerationProgress, type ProgressStep } from "@/components/generation-progress";
 import { PlayCircle, Trash2, Sparkles } from "lucide-react";
+import { youtubeThumbnail } from "@/lib/sm2";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — YouTube University" }] }),
@@ -28,6 +29,7 @@ type VideoRow = {
   title: string | null;
   channel: string | null;
   youtube_url: string;
+  video_id: string;
   created_at: string;
   question_count: number;
 };
@@ -52,13 +54,14 @@ function Dashboard() {
   const refresh = async () => {
     const { data: v } = await supabase
       .from("videos")
-      .select("id, title, channel, youtube_url, created_at, questions(count)")
+      .select("id, title, channel, youtube_url, video_id, created_at, questions(count)")
       .order("created_at", { ascending: false });
     const rows: VideoRow[] = (v ?? []).map((row: any) => ({
       id: row.id,
       title: row.title,
       channel: row.channel,
       youtube_url: row.youtube_url,
+      video_id: row.video_id,
       created_at: row.created_at,
       question_count: Array.isArray(row.questions) ? Number(row.questions[0]?.count ?? 0) : 0,
     }));
@@ -333,16 +336,37 @@ function Dashboard() {
                 params={{ id: v.id }}
                 className="block"
               >
-                <Card className="p-4 transition-colors hover:bg-accent">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{v.title ?? "Untitled"}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {v.channel ?? "Unknown channel"} · {new Date(v.created_at).toLocaleDateString()}
-                        {v.question_count === 0 && " · Captured, awaiting quiz"}
-                      </p>
+                <Card className="overflow-hidden p-0 transition-colors hover:bg-accent">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                    <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-muted sm:w-56">
+                      {v.video_id ? (
+                        <img
+                          src={youtubeThumbnail(v.video_id, "hq")}
+                          alt={v.title ?? "Video thumbnail"}
+                          loading="lazy"
+                          className="pointer-events-none h-full w-full object-cover"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (!img.dataset.fallback) {
+                              img.dataset.fallback = "1";
+                              img.src = `https://img.youtube.com/vi/${v.video_id}/mqdefault.jpg`;
+                            }
+                          }}
+                        />
+                      ) : null}
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
+                        <PlayCircle className="h-10 w-10 text-white/90 drop-shadow" />
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{v.title ?? "Untitled"}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {v.channel ?? "Unknown channel"} · {new Date(v.created_at).toLocaleDateString()}
+                          {v.question_count === 0 && " · Captured, awaiting quiz"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
                       {v.question_count === 0 && (
                         <Button
                           size="sm"
@@ -377,6 +401,7 @@ function Dashboard() {
                         <Trash2 className="h-4 w-4" />
                       </Button>
                       <span className="text-xs text-muted-foreground">View →</span>
+                      </div>
                     </div>
                   </div>
                 </Card>
