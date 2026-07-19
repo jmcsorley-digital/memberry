@@ -58,7 +58,10 @@ export type Database = {
       questions: {
         Row: {
           answer: string
+          choices: Json | null
+          correct_index: number | null
           created_at: string
+          distractor_kind: string | null
           id: string
           question_text: string
           talking_point: string | null
@@ -66,7 +69,10 @@ export type Database = {
         }
         Insert: {
           answer: string
+          choices?: Json | null
+          correct_index?: number | null
           created_at?: string
+          distractor_kind?: string | null
           id?: string
           question_text: string
           talking_point?: string | null
@@ -74,7 +80,10 @@ export type Database = {
         }
         Update: {
           answer?: string
+          choices?: Json | null
+          correct_index?: number | null
           created_at?: string
+          distractor_kind?: string | null
           id?: string
           question_text?: string
           talking_point?: string | null
@@ -115,6 +124,63 @@ export type Database = {
             columns: ["card_id"]
             isOneToOne: false
             referencedRelation: "cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tags: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          slug: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          slug: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          slug?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      video_tags: {
+        Row: {
+          created_at: string
+          tag_id: string
+          video_id: string
+        }
+        Insert: {
+          created_at?: string
+          tag_id: string
+          video_id: string
+        }
+        Update: {
+          created_at?: string
+          tag_id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_tags_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "video_tags_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
             referencedColumns: ["id"]
           },
         ]
