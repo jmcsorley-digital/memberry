@@ -13,6 +13,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedTagsRouteImport } from './routes/_authenticated/tags'
+import { Route as AuthenticatedSuggestRouteImport } from './routes/_authenticated/suggest'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedLibraryRouteImport } from './routes/_authenticated/library'
@@ -38,6 +39,11 @@ const IndexRoute = IndexRouteImport.update({
 const AuthenticatedTagsRoute = AuthenticatedTagsRouteImport.update({
   id: '/tags',
   path: '/tags',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSuggestRoute = AuthenticatedSuggestRouteImport.update({
+  id: '/suggest',
+  path: '/suggest',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/library': typeof AuthenticatedLibraryRoute
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/suggest': typeof AuthenticatedSuggestRoute
   '/tags': typeof AuthenticatedTagsRoute
   '/videos/$id': typeof AuthenticatedVideosIdRoute
   '/api/public/hooks/review-reminders': typeof ApiPublicHooksReviewRemindersRoute
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/library': typeof AuthenticatedLibraryRoute
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/suggest': typeof AuthenticatedSuggestRoute
   '/tags': typeof AuthenticatedTagsRoute
   '/videos/$id': typeof AuthenticatedVideosIdRoute
   '/api/public/hooks/review-reminders': typeof ApiPublicHooksReviewRemindersRoute
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/_authenticated/library': typeof AuthenticatedLibraryRoute
   '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/suggest': typeof AuthenticatedSuggestRoute
   '/_authenticated/tags': typeof AuthenticatedTagsRoute
   '/_authenticated/videos/$id': typeof AuthenticatedVideosIdRoute
   '/api/public/hooks/review-reminders': typeof ApiPublicHooksReviewRemindersRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/review'
     | '/settings'
+    | '/suggest'
     | '/tags'
     | '/videos/$id'
     | '/api/public/hooks/review-reminders'
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/library'
     | '/review'
     | '/settings'
+    | '/suggest'
     | '/tags'
     | '/videos/$id'
     | '/api/public/hooks/review-reminders'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/_authenticated/library'
     | '/_authenticated/review'
     | '/_authenticated/settings'
+    | '/_authenticated/suggest'
     | '/_authenticated/tags'
     | '/_authenticated/videos/$id'
     | '/api/public/hooks/review-reminders'
@@ -192,6 +204,13 @@ declare module '@tanstack/react-router' {
       path: '/tags'
       fullPath: '/tags'
       preLoaderRoute: typeof AuthenticatedTagsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/suggest': {
+      id: '/_authenticated/suggest'
+      path: '/suggest'
+      fullPath: '/suggest'
+      preLoaderRoute: typeof AuthenticatedSuggestRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
@@ -251,6 +270,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLibraryRoute: typeof AuthenticatedLibraryRoute
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedSuggestRoute: typeof AuthenticatedSuggestRoute
   AuthenticatedTagsRoute: typeof AuthenticatedTagsRoute
   AuthenticatedVideosIdRoute: typeof AuthenticatedVideosIdRoute
 }
@@ -260,6 +280,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLibraryRoute: AuthenticatedLibraryRoute,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedSuggestRoute: AuthenticatedSuggestRoute,
   AuthenticatedTagsRoute: AuthenticatedTagsRoute,
   AuthenticatedVideosIdRoute: AuthenticatedVideosIdRoute,
 }
