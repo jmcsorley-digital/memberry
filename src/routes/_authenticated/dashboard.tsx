@@ -13,16 +13,24 @@ import {
   generateTags,
   submitManualTranscript,
   deleteVideo,
+  prepareExistingVideo,
 } from "@/lib/quiz.functions";
 import { GenerationProgress, type ProgressStep } from "@/components/generation-progress";
-import { PlayCircle, Trash2 } from "lucide-react";
+import { PlayCircle, Trash2, Sparkles, Download } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — YouTube University" }] }),
   component: Dashboard,
 });
 
-type VideoRow = { id: string; title: string | null; channel: string | null; youtube_url: string; created_at: string };
+type VideoRow = {
+  id: string;
+  title: string | null;
+  channel: string | null;
+  youtube_url: string;
+  created_at: string;
+  question_count: number;
+};
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -31,6 +39,7 @@ function Dashboard() {
   const genT = useServerFn(generateTags);
   const submitTranscript = useServerFn(submitManualTranscript);
   const removeVideo = useServerFn(deleteVideo);
+  const prepExisting = useServerFn(prepareExistingVideo);
   const [url, setUrl] = useState("");
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [dueCount, setDueCount] = useState(0);
@@ -43,9 +52,17 @@ function Dashboard() {
   const refresh = async () => {
     const { data: v } = await supabase
       .from("videos")
-      .select("id, title, channel, youtube_url, created_at")
+      .select("id, title, channel, youtube_url, created_at, questions(count)")
       .order("created_at", { ascending: false });
-    setVideos(v ?? []);
+    const rows: VideoRow[] = (v ?? []).map((row: any) => ({
+      id: row.id,
+      title: row.title,
+      channel: row.channel,
+      youtube_url: row.youtube_url,
+      created_at: row.created_at,
+      question_count: Array.isArray(row.questions) ? Number(row.questions[0]?.count ?? 0) : 0,
+    }));
+    setVideos(rows);
     const today = new Date().toISOString().slice(0, 10);
     const { count } = await supabase
       .from("cards")
@@ -179,6 +196,38 @@ function Dashboard() {
     refresh();
   };
 
+  const generateForExisting = async (videoId: string) => {
+    setSteps([
+      { key: "fetch", label: "Loading captured transcript", status: "pending" },
+      { key: "questions", label: "Generating multiple-choice questions", status: "pending" },
+      { key: "tags", label: "Auto-tagging the video", status: "pending" },
+    ]);
+    setNeedManualTranscript(false);
+    setPendingVideoId(videoId);
+    setRunning(true);
+    try {
+      updateStep("fetch", { status: "running" });
+      const s1 = await prepExisting({ data: { video_id: videoId } });
+      updateStep("fetch", {
+        status: "done",
+        detail: `${s1.title ?? "Video"} · ${s1.transcript_length.toLocaleString()} chars (from extension)`,
+      });
+      await runQuestionsAndTags(videoId);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      setSteps((prev) => {
+        const idx = prev.findIndex((s) => s.status === "running");
+        if (idx === -1) return prev;
+        const next = prev.slice();
+        next[idx] = { ...next[idx], status: "error", error: message };
+        return next;
+      });
+      toast.error(message);
+    } finally {
+      setRunning(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
       <section>
@@ -248,6 +297,13 @@ function Dashboard() {
 
       <section>
         <h2 className="text-lg font-semibold">Your videos</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Tip: capture videos on YouTube directly with the{" "}
+          <a href="/youtube-university-extension.zip" download className="underline">
+            Chrome extension
+          </a>
+          .
+        </p>
         <div className="mt-3 space-y-2">
           {videos.length === 0 ? (
             <p className="text-sm text-muted-foreground">No videos yet. Add one above.</p>
@@ -265,9 +321,24 @@ function Dashboard() {
                       <p className="truncate font-medium">{v.title ?? "Untitled"}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {v.channel ?? "Unknown channel"} · {new Date(v.created_at).toLocaleDateString()}
+                        {v.question_count === 0 && " · Captured, awaiting quiz"}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
+                      {v.question_count === 0 && (
+                        <Button
+                          size="sm"
+                          className="gap-1.5"
+                          disabled={running}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            generateForExisting(v.id);
+                          }}
+                        >
+                          <Sparkles className="h-4 w-4" /> Generate quiz
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="icon"
