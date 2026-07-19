@@ -21,9 +21,36 @@ const questionsSchema = z.object({
   ),
 });
 
+const singleQuestionSchema = z.object({
+  question_text: z.string(),
+  choices: z.array(z.string()),
+  correct_index: z.number(),
+  distractor_kind: z.string(),
+  answer: z.string(),
+  talking_point: z.string(),
+});
+
 const tagsSchema = z.object({
   tags: z.array(z.object({ slug: z.string(), label: z.string() })),
 });
+
+// QA: reject questions that reference the transcript / meta-source instead
+// of the actual content or speaker.
+const META_REF_RE = /\b(transcript|this video|the video|the speaker|the narrator|according to (the|this)|in this (video|transcript|clip))\b/i;
+
+function isQualityQuestion(q: {
+  question_text: string;
+  answer: string;
+  choices: string[];
+  correct_index: number;
+}): boolean {
+  if (!q.question_text || q.question_text.trim().length < 10) return false;
+  if (!q.answer || q.answer.trim().length < 3) return false;
+  if (META_REF_RE.test(q.question_text)) return false;
+  if (META_REF_RE.test(q.answer)) return false;
+  if (q.choices.some((c) => META_REF_RE.test(c))) return false;
+  return true;
+}
 
 function slugify(s: string): string {
   return s
@@ -222,7 +249,7 @@ export const generateQuestions = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: video } = await supabase
       .from("videos")
-      .select("id, user_id, transcript")
+      .select("id, user_id, transcript, channel, title")
       .eq("id", data.video_id)
       .maybeSingle();
     if (!video || video.user_id !== userId) throw new Error("Video not found");
@@ -234,9 +261,17 @@ export const generateQuestions = createServerFn({ method: "POST" })
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3.5-flash");
 
+    const speaker = video.channel?.trim() || "the host";
     const questionsPrompt = `You are a rigorous quiz author for a spaced-repetition learning app.
 
-Read the transcript below and identify the 5 to 8 most important talking points. For each talking point, write ONE multiple-choice question.
+Read the source content below and identify the 5 to 8 most important talking points. For each talking point, write ONE multiple-choice question.
+
+HARD RULES on how questions read:
+- NEVER reference the source material as "the transcript", "this video", "the video", "the speaker", "the narrator", "the clip", "according to the transcript", or "in this video".
+- When attribution helps the question, refer to the host by name: "${speaker}". Example: "According to ${speaker}, why is X compared to Y?"
+- Questions must stand on their own — a reader who never saw the video should understand what's being asked.
+- Every "question_text" must be a complete question ending in "?". No blank or one-word questions.
+- Every "answer" must be a real 1-2 sentence explanation. Do not repeat the question.
 
 Rules for each question:
 - Exactly 4 answer choices. Exactly one is correct.
@@ -244,14 +279,12 @@ Rules for each question:
 - For roughly HALF of the questions (not all of them), make the third distractor a "plausible half-truth": close to correct, easy to fall for. For the rest, all three distractors should be the easy kind.
 - Set "distractor_kind" to "plausible" when a plausible half-truth distractor is included, otherwise "easy".
 - "correct_index" is the 0-based index (0-3) of the correct choice in "choices".
-- "answer" is a 1-2 sentence canonical explanation shown after the user picks.
 - "talking_point" is a short phrase (3-6 words) naming the concept tested.
-- Do not repeat the question text inside "answer".
 - Vary the position of the correct answer across questions.
 
 Return between 3 and 8 questions.
 
-Transcript:
+Source content (host: ${speaker}${video.title ? `, title: ${video.title}` : ""}):
 """
 ${video.transcript.slice(0, 20000)}
 """`;
@@ -310,13 +343,14 @@ ${video.transcript.slice(0, 20000)}
         };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
+      .filter((q) => isQualityQuestion(q))
       .slice(0, 8);
 
-    console.log(`[generateQuestions] raw=${rawCount} kept=${normalized.length}`);
+    console.log(`[generateQuestions] raw=${rawCount} kept_after_qa=${normalized.length}`);
 
     if (normalized.length === 0) {
       throw new Error(
-        `The model returned ${rawCount} questions but none had valid choices. Try again.`,
+        `The model returned ${rawCount} questions but none passed quality checks. Try again.`,
       );
     }
 
@@ -411,4 +445,103 @@ ${video.transcript.slice(0, 12000)}
     }
 
     return { tags: tagList };
+  });
+
+// Suggest-a-question: user names a key point they want tested. Returns a
+// single MCQ preview WITHOUT persisting it; the client decides whether to add.
+export const suggestQuestion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({ video_id: z.string().uuid(), hint: z.string().min(3).max(500) })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: video } = await supabase
+      .from("videos")
+      .select("id, user_id, transcript, channel, title")
+      .eq("id", data.video_id)
+      .maybeSingle();
+    if (!video || video.user_id !== userId) throw new Error("Video not found");
+    if (!video.transcript) throw new Error("No transcript on file for this video.");
+
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
+    const gateway = createLovableAiGatewayProvider(apiKey);
+    const model = gateway("google/gemini-3.5-flash");
+    const speaker = video.channel?.trim() || "the host";
+
+    const prompt = `Write ONE multiple-choice quiz question based on the source content and the user's requested focus.
+
+User's requested focus: "${data.hint.trim()}"
+
+HARD RULES:
+- NEVER reference "the transcript", "this video", "the video", "the speaker", "the narrator", or "the clip". When attribution helps, refer to the host by name: "${speaker}".
+- Question stands on its own. Ends with "?". Complete answer 1-2 sentences.
+- Exactly 4 choices, exactly one correct. Two clearly-wrong distractors; the third can be a plausible half-truth.
+- "correct_index" is 0-based. "distractor_kind" is "easy" or "plausible". "talking_point" is 3-6 words.
+
+Source content (host: ${speaker}${video.title ? `, title: ${video.title}` : ""}):
+"""
+${video.transcript.slice(0, 20000)}
+"""`;
+
+    const { output } = await generateText({
+      model,
+      output: Output.object({ schema: singleQuestionSchema }),
+      prompt,
+    });
+    const n = normalizeChoices(output.choices, output.correct_index);
+    if (!n) throw new Error("The model returned an unusable question. Try again.");
+    const q = {
+      question_text: output.question_text,
+      answer: output.answer,
+      talking_point: output.talking_point,
+      choices: n.choices,
+      correct_index: n.correct_index,
+      distractor_kind: output.distractor_kind === "plausible" ? "plausible" : "easy",
+    };
+    if (!isQualityQuestion(q)) {
+      throw new Error("The generated question didn't pass quality checks. Try rephrasing your hint.");
+    }
+    return q;
+  });
+
+// Persist a previewed suggestion after the user confirms.
+export const addSuggestedQuestion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        video_id: z.string().uuid(),
+        question: singleQuestionSchema,
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: video } = await supabase
+      .from("videos")
+      .select("id, user_id")
+      .eq("id", data.video_id)
+      .maybeSingle();
+    if (!video || video.user_id !== userId) throw new Error("Video not found");
+    const q = data.question;
+    if (!isQualityQuestion(q)) throw new Error("Question failed quality checks");
+    const { data: inserted, error } = await supabase
+      .from("questions")
+      .insert({
+        video_id: video.id,
+        question_text: q.question_text,
+        answer: q.answer,
+        talking_point: q.talking_point,
+        choices: q.choices,
+        correct_index: q.correct_index,
+        distractor_kind: q.distractor_kind === "plausible" ? "plausible" : "easy",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return { id: inserted.id };
   });
