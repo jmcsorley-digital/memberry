@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
@@ -23,9 +21,8 @@ import {
   DialogTrigger,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Bell, Flame, LogOut, Plus, Settings as SettingsIcon, Tag, Clock } from "lucide-react";
+import { Bell, LogOut, Plus, Settings as SettingsIcon, Tag, Clock } from "lucide-react";
 import { AddVideoFlow } from "@/components/add-video-flow";
-import { cn } from "@/lib/utils";
 import { todayISO, nextReviewDate } from "@/lib/sm2";
 
 type Header = { title: string; subtitle?: string };
@@ -54,8 +51,6 @@ function useHeader(): Header {
 type Profile = {
   first_name: string | null;
   last_name: string | null;
-  current_streak: number;
-  longest_streak: number;
   review_cadence_days: number;
   last_reviewed_on: string | null;
 };
@@ -74,7 +69,7 @@ export function AppTopbar() {
     setEmail(user.email ?? null);
     const { data: p } = await supabase
       .from("profiles")
-      .select("first_name, last_name, current_streak, longest_streak, review_cadence_days, last_reviewed_on")
+      .select("first_name, last_name, review_cadence_days, last_reviewed_on")
       .eq("user_id", user.id)
       .maybeSingle();
     if (p) setProfile(p as Profile);
@@ -93,8 +88,6 @@ export function AppTopbar() {
     return () => window.removeEventListener("yu:refresh", handler);
   }, []);
 
-  const streak = profile?.current_streak ?? 0;
-  const onFire = streak >= 7;
   const initials =
     ((profile?.first_name?.[0] ?? "") + (profile?.last_name?.[0] ?? "")).toUpperCase() ||
     (email?.[0]?.toUpperCase() ?? "U");
@@ -112,7 +105,6 @@ export function AppTopbar() {
     <TooltipProvider delayDuration={200}>
       <header className="border-b bg-background">
         <div className="flex items-start gap-4 px-6 py-4">
-          <SidebarTrigger className="mt-1" />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-xl font-semibold sm:text-2xl">{header.title}</h1>
             {header.subtitle && (
@@ -176,30 +168,6 @@ export function AppTopbar() {
                 </div>
               </PopoverContent>
             </Popover>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <div
-                  className={cn(
-                    "flex h-9 items-center gap-1 rounded-full border px-2.5 text-sm font-medium",
-                    streak === 0 && "text-muted-foreground",
-                    onFire && "border-orange-500/50 bg-orange-500/10 text-orange-600 dark:text-orange-400",
-                  )}
-                >
-                  <Flame className={cn("h-4 w-4", onFire && "fill-orange-500 text-orange-500")} />
-                  <span>{streak}</span>
-                </div>
-              </TooltipTrigger>
-              <TooltipContent>
-                {streak === 0
-                  ? "Complete a review to start a streak"
-                  : `${streak}-day review streak${
-                      profile?.longest_streak && profile.longest_streak > streak
-                        ? ` · longest ${profile.longest_streak}`
-                        : ""
-                    }`}
-              </TooltipContent>
-            </Tooltip>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

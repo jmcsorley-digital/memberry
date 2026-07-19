@@ -6,12 +6,15 @@ import {
   Tag,
   Lightbulb,
   Puzzle,
-  Settings as SettingsIcon,
   Brain,
+  PanelLeft,
+  Moon,
+  Sun,
 } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -21,6 +24,9 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import { useTheme } from "@/components/theme-provider";
+import { cn } from "@/lib/utils";
 
 const learn = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
@@ -34,13 +40,10 @@ const tools = [
   { title: "Chrome extension", url: "/extension", icon: Puzzle },
 ] as const;
 
-const account = [
-  { title: "Settings", url: "/settings", icon: SettingsIcon },
-] as const;
-
 export function AppSidebar() {
-  const { state } = useSidebar();
+  const { state, toggleSidebar } = useSidebar();
   const collapsed = state === "collapsed";
+  const { theme, toggle: toggleTheme } = useTheme();
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const isActive = (url: string) => pathname === url || pathname.startsWith(url + "/");
 
@@ -78,8 +81,29 @@ export function AppSidebar() {
       <SidebarContent>
         {renderGroup("Learn", learn)}
         {renderGroup("Tools", tools)}
-        {renderGroup("Account", account)}
       </SidebarContent>
+      <SidebarFooter>
+        <div className={cn("flex gap-1 p-1", collapsed ? "flex-col items-center" : "flex-row justify-end")}>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            title="Toggle light/dark mode"
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleSidebar}
+            aria-label="Toggle sidebar"
+            title="Collapse sidebar"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </Button>
+        </div>
+      </SidebarFooter>
     </Sidebar>
   );
 }
