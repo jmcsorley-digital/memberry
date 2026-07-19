@@ -38,7 +38,7 @@ function useHeader(): Header {
   if (pathname.startsWith("/tags"))
     return { title: "Tags", subtitle: "Browse what you're learning by topic" };
   if (pathname.startsWith("/suggest"))
-    return { title: "Suggest a question", subtitle: "Add a question to any video's quiz" };
+    return { title: "Leave feedback", subtitle: "Bugs, ideas, missing questions — goes straight to Josh" };
   if (pathname.startsWith("/extension"))
     return { title: "Chrome extension", subtitle: "Capture videos from YouTube in one click" };
   if (pathname.startsWith("/settings"))
