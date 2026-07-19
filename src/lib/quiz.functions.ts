@@ -446,3 +446,102 @@ ${video.transcript.slice(0, 12000)}
 
     return { tags: tagList };
   });
+
+// Suggest-a-question: user names a key point they want tested. Returns a
+// single MCQ preview WITHOUT persisting it; the client decides whether to add.
+export const suggestQuestion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({ video_id: z.string().uuid(), hint: z.string().min(3).max(500) })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: video } = await supabase
+      .from("videos")
+      .select("id, user_id, transcript, channel, title")
+      .eq("id", data.video_id)
+      .maybeSingle();
+    if (!video || video.user_id !== userId) throw new Error("Video not found");
+    if (!video.transcript) throw new Error("No transcript on file for this video.");
+
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
+    const gateway = createLovableAiGatewayProvider(apiKey);
+    const model = gateway("google/gemini-3.5-flash");
+    const speaker = video.channel?.trim() || "the host";
+
+    const prompt = `Write ONE multiple-choice quiz question based on the source content and the user's requested focus.
+
+User's requested focus: "${data.hint.trim()}"
+
+HARD RULES:
+- NEVER reference "the transcript", "this video", "the video", "the speaker", "the narrator", or "the clip". When attribution helps, refer to the host by name: "${speaker}".
+- Question stands on its own. Ends with "?". Complete answer 1-2 sentences.
+- Exactly 4 choices, exactly one correct. Two clearly-wrong distractors; the third can be a plausible half-truth.
+- "correct_index" is 0-based. "distractor_kind" is "easy" or "plausible". "talking_point" is 3-6 words.
+
+Source content (host: ${speaker}${video.title ? `, title: ${video.title}` : ""}):
+"""
+${video.transcript.slice(0, 20000)}
+"""`;
+
+    const { output } = await generateText({
+      model,
+      output: Output.object({ schema: singleQuestionSchema }),
+      prompt,
+    });
+    const n = normalizeChoices(output.choices, output.correct_index);
+    if (!n) throw new Error("The model returned an unusable question. Try again.");
+    const q = {
+      question_text: output.question_text,
+      answer: output.answer,
+      talking_point: output.talking_point,
+      choices: n.choices,
+      correct_index: n.correct_index,
+      distractor_kind: output.distractor_kind === "plausible" ? "plausible" : "easy",
+    };
+    if (!isQualityQuestion(q)) {
+      throw new Error("The generated question didn't pass quality checks. Try rephrasing your hint.");
+    }
+    return q;
+  });
+
+// Persist a previewed suggestion after the user confirms.
+export const addSuggestedQuestion = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        video_id: z.string().uuid(),
+        question: singleQuestionSchema,
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: video } = await supabase
+      .from("videos")
+      .select("id, user_id")
+      .eq("id", data.video_id)
+      .maybeSingle();
+    if (!video || video.user_id !== userId) throw new Error("Video not found");
+    const q = data.question;
+    if (!isQualityQuestion(q)) throw new Error("Question failed quality checks");
+    const { data: inserted, error } = await supabase
+      .from("questions")
+      .insert({
+        video_id: video.id,
+        question_text: q.question_text,
+        answer: q.answer,
+        talking_point: q.talking_point,
+        choices: q.choices,
+        correct_index: q.correct_index,
+        distractor_kind: q.distractor_kind === "plausible" ? "plausible" : "easy",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return { id: inserted.id };
+  });
