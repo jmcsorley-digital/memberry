@@ -2,6 +2,7 @@ import { createFileRoute, Outlet, redirect, Link, useNavigate } from "@tanstack/
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Brain, LogOut, Settings } from "lucide-react";
+import { FeedbackWidget } from "@/components/feedback-widget";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -42,6 +43,7 @@ function AuthedLayout() {
       <main className="mx-auto max-w-5xl px-6 py-8">
         <Outlet />
       </main>
+      <FeedbackWidget />
     </div>
   );
 }
