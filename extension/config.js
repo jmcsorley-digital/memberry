@@ -28,7 +28,7 @@ const YTU_CONFIG = {
   //   {id}        -> the videos.id UUID of the row just written
   //   {youtubeId} -> the raw YouTube ID, e.g. "dQw4w9WgXcQ"
   // Set VIDEO_ROUTE to null to just open WEB_APP_URL.
-  WEB_APP_URL: 'https://your-youtube-university-app.com',
+  WEB_APP_URL: 'https://id-preview--6ce0e6ea-136a-479c-9475-c45ed0a83e5d.lovable.app',
   VIDEO_ROUTE: '/videos/{id}',
 
   // --- Backend names ---------------------------------------------------------
