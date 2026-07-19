@@ -158,14 +158,6 @@ function Dashboard() {
       setRunning(false);
     }
   };
-  // (legacy try/catch block removed above; kept structure below unchanged.)
-  const _unusedLegacyRun = async () => {
-    try {
-      updateStep("questions", { status: "running" });
-    } catch (err: unknown) {
-      void err;
-    }
-  };
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
