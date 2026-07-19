@@ -1,5 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,8 +8,9 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X } from "lucide-react";
+import { ArrowLeft, Check, X, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { deleteVideo } from "@/lib/quiz.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
@@ -28,6 +30,8 @@ type Tag = { id: string; slug: string; label: string };
 
 function VideoPage() {
   const { id } = Route.useParams();
+  const navigate = useNavigate();
+  const removeVideo = useServerFn(deleteVideo);
   const [video, setVideo] = useState<V | null>(null);
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
@@ -107,21 +111,41 @@ function VideoPage() {
       <Link to="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> Back to dashboard
       </Link>
-      <div>
-        <h1 className="text-2xl font-semibold">{video?.title ?? "Video"}</h1>
-        <p className="text-sm text-muted-foreground">{video?.channel ?? ""}</p>
-        {video?.youtube_url && (
-          <a href={video.youtube_url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">
-            Open on YouTube
-          </a>
-        )}
-        {tags.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {tags.map((t) => (
-              <Badge key={t.id} variant="secondary">{t.label}</Badge>
-            ))}
-          </div>
-        )}
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold">{video?.title ?? "Video"}</h1>
+          <p className="text-sm text-muted-foreground">{video?.channel ?? ""}</p>
+          {video?.youtube_url && (
+            <a href={video.youtube_url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">
+              Open on YouTube
+            </a>
+          )}
+          {tags.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {tags.map((t) => (
+                <Badge key={t.id} variant="secondary">{t.label}</Badge>
+              ))}
+            </div>
+          )}
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={async () => {
+            if (!video) return;
+            if (!confirm(`Delete "${video.title ?? "this video"}" and all its questions, cards, and reviews?`)) return;
+            try {
+              await removeVideo({ data: { video_id: video.id } });
+              toast.success("Video deleted");
+              navigate({ to: "/dashboard" });
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : "Delete failed");
+            }
+          }}
+        >
+          <Trash2 className="h-4 w-4" /> Delete video
+        </Button>
       </div>
 
       <div>

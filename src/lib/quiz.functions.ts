@@ -150,6 +150,46 @@ export const submitManualTranscript = createServerFn({ method: "POST" })
     return { video_id: data.video_id, transcript_length: data.transcript.trim().length };
   });
 
+// Delete a video and every child record (questions, cards, reviews, tag links).
+// Shared `tags` rows are left alone since they can be reused across videos.
+export const deleteVideo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ video_id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: video } = await supabase
+      .from("videos")
+      .select("id, user_id")
+      .eq("id", data.video_id)
+      .maybeSingle();
+    if (!video || video.user_id !== userId) throw new Error("Video not found");
+
+    const { data: qs } = await supabase
+      .from("questions")
+      .select("id")
+      .eq("video_id", data.video_id);
+    const questionIds = (qs ?? []).map((q) => q.id);
+
+    if (questionIds.length > 0) {
+      const { data: cards } = await supabase
+        .from("cards")
+        .select("id")
+        .in("question_id", questionIds);
+      const cardIds = (cards ?? []).map((c) => c.id);
+      if (cardIds.length > 0) {
+        await supabase.from("reviews").delete().in("card_id", cardIds);
+        await supabase.from("cards").delete().in("id", cardIds);
+      }
+      await supabase.from("questions").delete().in("id", questionIds);
+    }
+
+    await supabase.from("video_tags").delete().eq("video_id", data.video_id);
+    const { error } = await supabase.from("videos").delete().eq("id", data.video_id);
+    if (error) throw new Error(error.message);
+
+    return { ok: true as const };
+  });
+
 // Step 2: generate + insert MCQ questions for a video. Clears any prior questions
 // on that video first so re-runs regenerate cleanly.
 export const generateQuestions = createServerFn({ method: "POST" })

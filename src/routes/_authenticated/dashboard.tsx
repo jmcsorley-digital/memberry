@@ -12,9 +12,10 @@ import {
   generateQuestions,
   generateTags,
   submitManualTranscript,
+  deleteVideo,
 } from "@/lib/quiz.functions";
 import { GenerationProgress, type ProgressStep } from "@/components/generation-progress";
-import { PlayCircle } from "lucide-react";
+import { PlayCircle, Trash2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — YouTube University" }] }),
@@ -29,6 +30,7 @@ function Dashboard() {
   const genQ = useServerFn(generateQuestions);
   const genT = useServerFn(generateTags);
   const submitTranscript = useServerFn(submitManualTranscript);
+  const removeVideo = useServerFn(deleteVideo);
   const [url, setUrl] = useState("");
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [dueCount, setDueCount] = useState(0);
@@ -265,7 +267,28 @@ function Dashboard() {
                         {v.channel ?? "Unknown channel"} · {new Date(v.created_at).toLocaleDateString()}
                       </p>
                     </div>
-                    <span className="text-xs text-muted-foreground">View →</span>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Delete video"
+                        onClick={async (e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (!confirm(`Delete "${v.title ?? "this video"}" and all its questions, cards, and reviews?`)) return;
+                          try {
+                            await removeVideo({ data: { video_id: v.id } });
+                            toast.success("Video deleted");
+                            refresh();
+                          } catch (err) {
+                            toast.error(err instanceof Error ? err.message : "Delete failed");
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                      <span className="text-xs text-muted-foreground">View →</span>
+                    </div>
                   </div>
                 </Card>
               </Link>
