@@ -16,7 +16,7 @@ import {
   prepareExistingVideo,
 } from "@/lib/quiz.functions";
 import { GenerationProgress, type ProgressStep } from "@/components/generation-progress";
-import { PlayCircle, Trash2, Sparkles, Download } from "lucide-react";
+import { PlayCircle, Trash2, Sparkles } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — YouTube University" }] }),
