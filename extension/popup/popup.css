@@ -1,0 +1,193 @@
+/* YouTube University — popup styles. Deliberately small and dependency-free. */
+
+:root {
+  --bg: #ffffff;
+  --fg: #0f0f0f;
+  --muted: #606060;
+  --border: #e0e0e0;
+  --accent: #c00;
+  --ok-bg: #e7f6ec;
+  --ok-fg: #14612e;
+  --err-bg: #fdecec;
+  --err-fg: #a11;
+  --busy-bg: #eef2fb;
+  --busy-fg: #274b9e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181818;
+    --fg: #f1f1f1;
+    --muted: #aaa;
+    --border: #333;
+    --ok-bg: #14301e;
+    --ok-fg: #7fdba0;
+    --err-bg: #3a1b1b;
+    --err-fg: #ff9c9c;
+    --busy-bg: #1c2438;
+    --busy-fg: #9db8ff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 320px;
+  margin: 0;
+  padding: 14px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+header h1 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hint,
+.account {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+label {
+  display: block;
+  margin: 8px 0 3px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+input {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+}
+
+input:focus {
+  outline: 2px solid var(--busy-fg);
+  outline-offset: -1px;
+}
+
+button.primary {
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+button.primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.msg {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  word-wrap: break-word;
+}
+
+.msg-idle {
+  background: transparent;
+  padding-left: 0;
+  color: var(--muted);
+}
+
+.msg-busy {
+  background: var(--busy-bg);
+  color: var(--busy-fg);
+}
+
+.msg-ok {
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+
+.msg-error {
+  background: var(--err-bg);
+  color: var(--err-fg);
+}
+
+code {
+  font-size: 11px;
+}
+
+#result {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.result-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.result-meta {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The hand-off to the web app. This is the main call to action once a capture
+   lands, so it gets button weight rather than link weight. */
+.app-button {
+  display: block;
+  padding: 9px;
+  border-radius: 6px;
+  background: var(--busy-fg);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.app-button:hover {
+  filter: brightness(1.1);
+}
