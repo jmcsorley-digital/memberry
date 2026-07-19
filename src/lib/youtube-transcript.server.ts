@@ -78,13 +78,19 @@ function pickCaptionTrack(tracks: CaptionTrack[]): CaptionTrack | null {
 }
 
 function xmlToText(xml: string): string {
-  // Captions XML uses <text ...>content</text> nodes.
   const parts: string[] = [];
-  const re = /<text\b[^>]*>([\s\S]*?)<\/text>/g;
+  // srv1 / classic format: <text ...>content</text>
+  const textRe = /<text\b[^>]*>([\s\S]*?)<\/text>/g;
   let m: RegExpExecArray | null;
-  while ((m = re.exec(xml)) !== null) {
-    const inner = m[1].replace(/<[^>]+>/g, "");
-    parts.push(decodeHtmlEntities(inner));
+  while ((m = textRe.exec(xml)) !== null) {
+    parts.push(decodeHtmlEntities(m[1].replace(/<[^>]+>/g, "")));
+  }
+  if (parts.length === 0) {
+    // srv3 format: <p ...>[<s>word</s>...]</p>
+    const pRe = /<p\b[^>]*>([\s\S]*?)<\/p>/g;
+    while ((m = pRe.exec(xml)) !== null) {
+      parts.push(decodeHtmlEntities(m[1].replace(/<[^>]+>/g, "")));
+    }
   }
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
@@ -117,10 +123,18 @@ export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
     );
   }
 
-  const capRes = await fetch(track.baseUrl);
+  // Force the classic srv1 XML (with <text> nodes); newer default is srv3 which
+  // uses <p><s> tokens and yields nothing under the primary regex.
+  const capUrl = track.baseUrl + (track.baseUrl.includes("fmt=") ? "" : "&fmt=srv1");
+  const capRes = await fetch(capUrl);
   if (!capRes.ok) throw new Error(`Could not download captions (HTTP ${capRes.status}).`);
   const xml = await capRes.text();
-  const transcript = xmlToText(xml);
+  let transcript = xmlToText(xml);
+  if (!transcript) {
+    // Retry without fmt override in case srv1 returned empty on this track.
+    const retry = await fetch(track.baseUrl);
+    if (retry.ok) transcript = xmlToText(await retry.text());
+  }
   if (!transcript) throw new Error("Captions were empty for this video.");
   return { transcript, title, channel };
 }
