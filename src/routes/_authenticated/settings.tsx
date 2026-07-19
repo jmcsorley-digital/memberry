@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -27,6 +28,8 @@ type Profile = {
   reminder_hour: number;
   timezone: string;
   last_reviewed_on: string | null;
+  first_name: string;
+  last_name: string;
 };
 
 const CADENCE_OPTIONS = [
@@ -38,14 +41,20 @@ const CADENCE_OPTIONS = [
 function SettingsPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
+  const [email, setEmail] = useState<string>("");
+  const [savingName, setSavingName] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
+      setEmail(user.email ?? "");
       const { data } = await supabase
         .from("profiles")
-        .select("review_cadence_days, reminder_enabled, reminder_hour, timezone, last_reviewed_on")
+        .select("review_cadence_days, reminder_enabled, reminder_hour, timezone, last_reviewed_on, first_name, last_name")
         .eq("user_id", user.id)
         .maybeSingle();
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -55,6 +64,8 @@ function SettingsPage() {
         reminder_hour: data?.reminder_hour ?? 9,
         timezone: data?.timezone ?? tz,
         last_reviewed_on: data?.last_reviewed_on ?? null,
+        first_name: data?.first_name ?? "",
+        last_name: data?.last_name ?? "",
       });
     })();
   }, []);
@@ -81,6 +92,44 @@ function SettingsPage() {
     toast.success("Settings saved");
   };
 
+  const saveName = async () => {
+    if (!profile) return;
+    setSavingName(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setSavingName(false); return; }
+    const { error } = await supabase
+      .from("profiles")
+      .upsert(
+        {
+          user_id: user.id,
+          first_name: profile.first_name.trim() || null,
+          last_name: profile.last_name.trim() || null,
+        },
+        { onConflict: "user_id" },
+      );
+    setSavingName(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Profile updated");
+  };
+
+  const updatePassword = async () => {
+    if (newPassword.length < 8) {
+      toast.error("Password must be at least 8 characters");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+    setSavingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setSavingPassword(false);
+    if (error) { toast.error(error.message); return; }
+    setNewPassword("");
+    setConfirmPassword("");
+    toast.success("Password updated");
+  };
+
   if (!profile) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
   const nextDate = nextReviewDate(profile.last_reviewed_on, profile.review_cadence_days);
@@ -90,9 +139,88 @@ function SettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Control how often you'd like to review what you've learned.
+          Manage your account and control how often you review what you've learned.
         </p>
       </div>
+
+      <Card className="space-y-5 p-6">
+        <div>
+          <h2 className="text-base font-semibold">Profile</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Update the name shown across your account.
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Email</Label>
+          <div className="flex h-10 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground">
+            {email}
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="first-name">First name</Label>
+            <Input
+              id="first-name"
+              value={profile.first_name}
+              onChange={(e) => setProfile({ ...profile, first_name: e.target.value })}
+              maxLength={100}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="last-name">Last name</Label>
+            <Input
+              id="last-name"
+              value={profile.last_name}
+              onChange={(e) => setProfile({ ...profile, last_name: e.target.value })}
+              maxLength={100}
+            />
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <Button onClick={saveName} disabled={savingName}>
+            {savingName ? "Saving…" : "Save profile"}
+          </Button>
+        </div>
+      </Card>
+
+      <Card className="space-y-5 p-6">
+        <div>
+          <h2 className="text-base font-semibold">Password</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Choose a new password. Minimum 8 characters.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="new-password">New password</Label>
+            <Input
+              id="new-password"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="confirm-password">Confirm password</Label>
+            <Input
+              id="confirm-password"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+          </div>
+        </div>
+        <div className="flex justify-end">
+          <Button
+            onClick={updatePassword}
+            disabled={savingPassword || !newPassword || !confirmPassword}
+          >
+            {savingPassword ? "Updating…" : "Update password"}
+          </Button>
+        </div>
+      </Card>
 
       <Card className="space-y-5 p-6">
         <div>
