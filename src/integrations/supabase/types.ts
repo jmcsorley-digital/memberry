@@ -58,6 +58,8 @@ export type Database = {
       profiles: {
         Row: {
           created_at: string
+          first_name: string | null
+          last_name: string | null
           last_reviewed_on: string | null
           reminder_enabled: boolean
           reminder_hour: number
@@ -68,6 +70,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          first_name?: string | null
+          last_name?: string | null
           last_reviewed_on?: string | null
           reminder_enabled?: boolean
           reminder_hour?: number
@@ -78,6 +82,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          first_name?: string | null
+          last_name?: string | null
           last_reviewed_on?: string | null
           reminder_enabled?: boolean
           reminder_hour?: number
