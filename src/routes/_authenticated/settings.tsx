@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { nextReviewDate } from "@/lib/sm2";
+import { useTheme, type ThemePreference } from "@/components/theme-provider";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Settings — YouTube University" }] }),
@@ -39,6 +40,7 @@ const CADENCE_OPTIONS = [
 ];
 
 function SettingsPage() {
+  const { preference, setPreference } = useTheme();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [saving, setSaving] = useState(false);
   const [email, setEmail] = useState<string>("");
@@ -246,6 +248,33 @@ function SettingsPage() {
                 <p className="text-sm font-medium">{opt.label}</p>
                 <p className="text-xs text-muted-foreground">{opt.hint}</p>
               </div>
+            </Label>
+          ))}
+        </RadioGroup>
+      </Card>
+
+      <Card className="space-y-5 p-6">
+        <div>
+          <h2 className="text-base font-semibold">Appearance</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pick a theme. "Match system" follows your device setting automatically.
+          </p>
+        </div>
+        <RadioGroup
+          value={preference}
+          onValueChange={(v) => setPreference(v as ThemePreference)}
+          className="gap-3"
+        >
+          {(["light", "dark", "system"] as ThemePreference[]).map((v) => (
+            <Label
+              key={v}
+              htmlFor={`theme-${v}`}
+              className="flex cursor-pointer items-center gap-3 rounded-md border p-3 hover:bg-accent"
+            >
+              <RadioGroupItem id={`theme-${v}`} value={v} />
+              <span className="text-sm font-medium capitalize">
+                {v === "system" ? "Match system" : v}
+              </span>
             </Label>
           ))}
         </RadioGroup>
