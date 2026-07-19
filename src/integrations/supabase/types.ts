@@ -14,7 +14,144 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      cards: {
+        Row: {
+          created_at: string
+          ease_factor: number
+          id: string
+          interval: number
+          next_review_date: string
+          question_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          ease_factor?: number
+          id?: string
+          interval?: number
+          next_review_date?: string
+          question_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          ease_factor?: number
+          id?: string
+          interval?: number
+          next_review_date?: string
+          question_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cards_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      questions: {
+        Row: {
+          answer: string
+          created_at: string
+          id: string
+          question_text: string
+          talking_point: string | null
+          video_id: string
+        }
+        Insert: {
+          answer: string
+          created_at?: string
+          id?: string
+          question_text: string
+          talking_point?: string | null
+          video_id: string
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          id?: string
+          question_text?: string
+          talking_point?: string | null
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "questions_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reviews: {
+        Row: {
+          card_id: string
+          id: string
+          result: string
+          reviewed_at: string
+        }
+        Insert: {
+          card_id: string
+          id?: string
+          result: string
+          reviewed_at?: string
+        }
+        Update: {
+          card_id?: string
+          id?: string
+          result?: string
+          reviewed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reviews_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      videos: {
+        Row: {
+          channel: string | null
+          created_at: string
+          id: string
+          title: string | null
+          transcript: string | null
+          user_id: string
+          video_id: string
+          youtube_url: string
+        }
+        Insert: {
+          channel?: string | null
+          created_at?: string
+          id?: string
+          title?: string | null
+          transcript?: string | null
+          user_id: string
+          video_id: string
+          youtube_url: string
+        }
+        Update: {
+          channel?: string | null
+          created_at?: string
+          id?: string
+          title?: string | null
+          transcript?: string | null
+          user_id?: string
+          video_id?: string
+          youtube_url?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
