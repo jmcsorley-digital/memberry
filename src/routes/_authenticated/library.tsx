@@ -1,0 +1,158 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { supabase } from "@/integrations/supabase/client";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { PlayCircle, Sparkles, Trash2 } from "lucide-react";
+import { youtubeThumbnail } from "@/lib/sm2";
+import {
+  deleteVideo,
+  prepareExistingVideo,
+  generateQuestions,
+  generateTags,
+} from "@/lib/quiz.functions";
+
+export const Route = createFileRoute("/_authenticated/library")({
+  head: () => ({ meta: [{ title: "Library — YouTube University" }] }),
+  component: Library,
+});
+
+type VideoRow = {
+  id: string;
+  title: string | null;
+  channel: string | null;
+  youtube_url: string;
+  video_id: string;
+  created_at: string;
+  question_count: number;
+};
+
+function Library() {
+  const removeVideo = useServerFn(deleteVideo);
+  const prep = useServerFn(prepareExistingVideo);
+  const genQ = useServerFn(generateQuestions);
+  const genT = useServerFn(generateTags);
+  const [videos, setVideos] = useState<VideoRow[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const refresh = async () => {
+    const { data } = await supabase
+      .from("videos")
+      .select("id, title, channel, youtube_url, video_id, created_at, questions(count)")
+      .order("created_at", { ascending: false });
+    const rows: VideoRow[] = (data ?? []).map((row: any) => ({
+      id: row.id,
+      title: row.title,
+      channel: row.channel,
+      youtube_url: row.youtube_url,
+      video_id: row.video_id,
+      created_at: row.created_at,
+      question_count: Array.isArray(row.questions) ? Number(row.questions[0]?.count ?? 0) : 0,
+    }));
+    setVideos(rows);
+  };
+
+  useEffect(() => { refresh(); }, []);
+
+  const generateFor = async (id: string) => {
+    setBusyId(id);
+    try {
+      await prep({ data: { video_id: id } });
+      const q = await genQ({ data: { video_id: id } });
+      await genT({ data: { video_id: id } });
+      toast.success(`Generated ${q.count} questions.`);
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Generation failed");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      {videos.length === 0 ? (
+        <Card className="p-8 text-center">
+          <p className="text-sm text-muted-foreground">No videos yet. Use "Add YouTube video" up top.</p>
+        </Card>
+      ) : (
+        videos.map((v) => (
+          <Link key={v.id} to="/videos/$id" params={{ id: v.id }} className="block">
+            <Card className="overflow-hidden p-0 transition-colors hover:bg-accent">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-muted sm:w-56">
+                  {v.video_id && (
+                    <img
+                      src={youtubeThumbnail(v.video_id, "hq")}
+                      alt={v.title ?? "Video thumbnail"}
+                      loading="lazy"
+                      className="pointer-events-none h-full w-full object-cover"
+                      onError={(e) => {
+                        const img = e.currentTarget;
+                        if (!img.dataset.fallback) {
+                          img.dataset.fallback = "1";
+                          img.src = `https://img.youtube.com/vi/${v.video_id}/mqdefault.jpg`;
+                        }
+                      }}
+                    />
+                  )}
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
+                    <PlayCircle className="h-10 w-10 text-white/90 drop-shadow" />
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{v.title ?? "Untitled"}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {v.channel ?? "Unknown channel"} · {new Date(v.created_at).toLocaleDateString()}
+                      {v.question_count === 0 && " · Captured, awaiting quiz"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {v.question_count === 0 && (
+                      <Button
+                        size="sm"
+                        className="gap-1.5"
+                        disabled={busyId === v.id}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          generateFor(v.id);
+                        }}
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        {busyId === v.id ? "Generating…" : "Generate quiz"}
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Delete video"
+                      onClick={async (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (!confirm(`Delete "${v.title ?? "this video"}" and all its questions?`)) return;
+                        try {
+                          await removeVideo({ data: { video_id: v.id } });
+                          toast.success("Video deleted");
+                          refresh();
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Delete failed");
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                    <span className="text-xs text-muted-foreground">View →</span>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </Link>
+        ))
+      )}
+    </div>
+  );
+}
