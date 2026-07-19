@@ -1,0 +1,174 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
+import { nextReviewDate } from "@/lib/sm2";
+
+export const Route = createFileRoute("/_authenticated/settings")({
+  head: () => ({ meta: [{ title: "Settings — YouTube University" }] }),
+  component: SettingsPage,
+});
+
+type Profile = {
+  review_cadence_days: number;
+  reminder_enabled: boolean;
+  reminder_hour: number;
+  timezone: string;
+  last_reviewed_on: string | null;
+};
+
+const CADENCE_OPTIONS = [
+  { value: 1, label: "Every day", hint: "Best for building a daily habit." },
+  { value: 3, label: "Every 3 days", hint: "A gentle rhythm that fits busy weeks." },
+  { value: 7, label: "Once a week", hint: "Low-pressure weekly check-in." },
+];
+
+function SettingsPage() {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase
+        .from("profiles")
+        .select("review_cadence_days, reminder_enabled, reminder_hour, timezone, last_reviewed_on")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      setProfile({
+        review_cadence_days: data?.review_cadence_days ?? 1,
+        reminder_enabled: data?.reminder_enabled ?? false,
+        reminder_hour: data?.reminder_hour ?? 9,
+        timezone: data?.timezone ?? tz,
+        last_reviewed_on: data?.last_reviewed_on ?? null,
+      });
+    })();
+  }, []);
+
+  const save = async () => {
+    if (!profile) return;
+    setSaving(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setSaving(false); return; }
+    const { error } = await supabase
+      .from("profiles")
+      .upsert(
+        {
+          user_id: user.id,
+          review_cadence_days: profile.review_cadence_days,
+          reminder_enabled: profile.reminder_enabled,
+          reminder_hour: profile.reminder_hour,
+          timezone: profile.timezone,
+        },
+        { onConflict: "user_id" },
+      );
+    setSaving(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Settings saved");
+  };
+
+  if (!profile) return <p className="text-sm text-muted-foreground">Loading…</p>;
+
+  const nextDate = nextReviewDate(profile.last_reviewed_on, profile.review_cadence_days);
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Control how often you'd like to review what you've learned.
+        </p>
+      </div>
+
+      <Card className="space-y-5 p-6">
+        <div>
+          <h2 className="text-base font-semibold">Review cadence</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Between review days, the dashboard hides due cards so you can focus. Your next
+            review day is <span className="font-medium text-foreground">{nextDate}</span>.
+          </p>
+        </div>
+        <RadioGroup
+          value={String(profile.review_cadence_days)}
+          onValueChange={(v) => setProfile({ ...profile, review_cadence_days: Number(v) })}
+          className="gap-3"
+        >
+          {CADENCE_OPTIONS.map((opt) => (
+            <Label
+              key={opt.value}
+              htmlFor={`cad-${opt.value}`}
+              className="flex cursor-pointer items-start gap-3 rounded-md border p-3 hover:bg-accent"
+            >
+              <RadioGroupItem id={`cad-${opt.value}`} value={String(opt.value)} className="mt-0.5" />
+              <div>
+                <p className="text-sm font-medium">{opt.label}</p>
+                <p className="text-xs text-muted-foreground">{opt.hint}</p>
+              </div>
+            </Label>
+          ))}
+        </RadioGroup>
+      </Card>
+
+      <Card className="space-y-5 p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold">Email reminders</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              We'll email you on review days when cards are waiting.
+            </p>
+          </div>
+          <Switch
+            checked={profile.reminder_enabled}
+            onCheckedChange={(v) => setProfile({ ...profile, reminder_enabled: v })}
+          />
+        </div>
+        {profile.reminder_enabled && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Send at</Label>
+              <Select
+                value={String(profile.reminder_hour)}
+                onValueChange={(v) => setProfile({ ...profile, reminder_hour: Number(v) })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <SelectItem key={h} value={String(h)}>
+                      {h.toString().padStart(2, "0")}:00
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Timezone</Label>
+              <div className="flex h-10 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground">
+                {profile.timezone}
+              </div>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      <div className="flex justify-end">
+        <Button onClick={save} disabled={saving}>
+          {saving ? "Saving…" : "Save settings"}
+        </Button>
+      </div>
+    </div>
+  );
+}

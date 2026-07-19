@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { sm2, addDaysISO } from "@/lib/sm2";
+import { sm2, addDaysISO, todayISO } from "@/lib/sm2";
 import { toast } from "sonner";
 import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -101,6 +101,12 @@ function Review() {
       .eq("id", current.id);
     if (uErr) { toast.error(uErr.message); return; }
     await supabase.from("reviews").insert({ card_id: current.id, result });
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      await supabase
+        .from("profiles")
+        .upsert({ user_id: user.id, last_reviewed_on: todayISO() }, { onConflict: "user_id" });
+    }
     setQueue((q) => q.slice(1));
     setPicked(null);
   };

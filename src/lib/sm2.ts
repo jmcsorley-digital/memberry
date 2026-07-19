@@ -44,3 +44,17 @@ export function youtubeThumbnail(videoId: string, quality: "hq" | "mq" = "hq"): 
 export function youtubeEmbedUrl(videoId: string): string {
   return `https://www.youtube.com/embed/${videoId}`;
 }
+
+export function todayISO(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// Given the last review date (YYYY-MM-DD) and a cadence in days, return
+// the next date the user should be nudged to review. If they've never
+// reviewed, the answer is today.
+export function nextReviewDate(lastReviewedOn: string | null, cadenceDays: number): string {
+  if (!lastReviewedOn) return todayISO();
+  const d = new Date(lastReviewedOn + "T00:00:00");
+  d.setDate(d.getDate() + cadenceDays);
+  return d.toISOString().slice(0, 10);
+}
