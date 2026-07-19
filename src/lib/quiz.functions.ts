@@ -249,7 +249,7 @@ export const generateQuestions = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: video } = await supabase
       .from("videos")
-      .select("id, user_id, transcript")
+      .select("id, user_id, transcript, channel, title")
       .eq("id", data.video_id)
       .maybeSingle();
     if (!video || video.user_id !== userId) throw new Error("Video not found");
@@ -261,9 +261,17 @@ export const generateQuestions = createServerFn({ method: "POST" })
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3.5-flash");
 
+    const speaker = video.channel?.trim() || "the host";
     const questionsPrompt = `You are a rigorous quiz author for a spaced-repetition learning app.
 
-Read the transcript below and identify the 5 to 8 most important talking points. For each talking point, write ONE multiple-choice question.
+Read the source content below and identify the 5 to 8 most important talking points. For each talking point, write ONE multiple-choice question.
+
+HARD RULES on how questions read:
+- NEVER reference the source material as "the transcript", "this video", "the video", "the speaker", "the narrator", "the clip", "according to the transcript", or "in this video".
+- When attribution helps the question, refer to the host by name: "${speaker}". Example: "According to ${speaker}, why is X compared to Y?"
+- Questions must stand on their own — a reader who never saw the video should understand what's being asked.
+- Every "question_text" must be a complete question ending in "?". No blank or one-word questions.
+- Every "answer" must be a real 1-2 sentence explanation. Do not repeat the question.
 
 Rules for each question:
 - Exactly 4 answer choices. Exactly one is correct.
@@ -271,14 +279,12 @@ Rules for each question:
 - For roughly HALF of the questions (not all of them), make the third distractor a "plausible half-truth": close to correct, easy to fall for. For the rest, all three distractors should be the easy kind.
 - Set "distractor_kind" to "plausible" when a plausible half-truth distractor is included, otherwise "easy".
 - "correct_index" is the 0-based index (0-3) of the correct choice in "choices".
-- "answer" is a 1-2 sentence canonical explanation shown after the user picks.
 - "talking_point" is a short phrase (3-6 words) naming the concept tested.
-- Do not repeat the question text inside "answer".
 - Vary the position of the correct answer across questions.
 
 Return between 3 and 8 questions.
 
-Transcript:
+Source content (host: ${speaker}${video.title ? `, title: ${video.title}` : ""}):
 """
 ${video.transcript.slice(0, 20000)}
 """`;
@@ -337,13 +343,14 @@ ${video.transcript.slice(0, 20000)}
         };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
+      .filter((q) => isQualityQuestion(q))
       .slice(0, 8);
 
-    console.log(`[generateQuestions] raw=${rawCount} kept=${normalized.length}`);
+    console.log(`[generateQuestions] raw=${rawCount} kept_after_qa=${normalized.length}`);
 
     if (normalized.length === 0) {
       throw new Error(
-        `The model returned ${rawCount} questions but none had valid choices. Try again.`,
+        `The model returned ${rawCount} questions but none passed quality checks. Try again.`,
       );
     }
 
