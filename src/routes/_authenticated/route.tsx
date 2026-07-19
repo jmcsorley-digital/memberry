@@ -1,10 +1,13 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useRouterState, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppTopbar } from "@/components/app-topbar";
 import { FeedbackWidget } from "@/components/feedback-widget";
 import { ThemeProvider } from "@/components/theme-provider";
+
+const SIDEBAR_STORAGE_KEY = "yu:sidebar";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -17,19 +20,67 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthedLayout() {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  useEffect(() => {
+    const stored = typeof localStorage !== "undefined" ? localStorage.getItem(SIDEBAR_STORAGE_KEY) : null;
+    if (stored === "0") setSidebarOpen(false);
+    else if (stored === "1") setSidebarOpen(true);
+
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { setReady(true); return; }
+      const { data } = await supabase
+        .from("profiles")
+        .select("onboarded_at")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!data?.onboarded_at && pathname !== "/onboarding") {
+        navigate({ to: "/onboarding", replace: true });
+        return;
+      }
+      setReady(true);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleOpenChange = (open: boolean) => {
+    setSidebarOpen(open);
+    try { localStorage.setItem(SIDEBAR_STORAGE_KEY, open ? "1" : "0"); } catch { /* ignore */ }
+  };
+
+  if (!ready) {
+    return <ThemeProvider><div className="min-h-screen bg-background" /></ThemeProvider>;
+  }
+
+  const isOnboarding = pathname === "/onboarding";
+
+  if (isOnboarding) {
+    return (
+      <ThemeProvider>
+        <div className="min-h-screen w-full bg-background">
+          <Outlet />
+        </div>
+      </ThemeProvider>
+    );
+  }
+
   return (
     <ThemeProvider>
-      <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-background">
-        <AppSidebar />
-        <SidebarInset className="flex min-w-0 flex-1 flex-col">
-          <AppTopbar />
-          <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-6">
-            <Outlet />
-          </main>
-        </SidebarInset>
-      </div>
-      <FeedbackWidget />
+      <SidebarProvider open={sidebarOpen} onOpenChange={handleOpenChange}>
+        <div className="flex min-h-screen w-full bg-background">
+          <AppSidebar />
+          <SidebarInset className="flex min-w-0 flex-1 flex-col">
+            <AppTopbar />
+            <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-6">
+              <Outlet />
+            </main>
+          </SidebarInset>
+        </div>
+        <FeedbackWidget />
       </SidebarProvider>
     </ThemeProvider>
   );

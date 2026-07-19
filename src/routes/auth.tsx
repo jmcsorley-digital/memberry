@@ -50,7 +50,7 @@ function AuthPage() {
           navigate({ to: "/auth", search: { mode: "login" } });
           return;
         }
-        navigate({ to: "/dashboard" });
+        navigate({ to: "/onboarding" });
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
