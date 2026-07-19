@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Check, X, Trash2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags } from "@/lib/quiz.functions";
+import { youtubeEmbedUrl } from "@/lib/sm2";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
@@ -25,7 +26,7 @@ type Q = {
   choices: string[] | null;
   correct_index: number | null;
 };
-type V = { id: string; title: string | null; channel: string | null; youtube_url: string; transcript: string | null };
+type V = { id: string; title: string | null; channel: string | null; youtube_url: string; video_id: string; transcript: string | null };
 type Tag = { id: string; slug: string; label: string };
 
 function VideoPage() {
@@ -44,7 +45,7 @@ function VideoPage() {
   const load = useCallback(async () => {
     const { data: v } = await supabase
       .from("videos")
-      .select("id, title, channel, youtube_url, transcript")
+      .select("id, title, channel, youtube_url, video_id, transcript")
       .eq("id", id)
       .maybeSingle();
     setVideo(v);
@@ -167,6 +168,18 @@ function VideoPage() {
           <Trash2 className="h-4 w-4" /> Delete video
         </Button>
       </div>
+
+      {video?.video_id && (
+        <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
+          <iframe
+            src={youtubeEmbedUrl(video.video_id)}
+            title={video.title ?? "YouTube video"}
+            className="h-full w-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
+        </div>
+      )}
 
       <div>
         <h2 className="text-lg font-semibold">Questions</h2>
