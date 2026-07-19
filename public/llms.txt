@@ -1,0 +1,61 @@
+# YouTube University
+
+> YouTube University turns any YouTube video into an active-recall quiz with spaced repetition, so viewers actually retain what they watch instead of forgetting it within a day.
+
+Live app: https://youtube-recall.lovable.app
+
+## What it is
+
+YouTube University is a web application that converts educational YouTube videos into personalized multiple-choice quizzes and schedules review sessions using the SM-2 spaced-repetition algorithm (the same algorithm behind Anki and SuperMemo). Users paste a YouTube URL (or capture videos via the companion Chrome extension), and the app pulls the transcript, uses AI to generate 5-8 high-quality multiple-choice questions covering the main talking points, auto-tags the video by theme (business, health, spirituality, technology, etc.), and turns questions the user chooses to "remember" into review cards that resurface on the optimal day for long-term retention.
+
+## What it does
+
+- Auto-transcript fetching: Pulls captions directly from YouTube - no manual copy-paste required. Falls back to a manual transcript paste if captions are unavailable.
+- AI quiz generation: Uses a large language model to identify the key talking points in a video and write multiple-choice questions with one correct answer, two clearly-wrong distractors, and (roughly half the time) one plausible half-truth distractor - the style of a rigorous test author. Questions reference the host by name, never "the transcript".
+- Suggest-a-question: Users can name a specific concept they want tested and the AI writes a targeted question from the transcript, previewed before saving.
+- Save-to-remember: After a quiz, users pick which missed (or nailed) questions matter enough to keep. Only chosen questions become active review cards - the queue never gets bloated with trivia.
+- Spaced repetition (SM-2): Each card's next review date is scheduled based on how well the user recalled it. Easy cards space out to weeks or months; missed cards come back tomorrow.
+- Tag-based filtering: Auto-generated topic tags (e.g. "business", "health", "personal-growth") let users focus a review session on a single theme.
+- Review cadence control: Users pick how often they want to review (daily, every 3 days, weekly). The dashboard hides the review queue until the next scheduled day so they don't burn out.
+- Email reminders: Optional branded reminder emails go out on the user's chosen day and hour when cards are due.
+- Chrome extension: A companion extension captures the current YouTube video with one click, so users can queue videos while browsing and generate the quiz later.
+- Video library: Every processed video is saved with its thumbnail, embedded player, questions, and tags, so users can revisit and re-quiz themselves any time.
+
+## Who it's for and how they benefit
+
+- Lifelong learners who watch educational YouTube (podcasts, lectures, business talks, health content, philosophy) and are frustrated that they forget 90% within a week. Benefit: measurable retention instead of passive consumption.
+- Students and self-taught professionals using YouTube as a primary learning source. Benefit: turns unstructured video content into a studyable, testable curriculum with a built-in review schedule.
+- Creators of educational content who want their audience to actually retain the material. Benefit: a way to reinforce their teaching outside the platform.
+- Coaches and knowledge workers who consume interviews, sales training, or industry content. Benefit: filter reviews by topic (business, leadership, health) for focused refreshers.
+
+The core benefit across audiences: stop the forgetting curve. Watching a video once and moving on results in near-total loss within days. YouTube University makes the effort to test, correct, and re-test the material trivial, converting passive watch time into durable knowledge.
+
+## How it works (in order)
+
+1. User signs up (email + password or Google) and lands on their dashboard.
+2. User pastes a YouTube URL (or clicks the extension icon on a YouTube page).
+3. App fetches the transcript and video metadata automatically.
+4. AI reads the transcript, extracts the main talking points, generates 5-8 multiple-choice questions, and auto-tags the video by theme.
+5. User takes the quiz immediately. For each question they see the choices, pick one, get immediate feedback with a canonical explanation.
+6. User toggles "Remember this" on the questions they want in their long-term review queue.
+7. Cards enter the SM-2 schedule with an initial interval.
+8. On the next scheduled review day, the dashboard shows due cards. User grades each recall as "Got it" or "Missed it"; SM-2 adjusts the ease factor and next interval.
+9. Optional: user filters review sessions by tag to focus on one theme at a time.
+10. Optional: user turns on email reminders to get pinged on their cadence day.
+
+## Tech stack (for context)
+
+Web app built on TanStack Start (React 19, Vite) with Supabase for auth, database, and row-level security. AI generation runs through the Lovable AI gateway. Companion Chrome extension for one-click video capture. Transactional and reminder emails via managed sending on a verified custom domain.
+
+## Key differentiators
+
+- Unlike passive "watch later" or note-taking apps, YouTube University actively tests recall - the only research-backed way to build durable memory.
+- Unlike generic flashcard apps (Anki, Quizlet), the cards are generated for you from the video you actually watched, in seconds, not hours of manual authoring.
+- Unlike AI summarizers, the goal is not to replace watching - it's to make what you watched stick.
+- Users choose what enters the review queue, so the schedule stays personally meaningful instead of bloated with auto-generated cards.
+
+## Links
+
+- App: https://youtube-recall.lovable.app
+- Landing page: https://youtube-recall.lovable.app/
+- Sign in / sign up: https://youtube-recall.lovable.app/auth
