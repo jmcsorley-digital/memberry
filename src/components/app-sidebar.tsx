@@ -36,7 +36,7 @@ const learn = [
 ] as const;
 
 const tools = [
-  { title: "Suggest a question", url: "/suggest", icon: Lightbulb },
+  { title: "Leave Feedback", url: "/suggest", icon: Lightbulb },
   { title: "Chrome extension", url: "/extension", icon: Puzzle },
 ] as const;
 
