@@ -1,24 +1,28 @@
 ## Goal
-When automatic transcript fetching fails, let the user paste the transcript manually and continue the quiz generation flow.
+Let users delete a video and every associated record (questions, cards, reviews, tag links).
+
+## Context
+The tables have no FK cascade rules, so a video delete has to remove its children explicitly, in dependency order.
 
 ## Changes
 
 ### 1. `src/lib/quiz.functions.ts`
-- Change `startGeneration` to catch transcript-fetch errors instead of throwing. On failure, still upsert the `videos` row (with empty transcript + best-effort title from URL) and return `{ videoId, transcriptStatus: "failed", errorMessage }` alongside the normal success shape.
-- Add a new server fn `submitManualTranscript({ videoId, transcript })` that validates the caller owns the video, saves the transcript, and returns `{ videoId }` so the client can then call `generateQuestions` + `generateTags` as it does today.
+Add `deleteVideo({ video_id })` server fn (auth-gated):
+- Verify caller owns the video.
+- Delete in order: `reviews` (via `card_id IN questions of video`), `cards` (same), `video_tags` (by `video_id`), `questions` (by `video_id`), `videos` (by id).
+- Do NOT touch `tags` rows — a tag may be shared by other videos.
+- Return `{ ok: true }`.
 
 ### 2. `src/routes/_authenticated/dashboard.tsx`
-- Track a new progress state `transcript: "failed"` in addition to pending/running/done.
-- When `startGeneration` returns a failed transcript:
-  - Mark the transcript step as failed in `GenerationProgress` with the error message.
-  - Reveal a "Paste transcript manually" panel: a textarea + Continue / Cancel buttons.
-  - On Continue: call `submitManualTranscript`, then resume the existing pipeline (`generateQuestions` → `generateTags` → navigate to `/videos/$id`).
-- Keep the current auto-flow untouched on the happy path.
+- Add a trash-icon button on each video row.
+- Click → `confirm("Delete this video and all its questions/cards?")` → call `deleteVideo` → `refresh()` + toast.
+- Stop event propagation so clicking the button doesn't navigate into the video.
 
-### 3. `src/components/generation-progress.tsx`
-- Allow steps to render a short error/help message under the label when status is `error` (already partially supported — confirm it displays the message passed in).
+### 3. `src/routes/_authenticated/videos.$id.tsx`
+- Add a "Delete video" button in the header area.
+- On confirm, call `deleteVideo` then `navigate({ to: "/dashboard" })` with a success toast.
 
 ## Non-goals
-- No schema changes.
-- No changes to review flow, tagging logic, or AI prompts.
-- No retry of the automatic fetcher — manual paste is the single fallback path.
+- No schema/FK changes (kept minimal per request).
+- No bulk-delete UI.
+- No cleanup of orphan tag rows.
