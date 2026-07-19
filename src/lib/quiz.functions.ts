@@ -3,11 +3,8 @@ import { z } from "zod";
 import { generateText, Output, NoObjectGeneratedError } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-
-const schema = z.object({
-  video_id: z.string().uuid(),
-  transcript: z.string().min(1).optional(),
-});
+import { extractYouTubeId } from "@/lib/sm2";
+import { fetchYouTubeMeta } from "@/lib/youtube-transcript.server";
 
 // Structured-output schemas stay flat + constraint-free per AI SDK rules.
 // All limits are stated in the prompt and clamped in code.
@@ -37,27 +34,99 @@ function slugify(s: string): string {
     .slice(0, 40);
 }
 
-// generate_quiz: called by the web app and (later) the Chrome extension.
-// Verifies the video belongs to the caller, then generates real MCQ questions
-// and topic tags from the transcript via Lovable AI Gateway.
-export const generateQuiz = createServerFn({ method: "POST" })
+function normalizeChoices(raw: string[], correctIdx: number): { choices: string[]; correct_index: number } | null {
+  // Accept 3–5, pad/truncate to exactly 4 while keeping the correct one intact.
+  const cleaned = (raw || []).map((c) => (typeof c === "string" ? c.trim() : "")).filter(Boolean);
+  if (cleaned.length < 3) return null;
+  const idx = Math.trunc(correctIdx);
+  if (!Number.isFinite(idx) || idx < 0 || idx >= cleaned.length) return null;
+  const correctText = cleaned[idx];
+  let out = cleaned.slice(0, 5);
+  if (out.length > 4) {
+    // drop a non-correct entry
+    const dropIdx = out.findIndex((_, i) => i !== idx);
+    if (dropIdx !== -1) out.splice(dropIdx, 1);
+  }
+  while (out.length < 4) out.push("None of the above");
+  const finalIdx = out.indexOf(correctText);
+  return { choices: out, correct_index: finalIdx === -1 ? 0 : finalIdx };
+}
+
+// Step 1: resolve or create the video row for this URL, fetch transcript + metadata.
+export const startGeneration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => schema.parse(input))
+  .inputValidator((input: unknown) => z.object({ url: z.string().min(1) }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const url = data.url.trim();
+    const ytId = extractYouTubeId(url);
+    if (!ytId) throw new Error("That doesn't look like a YouTube URL.");
 
-    const { data: video, error: vErr } = await supabase
+    // Dedupe: reuse an existing row for the same URL.
+    const { data: existing } = await supabase
       .from("videos")
-      .select("id, user_id, title")
+      .select("id, transcript, title, channel")
+      .eq("user_id", userId)
+      .eq("video_id", ytId)
+      .maybeSingle();
+
+    let meta: { transcript: string; title: string | null; channel: string | null };
+    if (existing?.transcript && existing.title) {
+      meta = { transcript: existing.transcript, title: existing.title, channel: existing.channel };
+    } else {
+      meta = await fetchYouTubeMeta(ytId);
+    }
+
+    let videoId: string;
+    if (existing) {
+      videoId = existing.id;
+      await supabase
+        .from("videos")
+        .update({
+          transcript: meta.transcript,
+          title: meta.title ?? existing.title,
+          channel: meta.channel ?? existing.channel,
+          youtube_url: url,
+        })
+        .eq("id", existing.id);
+    } else {
+      const { data: inserted, error } = await supabase
+        .from("videos")
+        .insert({
+          user_id: userId,
+          youtube_url: url,
+          video_id: ytId,
+          title: meta.title,
+          channel: meta.channel,
+          transcript: meta.transcript,
+        })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      videoId = inserted.id;
+    }
+
+    return {
+      video_id: videoId,
+      title: meta.title,
+      transcript_length: meta.transcript.length,
+    };
+  });
+
+// Step 2: generate + insert MCQ questions for a video. Clears any prior questions
+// on that video first so re-runs regenerate cleanly.
+export const generateQuestions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ video_id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: video } = await supabase
+      .from("videos")
+      .select("id, user_id, transcript")
       .eq("id", data.video_id)
       .maybeSingle();
-    if (vErr) throw new Error(vErr.message);
     if (!video || video.user_id !== userId) throw new Error("Video not found");
-
-    if (!data.transcript) {
-      throw new Error("A transcript is required to generate questions.");
-    }
-    await supabase.from("videos").update({ transcript: data.transcript }).eq("id", video.id);
+    if (!video.transcript) throw new Error("No transcript on file for this video.");
 
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
@@ -65,7 +134,6 @@ export const generateQuiz = createServerFn({ method: "POST" })
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3.5-flash");
 
-    // --- Call A: MCQ questions -------------------------------------------------
     const questionsPrompt = `You are a rigorous quiz author for a spaced-repetition learning app.
 
 Read the transcript below and identify the 5 to 8 most important talking points. For each talking point, write ONE multiple-choice question.
@@ -85,7 +153,7 @@ Return between 3 and 8 questions.
 
 Transcript:
 """
-${data.transcript.slice(0, 20000)}
+${video.transcript.slice(0, 20000)}
 """`;
 
     let mcqs: z.infer<typeof questionsSchema>["questions"] = [];
@@ -98,6 +166,7 @@ ${data.transcript.slice(0, 20000)}
       mcqs = output.questions;
     } catch (error) {
       if (NoObjectGeneratedError.isInstance(error)) {
+        console.error("[generateQuestions] NoObjectGeneratedError, raw text:", error.text?.slice(0, 500));
         try {
           const parsed = JSON.parse(error.text ?? "{}");
           mcqs = questionsSchema.parse(parsed).questions;
@@ -105,52 +174,83 @@ ${data.transcript.slice(0, 20000)}
           throw new Error("The model returned an unusable response. Try again.");
         }
       } else {
+        const msg = error instanceof Error ? error.message : String(error);
+        console.error("[generateQuestions] AI error:", msg);
         throw error;
       }
     }
 
-    // Clamp + normalize in code (schema is constraint-free).
-    mcqs = mcqs
-      .filter((q) => Array.isArray(q.choices) && q.choices.length === 4)
-      .map((q) => ({
-        ...q,
-        correct_index: Math.max(0, Math.min(3, Math.trunc(q.correct_index))),
-        distractor_kind: q.distractor_kind === "plausible" ? "plausible" : "easy",
-      }))
+    const rawCount = mcqs.length;
+    const normalized = mcqs
+      .map((q) => {
+        const n = normalizeChoices(q.choices, q.correct_index);
+        if (!n) return null;
+        return {
+          question_text: q.question_text,
+          answer: q.answer,
+          talking_point: q.talking_point,
+          choices: n.choices,
+          correct_index: n.correct_index,
+          distractor_kind: q.distractor_kind === "plausible" ? "plausible" : "easy",
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null)
       .slice(0, 8);
 
-    if (mcqs.length === 0) {
-      throw new Error("No questions could be generated from that transcript.");
+    console.log(`[generateQuestions] raw=${rawCount} kept=${normalized.length}`);
+
+    if (normalized.length === 0) {
+      throw new Error(
+        `The model returned ${rawCount} questions but none had valid choices. Try again.`,
+      );
     }
+
+    // Clear prior questions on this video so re-runs regenerate cleanly.
+    await supabase.from("questions").delete().eq("video_id", video.id);
 
     const { data: insertedQs, error: qErr } = await supabase
       .from("questions")
       .insert(
-        mcqs.map((q) => ({
+        normalized.map((q) => ({
           video_id: video.id,
-          question_text: q.question_text,
-          answer: q.answer,
-          talking_point: q.talking_point,
-          choices: q.choices,
-          correct_index: q.correct_index,
-          distractor_kind: q.distractor_kind,
+          ...q,
         })),
       )
       .select("id");
     if (qErr) throw new Error(qErr.message);
 
-    // --- Call B: Tags (auto-categorization) -----------------------------------
-    const tagList: { slug: string; label: string }[] = [];
-    try {
-      const { data: existing } = await supabase
-        .from("tags")
-        .select("slug, label")
-        .eq("user_id", userId);
-      const existingList = (existing ?? [])
+    return { count: insertedQs?.length ?? 0 };
+  });
+
+// Step 3: auto-tag the video.
+export const generateTags = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ video_id: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: video } = await supabase
+      .from("videos")
+      .select("id, user_id, transcript")
+      .eq("id", data.video_id)
+      .maybeSingle();
+    if (!video || video.user_id !== userId) throw new Error("Video not found");
+    if (!video.transcript) return { tags: [] };
+
+    const apiKey = process.env.LOVABLE_API_KEY;
+    if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
+    const gateway = createLovableAiGatewayProvider(apiKey);
+    const model = gateway("google/gemini-3.5-flash");
+
+    const { data: existing } = await supabase
+      .from("tags")
+      .select("slug, label")
+      .eq("user_id", userId);
+    const existingList =
+      (existing ?? [])
         .map((t) => `- ${t.label} (${t.slug})`)
         .join("\n") || "(none yet)";
 
-      const tagsPrompt = `Categorize this video's transcript into 1 to 4 short topic tags.
+    const tagsPrompt = `Categorize this video's transcript into 1 to 4 short topic tags.
 
 The user's existing tags:
 ${existingList}
@@ -165,26 +265,26 @@ Rules:
 
 Transcript:
 """
-${data.transcript.slice(0, 12000)}
+${video.transcript.slice(0, 12000)}
 """`;
 
+    let tagList: { slug: string; label: string }[] = [];
+    try {
       const { output } = await generateText({
         model,
         output: Output.object({ schema: tagsSchema }),
         prompt: tagsPrompt,
       });
-      const cleaned = (output.tags ?? [])
+      tagList = (output.tags ?? [])
         .map((t) => ({ slug: slugify(t.slug || t.label), label: t.label.trim() }))
         .filter((t) => t.slug && t.label)
         .slice(0, 4);
-      tagList.push(...cleaned);
-    } catch {
-      // Tagging is best-effort — don't fail the whole generation.
+    } catch (err) {
+      console.error("[generateTags] failed:", err instanceof Error ? err.message : err);
     }
 
     if (tagList.length > 0) {
       const rows = tagList.map((t) => ({ user_id: userId, slug: t.slug, label: t.label }));
-      // Upsert to preserve stable ids across videos.
       const { data: upserted } = await supabase
         .from("tags")
         .upsert(rows, { onConflict: "user_id,slug" })
@@ -195,9 +295,5 @@ ${data.transcript.slice(0, 12000)}
       }
     }
 
-    return {
-      ok: true,
-      count: insertedQs?.length ?? 0,
-      tags: tagList,
-    };
+    return { tags: tagList };
   });

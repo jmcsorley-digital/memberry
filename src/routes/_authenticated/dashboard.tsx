@@ -1,14 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { generateQuiz } from "@/lib/quiz.functions";
-import { extractYouTubeId } from "@/lib/sm2";
+import { startGeneration, generateQuestions, generateTags } from "@/lib/quiz.functions";
+import { GenerationProgress, type ProgressStep } from "@/components/generation-progress";
 import { PlayCircle } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -20,12 +19,15 @@ type VideoRow = { id: string; title: string | null; channel: string | null; yout
 
 function Dashboard() {
   const navigate = useNavigate();
-  const gen = useServerFn(generateQuiz);
+  const start = useServerFn(startGeneration);
+  const genQ = useServerFn(generateQuestions);
+  const genT = useServerFn(generateTags);
   const [url, setUrl] = useState("");
-  const [transcript, setTranscript] = useState("");
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [dueCount, setDueCount] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [steps, setSteps] = useState<ProgressStep[]>([]);
+  const [pendingVideoId, setPendingVideoId] = useState<string | null>(null);
 
   const refresh = async () => {
     const { data: v } = await supabase
@@ -45,45 +47,84 @@ function Dashboard() {
     refresh();
   }, []);
 
-  const addVideo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const ytId = extractYouTubeId(url.trim());
-    if (!ytId) {
-      toast.error("That doesn't look like a YouTube URL.");
-      return;
-    }
-    if (!transcript.trim()) {
-      toast.error("Paste the transcript so we can generate questions.");
-      return;
-    }
-    setLoading(true);
-    try {
-      const { data: userRes } = await supabase.auth.getUser();
-      const uid = userRes.user?.id;
-      if (!uid) throw new Error("Not signed in");
-      const { data: inserted, error } = await supabase
-        .from("videos")
-        .insert({
-          user_id: uid,
-          youtube_url: url.trim(),
-          video_id: ytId,
-          title: `YouTube video ${ytId}`,
-          channel: null,
-        })
-        .select("id")
-        .single();
-      if (error) throw error;
+  const initialSteps: ProgressStep[] = useMemo(
+    () => [
+      { key: "fetch", label: "Fetching transcript from YouTube", status: "pending" },
+      { key: "questions", label: "Generating multiple-choice questions", status: "pending" },
+      { key: "tags", label: "Auto-tagging the video", status: "pending" },
+    ],
+    [],
+  );
 
-      const result = await gen({ data: { video_id: inserted.id, transcript: transcript.trim() } });
-      setUrl("");
-      setTranscript("");
-      toast.success(`Generated ${result.count} questions${result.tags?.length ? ` · tagged ${result.tags.map((t) => t.label).join(", ")}` : ""}.`);
-      navigate({ to: "/videos/$id", params: { id: inserted.id } });
+  const updateStep = (key: string, patch: Partial<ProgressStep>) => {
+    setSteps((prev) => prev.map((s) => (s.key === key ? { ...s, ...patch } : s)));
+  };
+
+  const run = async (fromUrl: string) => {
+    setSteps(initialSteps.map((s) => ({ ...s })));
+    setRunning(true);
+    let videoId = pendingVideoId;
+    try {
+      // Step 1
+      if (!videoId) {
+        updateStep("fetch", { status: "running" });
+        const s1 = await start({ data: { url: fromUrl } });
+        videoId = s1.video_id;
+        setPendingVideoId(videoId);
+        updateStep("fetch", {
+          status: "done",
+          detail: `${s1.title ?? "Video"} · ${s1.transcript_length.toLocaleString()} chars`,
+        });
+      } else {
+        updateStep("fetch", { status: "done", detail: "Using cached transcript" });
+      }
+
+      // Step 2
+      updateStep("questions", { status: "running" });
+      const s2 = await genQ({ data: { video_id: videoId } });
+      updateStep("questions", { status: "done", detail: `${s2.count} questions ready` });
+
+      // Step 3
+      updateStep("tags", { status: "running" });
+      const s3 = await genT({ data: { video_id: videoId } });
+      updateStep("tags", {
+        status: "done",
+        detail: s3.tags.length ? `Tagged: ${s3.tags.map((t) => t.label).join(", ")}` : "No tags detected",
+      });
+
+      toast.success(`Generated ${s2.count} questions.`);
+      const goId = videoId;
+      setTimeout(() => {
+        navigate({ to: "/videos/$id", params: { id: goId } });
+      }, 600);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to generate");
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      setSteps((prev) => {
+        const idx = prev.findIndex((s) => s.status === "running");
+        if (idx === -1) return prev;
+        const next = prev.slice();
+        next[idx] = { ...next[idx], status: "error", error: message };
+        return next;
+      });
+      toast.error(message);
     } finally {
-      setLoading(false);
+      setRunning(false);
     }
+  };
+
+  const onSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!url.trim()) return;
+    setPendingVideoId(null);
+    run(url.trim());
+  };
+
+  const onRetry = () => run(url.trim());
+
+  const onCancel = () => {
+    setSteps([]);
+    setPendingVideoId(null);
+    refresh();
   };
 
   return (
@@ -91,30 +132,29 @@ function Dashboard() {
       <section>
         <h1 className="text-2xl font-semibold">Add a video</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Paste a YouTube URL and its transcript. We'll generate multiple-choice questions and
-          auto-tag the video so you can filter later by topic. The Chrome extension will capture the
-          transcript automatically once it ships.
+          Paste a YouTube URL. We'll pull the transcript, generate multiple-choice questions, and
+          auto-tag the video so you can filter later by topic.
         </p>
-        <Card className="mt-4 p-4">
-          <form onSubmit={addVideo} className="space-y-3">
-            <Input
-              placeholder="https://www.youtube.com/watch?v=…"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              required
-            />
-            <Textarea
-              rows={5}
-              placeholder="Paste the video transcript here…"
-              value={transcript}
-              onChange={(e) => setTranscript(e.target.value)}
-              required
-            />
-            <Button type="submit" disabled={loading}>
-              {loading ? "Generating…" : "Generate quiz"}
-            </Button>
-          </form>
-        </Card>
+        {steps.length === 0 ? (
+          <Card className="mt-4 p-4">
+            <form onSubmit={onSubmit} className="space-y-3">
+              <Input
+                placeholder="https://www.youtube.com/watch?v=…"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                required
+                autoFocus
+              />
+              <Button type="submit" disabled={running}>
+                {running ? "Generating…" : "Generate quiz"}
+              </Button>
+            </form>
+          </Card>
+        ) : (
+          <div className="mt-4">
+            <GenerationProgress steps={steps} onRetry={onRetry} onCancel={onCancel} />
+          </div>
+        )}
       </section>
 
       <section>

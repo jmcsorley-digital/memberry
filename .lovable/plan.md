@@ -1,79 +1,59 @@
-## Goal
+## 1. Fix the "no questions generated" bug
 
-Replace the placeholder question stub with real AI-generated multiple-choice questions, and add an auto-tagging system so users can later filter reviews by category (business, health, spiritual, etc.).
+The diagnosis is unconfirmed — the current code path can silently produce zero questions in a few ways and I want to verify before locking a cause. The likely suspects, in order:
 
-## 1. Schema changes (migration)
+- The AI call succeeds but every returned question is dropped by `choices.length === 4` filter (model returned 3 or 5 choices, or wrapped them oddly), and we throw the generic "No questions could be generated" — the user sees nothing.
+- The transcript is truncated at 20k chars and re-runs of a long video land on a section the model can't quiz on well.
+- The gateway returned a 429 / 402 and we surface a toast but leave the empty video row behind, so re-running "looks like" it didn't generate.
 
-**questions** — extend for MCQ:
-- `choices jsonb not null` — array of 4 strings
-- `correct_index int not null` (0–3)
-- `distractor_kind text` — `"plausible"` for the near-miss/half-truth, `"easy"` for the two obvious wrongs, `null` for legacy rows
-- Keep `answer` (canonical answer text) and `talking_point` for the reveal screen.
+Fix, regardless of which one it is:
 
-**tags** (new):
-- `id uuid pk`, `user_id uuid`, `slug text`, `label text`, `created_at`
-- unique(user_id, slug) — tags are per-user so their taxonomy grows with their library.
+- Log the raw model output (server-side console) and the counts at each filter step so re-running the same video is diagnosable from server logs.
+- Loosen the choice filter: accept 3–5 choices and pad/truncate to 4, only dropping a question if it has fewer than 3 or no valid `correct_index`.
+- Surface the real gateway error message (rate limit / credits / validation) to the toast on the client instead of a generic failure.
+- **Dedupe by URL**: when the user submits a YouTube URL they already added, reuse the existing `videos` row instead of inserting a new empty one. If that row already has questions, just navigate to it; if it has none (previous failed run), regenerate against it. This directly matches "I re-ran the same video."
 
-**video_tags** (new):
-- `video_id uuid → videos on delete cascade`, `tag_id uuid → tags on delete cascade`, pk(video_id, tag_id)
+## 2. Auto-fetch the transcript from the YouTube URL
 
-RLS + GRANTs on both new tables (scoped through `user_id` / owning video).
+Remove the transcript textarea from the dashboard entirely. The user pastes only the URL.
 
-## 2. Real AI call in `generate_quiz`
+- Add `fetchYouTubeTranscript(videoId)` in `src/lib/youtube-transcript.server.ts`. Implementation: fetch `https://www.youtube.com/watch?v=<id>`, parse the `ytInitialPlayerResponse` JSON out of the HTML to get `captionTracks`, pick the first English (or first available) track, fetch its `baseUrl` (which returns XML), and strip tags to get plain text. Pure `fetch` + regex, no native deps — safe for the Cloudflare Worker runtime.
+- Also grab `title` and `channel` (`author`) from the same `ytInitialPlayerResponse` so the video row gets real metadata instead of `YouTube video <id>`.
+- If no captions exist on the video, return a clear error ("This video has no captions available — the Chrome extension will handle these later"). The dashboard shows that as a toast and keeps the URL in the input.
 
-Rewrite `src/lib/quiz.functions.ts` to use the Lovable AI Gateway via the AI SDK (`@ai-sdk/openai-compatible` + `ai`), model `google/gemini-3.5-flash` (fast, cheap, good at structured extraction; falls back to `openai/gpt-5.4-mini` if the user prefers OpenAI later).
+## 3. Progress screen with real-time step updates
 
-Two sequential calls per video, both with `Output.object` structured output:
+Split `generateQuiz` into a small pipeline the client drives step-by-step, so we can show *what's happening now*:
 
-**Call A — Questions:**
-Prompt instructs the model to:
-- Read the transcript, identify the main talking points (aim ~5–8, capped in prompt).
-- For each, write one MCQ with exactly 4 choices, 1 correct.
-- Two distractors should be obviously wrong to anyone who watched (surface-level or contradicted by the transcript).
-- One distractor is a "plausible half-truth" — close to correct, easy to fall for — but include this only *sometimes* (roughly half the questions); when it's just three easy wrongs, mark all distractors as `easy`.
-- Return `talking_point` (short phrase naming what this question tests) and `answer` (1–2 sentence canonical explanation for the reveal screen).
+1. `startGeneration({ url })` — resolves/creates the video row, fetches transcript + metadata, returns `{ video_id, transcript_length, title }`.
+2. `generateQuestions({ video_id })` — runs the MCQ AI call, inserts questions, returns `{ count }`.
+3. `generateTags({ video_id })` — runs the tag AI call, upserts tags, returns `{ tags }`.
 
-Schema stays small/flat (no length bounds, no enums beyond `["easy","plausible"]` for distractor kind, limits stated in prompt and clamped in code — per the AI SDK structured-output rules). Wrapped in the guarded `NoObjectGeneratedError` fallback.
+The dashboard, when the user clicks **Generate quiz**, switches to a full-card `GenerationProgress` component that walks through the steps:
 
-**Call B — Tags:**
-Same transcript + the user's existing tag list (`select slug, label from tags where user_id = auth.uid()`) passed as context. Prompt: "Reuse an existing tag when it fits; only invent a new one for a genuinely new theme. Return 1–4 tags." Returns `[{slug, label}]`. We upsert into `tags` (by user_id+slug), then insert `video_tags` rows.
+```text
+✓ Fetching transcript from YouTube        (1.2s)
+✓ Reading talking points                   (title shown)
+⏳ Generating multiple-choice questions…
+◯ Auto-tagging the video
+```
 
-Passing the existing tag list is what makes the taxonomy converge over time instead of every video minting new tags.
+Each step flips from spinner → checkmark as its server function resolves, with the returned metadata inline (transcript length, question count, tag labels). On any step failure, that step turns red with the error message and a **Try again** button that retries from the failed step. On success, auto-navigate to `/videos/$id` after ~600ms so the user lands directly in the quiz.
 
-## 3. Dashboard flow change
+This is real progress driven by actual server-function resolutions — no fake timers.
 
-Currently the user pastes a URL, then optionally pastes a transcript in a second step. Change to a single-step form: URL + transcript in the same card, one "Generate quiz" button that inserts the video row and calls `generateQuiz` in one go. Transcript is required for MVP (with a note that the Chrome extension will capture it automatically later).
+## 4. Files touched
 
-After success, navigate to `/videos/$id` where the generated MCQs and detected tags are shown.
+- `src/lib/youtube-transcript.server.ts` — new, transcript + metadata fetcher.
+- `src/lib/quiz.functions.ts` — split into `startGeneration`, `generateQuestions`, `generateTags`; dedupe by URL; loosen choice filter; better error surfacing; log raw output on empty result.
+- `src/routes/_authenticated/dashboard.tsx` — remove transcript textarea; render `GenerationProgress` while running; navigate to `/videos/$id` on completion.
+- `src/components/generation-progress.tsx` — new stepper UI (spinner / check / error per step).
+- Small landing-page tweak in `src/routes/index.tsx` to drop the "paste transcript" mention if present.
 
-## 4. Video page — render MCQs + tags
-
-`src/routes/_authenticated/videos.$id.tsx`:
-- Show the video's tags as badges at the top.
-- Each question renders as an inline MCQ: 4 clickable choices, user picks one, immediate feedback (green/red), reveal `answer` + `talking_point`.
-- "Remember this" toggle stays as-is (creates/removes a `cards` row).
-
-## 5. Review flow — tag filter
-
-`src/routes/_authenticated/review.tsx`:
-- Add a tag filter bar at the top: "All" plus one chip per tag the user has. Selecting one (or multi-select) filters the due queue by joining `cards → questions → videos → video_tags`.
-- Card presentation becomes an MCQ too (same 4-choice UI as the video page). "Got it" = picked correct on first try; "Missed it" = picked wrong. Feeds the existing SM-2 update unchanged.
-
-## 6. Landing page
-
-Add one line to the "the loop" section mentioning smart categorization / tag-based study sessions, so the marketing matches the feature. No redesign.
+No schema changes.
 
 ## Out of scope
 
-- Editing/renaming tags in a settings UI (auto-managed for now; can add later).
-- Re-tagging old videos when the taxonomy shifts.
-- Weekly/monthly review "sessions" as a scheduled concept — the tag filter on `/review` covers the "study just business this week" use case for MVP.
-- Fetching transcripts automatically from a YouTube URL (still the Chrome extension's job).
-
-## Technical notes
-
-- Lovable AI Gateway helper goes in `src/lib/ai-gateway.server.ts` per the `ai-sdk-lovable-gateway` knowledge; `LOVABLE_API_KEY` already exists in secrets.
-- Model call happens inside `generateQuiz` handler (server-only), returns `{ ok, question_count, tags: [...] }` to the client.
-- Structured-output schemas stay constraint-free; limits ("~5–8 questions", "1–4 tags", "sometimes include a plausible distractor") live in the prompt and are clamped in code after parsing.
-- Guarded with `NoObjectGeneratedError.isInstance(err)` fallback so a malformed response degrades to an error toast instead of a 500.
-- Tag call runs even if the question call partially fails, so the video still gets categorized.
+- SSE / server-side streaming of individual question tokens — the three-step client-driven pipeline gives real progress without introducing a streaming route.
+- Retrying failed AI calls automatically — a manual **Try again** on the failed step is enough for now.
+- Fetching transcripts for videos without captions (that's the Chrome extension's job later).
