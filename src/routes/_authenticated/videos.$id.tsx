@@ -9,10 +9,12 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb } from "lucide-react";
+import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
 import { youtubeEmbedUrl } from "@/lib/sm2";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { slugify } from "@/lib/onboarding-tags";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
@@ -53,6 +55,9 @@ function VideoPage() {
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
   const [tags, setTags] = useState<Tag[]>([]);
+  const [allTags, setAllTags] = useState<Tag[]>([]);
+  const [tagQuery, setTagQuery] = useState("");
+  const [tagPickerOpen, setTagPickerOpen] = useState(false);
 
   const load = useCallback(async () => {
     const { data: v } = await supabase
@@ -84,9 +89,59 @@ function VideoPage() {
       .select("tags(id, slug, label)")
       .eq("video_id", id);
     setTags(((vt ?? []) as { tags: Tag }[]).map((r) => r.tags).filter(Boolean));
+    const { data: all } = await supabase
+      .from("tags")
+      .select("id, slug, label")
+      .order("label");
+    setAllTags((all ?? []) as Tag[]);
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  const detachTag = async (tagId: string) => {
+    const { error } = await supabase
+      .from("video_tags")
+      .delete()
+      .eq("video_id", id)
+      .eq("tag_id", tagId);
+    if (error) { toast.error(error.message); return; }
+    setTags((prev) => prev.filter((t) => t.id !== tagId));
+  };
+
+  const attachTag = async (tagId: string) => {
+    const { error } = await supabase
+      .from("video_tags")
+      .insert({ video_id: id, tag_id: tagId });
+    if (error && !error.message.toLowerCase().includes("duplicate")) {
+      toast.error(error.message);
+      return;
+    }
+    await load();
+  };
+
+  const createAndAttachTag = async (label: string) => {
+    const clean = label.trim();
+    if (!clean) return;
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return;
+    const slug = slugify(clean);
+    const { error: upErr } = await supabase
+      .from("tags")
+      .upsert(
+        { user_id: u.user.id, label: clean, slug },
+        { onConflict: "user_id,slug", ignoreDuplicates: false },
+      );
+    if (upErr) { toast.error(upErr.message); return; }
+    const { data: tagRow } = await supabase
+      .from("tags")
+      .select("id, slug, label")
+      .eq("user_id", u.user.id)
+      .eq("slug", slug)
+      .maybeSingle();
+    if (!tagRow) return;
+    await attachTag(tagRow.id);
+    setTagQuery("");
+  };
 
   const toggleRemember = async (q: Q, on: boolean) => {
     try {
@@ -153,13 +208,94 @@ function VideoPage() {
               Open on YouTube
             </a>
           )}
-          {tags.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {tags.map((t) => (
-                <Badge key={t.id} variant="secondary">{t.label}</Badge>
-              ))}
-            </div>
-          )}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {tags.map((t) => (
+              <Badge key={t.id} variant="secondary" className="gap-1 pr-1">
+                {t.label}
+                <button
+                  type="button"
+                  onClick={() => void detachTag(t.id)}
+                  aria-label={`Remove ${t.label}`}
+                  className="rounded-sm p-0.5 hover:bg-background/60"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            ))}
+            <Popover open={tagPickerOpen} onOpenChange={setTagPickerOpen}>
+              <PopoverTrigger asChild>
+                <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent">
+                  <Plus className="h-3 w-3" /> Add tag
+                </Badge>
+              </PopoverTrigger>
+              <PopoverContent className="w-64 p-2" align="start">
+                <Input
+                  placeholder="Search or create…"
+                  value={tagQuery}
+                  onChange={(e) => setTagQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const q = tagQuery.trim();
+                      if (!q) return;
+                      const attachedIds = new Set(tags.map((t) => t.id));
+                      const match = allTags.find(
+                        (t) => t.label.toLowerCase() === q.toLowerCase(),
+                      );
+                      if (match && !attachedIds.has(match.id)) {
+                        void attachTag(match.id);
+                        setTagQuery("");
+                      } else if (!match) {
+                        void createAndAttachTag(q);
+                      }
+                    }
+                  }}
+                  maxLength={40}
+                  autoFocus
+                />
+                <div className="mt-2 max-h-56 space-y-0.5 overflow-y-auto">
+                  {(() => {
+                    const attachedIds = new Set(tags.map((t) => t.id));
+                    const q = tagQuery.trim().toLowerCase();
+                    const available = allTags
+                      .filter((t) => !attachedIds.has(t.id))
+                      .filter((t) => !q || t.label.toLowerCase().includes(q));
+                    const exactExists = allTags.some(
+                      (t) => t.label.toLowerCase() === q,
+                    );
+                    return (
+                      <>
+                        {available.map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => { void attachTag(t.id); setTagQuery(""); }}
+                            className="flex w-full items-center rounded px-2 py-1.5 text-left text-sm hover:bg-accent"
+                          >
+                            {t.label}
+                          </button>
+                        ))}
+                        {q && !exactExists && (
+                          <button
+                            type="button"
+                            onClick={() => void createAndAttachTag(tagQuery)}
+                            className="flex w-full items-center gap-1 rounded px-2 py-1.5 text-left text-sm hover:bg-accent"
+                          >
+                            <Plus className="h-3.5 w-3.5" /> Create "{tagQuery.trim()}"
+                          </button>
+                        )}
+                        {available.length === 0 && (!q || exactExists) && (
+                          <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                            No more tags to add.
+                          </p>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
         <Button
           variant="outline"
