@@ -1,26 +1,24 @@
-## Goal
-Sidebar "Leave Feedback" currently points at `/suggest`, which still renders the old "Suggest a question" page. Turn that route into a real Leave Feedback page and retire the floating widget so there's one clear feedback surface.
+## Manual tag management on each video
 
-## Changes
+Add UI on the video detail page (`/videos/$id`) to add and remove tags for that video, using the user's existing tags plus the ability to create new ones on the fly.
 
-1. **`src/routes/_authenticated/suggest.tsx`** — replace contents with a Leave Feedback page:
-   - Title/head: "Leave feedback — YouTube University".
-   - Textarea + Send button that calls the existing `submitFeedback` server fn from `@/lib/feedback.functions`, passing `page_path: "/suggest"` (or the last visited path if easy — otherwise just current path).
-   - Reuse the same validation/toast pattern as `FeedbackWidget`.
+### UI changes (`src/routes/_authenticated/videos.$id.tsx`)
 
-2. **`src/components/app-topbar.tsx`** — update the `/suggest` title/subtitle to "Leave feedback" / short helper copy (e.g. "Bugs, ideas, missing questions — goes straight to Josh").
+Replace the read-only tag badge row with an editable tag section:
 
-3. **`src/routes/_authenticated/route.tsx`** — remove the `<FeedbackWidget />` render and its import (page replaces the widget).
+- Each attached tag renders as a badge with an `×` button to detach it.
+- An "Add tag" control (popover or inline combobox) shows the user's other tags not yet on this video, each clickable to attach.
+- A text input inside the same control lets the user type a new label; pressing Enter or clicking "Create" creates the tag (if missing) and attaches it.
 
-4. **Delete unused files:**
-   - `src/components/feedback-widget.tsx` (no other consumers).
-   - Leave `src/components/suggest-question-card.tsx` and the `suggestQuestion` / `addSuggestedQuestion` server fns alone — `videos.$id.tsx` still uses the suggest-a-question flow inline on each video page.
+### Data operations (client-side, via `supabase` client — RLS already scopes to the user)
 
-## Not changing
-- Sidebar entry (already says "Leave Feedback" → `/suggest`).
-- `submitFeedback` server fn, `public.feedback` table, or email delivery.
-- Per-video "Suggest a question" card on `videos/$id`.
+- Attach existing tag: `insert` into `video_tags` with `{ video_id, tag_id }`; ignore duplicate-key errors.
+- Detach: `delete` from `video_tags` where `video_id` and `tag_id` match.
+- Create + attach: `upsert` into `tags` with `{ user_id, label, slug: slugify(label) }` using `onConflict: "user_id,slug"`, then insert into `video_tags`. Reuses the same pattern already in `src/routes/_authenticated/tags.tsx`.
 
-## Verification
-- Navigate to `/suggest`: shows Leave feedback form, submitting sends via `submitFeedback` and toasts success.
-- Floating bottom-right Feedback button no longer appears on any authenticated page.
+Reload the video's tag list and the "all user tags" list after each change so the picker stays in sync.
+
+### Out of scope
+
+- No schema changes (tables and RLS already support this).
+- No changes to AI auto-tagging or the Tags page.
