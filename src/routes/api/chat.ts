@@ -1,0 +1,173 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { streamText, type ModelMessage } from "ai";
+import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { chunkTranscript, embedQuery } from "@/lib/embeddings.server";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+type Body = {
+  thread_id: string;
+  message: string;
+};
+
+const MODEL = "google/gemini-3.5-flash";
+const RETRIEVAL_K = 6;
+
+export const Route = createFileRoute("/api/chat")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        // AuthN: bearer token from client attacher
+        const authHeader = request.headers.get("authorization") ?? "";
+        const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+        if (!token) return new Response("Unauthorized", { status: 401 });
+
+        const supabaseUrl = process.env.SUPABASE_URL;
+        const publishable = process.env.SUPABASE_PUBLISHABLE_KEY;
+        const apiKey = process.env.LOVABLE_API_KEY;
+        if (!supabaseUrl || !publishable || !apiKey) {
+          return new Response("Server not configured", { status: 500 });
+        }
+
+        // Per-user Supabase client (RLS as caller)
+        const userClient = createClient<Database>(supabaseUrl, publishable, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${token}` } },
+        });
+        const { data: userRes } = await userClient.auth.getUser(token);
+        const user = userRes.user;
+        if (!user) return new Response("Unauthorized", { status: 401 });
+
+        const body = (await request.json()) as Body;
+        if (!body?.thread_id || !body?.message?.trim()) {
+          return new Response("Bad request", { status: 400 });
+        }
+
+        // Load thread + verify ownership
+        const { data: thread } = await userClient
+          .from("chat_threads")
+          .select("id, user_id, scope, video_id, title")
+          .eq("id", body.thread_id)
+          .maybeSingle();
+        if (!thread || thread.user_id !== user.id) {
+          return new Response("Thread not found", { status: 404 });
+        }
+
+        // Load prior messages
+        const { data: prior } = await userClient
+          .from("chat_messages")
+          .select("role, parts")
+          .eq("thread_id", body.thread_id)
+          .order("created_at", { ascending: true });
+
+        const history: ModelMessage[] = (prior ?? []).map((m) => {
+          const p = m.parts as unknown;
+          const text =
+            typeof p === "string"
+              ? p
+              : p && typeof p === "object" && "text" in (p as Record<string, unknown>)
+                ? String((p as { text: unknown }).text ?? "")
+                : "";
+          const role = m.role === "assistant" ? "assistant" : "user";
+          return { role, content: text } as ModelMessage;
+        });
+
+        // Retrieval (video-scoped or when a video_id is bound to the thread)
+        let retrievedContext = "";
+        let sourceLabel = "";
+        if (thread.video_id) {
+          try {
+            const qvec = await embedQuery(apiKey, body.message);
+            const { data: chunks } = await userClient.rpc("match_video_chunks", {
+              p_user_id: user.id,
+              p_video_id: thread.video_id,
+              query_embedding: JSON.stringify(qvec),
+              match_count: RETRIEVAL_K,
+            });
+            if (chunks && chunks.length > 0) {
+              retrievedContext = chunks
+                .map((c, i) => `[chunk ${i + 1}] ${c.content}`)
+                .join("\n\n");
+              sourceLabel = "from the video transcript";
+            } else {
+              // Fallback: if not indexed yet, embed on-the-fly from transcript
+              const { data: v } = await userClient
+                .from("videos")
+                .select("transcript")
+                .eq("id", thread.video_id)
+                .maybeSingle();
+              if (v?.transcript) {
+                const parts = chunkTranscript(v.transcript).slice(0, RETRIEVAL_K);
+                retrievedContext = parts.map((c, i) => `[chunk ${i + 1}] ${c}`).join("\n\n");
+                sourceLabel = "from the video transcript (unindexed)";
+              }
+            }
+          } catch (err) {
+            console.warn("[chat] retrieval failed", err);
+          }
+        }
+
+        // System prompt per scope
+        const scopeSystem =
+          thread.scope === "video"
+            ? "You are the Learn assistant. Help the user reinforce and explore what they watched. Answer plainly, use the retrieved transcript excerpts as primary source, and clearly label when you're going beyond them."
+            : thread.scope === "agent"
+              ? "You are the Video Agent assistant. Help the user manage their video library: propose retagging, additional questions, or re-processing. IMPORTANT: never claim to have taken any action yourself — describe what you'd do and tell the user to click the matching Quick Action button to approve it."
+              : "You are the Learn assistant for YouTube University. Help the user reinforce and explore what they've been learning. Be concise. If you use information outside their library, say so.";
+
+        const contextBlock = retrievedContext
+          ? `\n\nRetrieved context ${sourceLabel}:\n"""\n${retrievedContext}\n"""\n\nWhen you use these excerpts, cite as "(from transcript)". When you go beyond them, cite as "(from general knowledge)".`
+          : "";
+
+        const system = scopeSystem + contextBlock;
+
+        const gateway = createLovableAiGatewayProvider(apiKey);
+        const model = gateway(MODEL);
+
+        // Persist the user message NOW (so refresh shows it even if stream fails)
+        await userClient.from("chat_messages").insert({
+          thread_id: thread.id,
+          user_id: user.id,
+          role: "user",
+          parts: { text: body.message } as unknown as never,
+        });
+
+        const messages: ModelMessage[] = [
+          { role: "system", content: system },
+          ...history,
+          { role: "user", content: body.message },
+        ];
+
+        const result = streamText({ model, messages });
+
+        // Persist the assistant reply on finish (background, using admin client
+        // scoped to this thread to avoid token/refresh races)
+        void (async () => {
+          try {
+            const text = await result.text;
+            await supabaseAdmin.from("chat_messages").insert({
+              thread_id: thread.id,
+              user_id: user.id,
+              role: "assistant",
+              parts: { text } as unknown as never,
+            });
+            await supabaseAdmin
+              .from("chat_threads")
+              .update({ updated_at: new Date().toISOString() })
+              .eq("id", thread.id);
+            // If the thread still has default title, generate one from the first message
+            if (thread.title === "New conversation") {
+              const title = body.message.trim().slice(0, 60);
+              await supabaseAdmin.from("chat_threads").update({ title }).eq("id", thread.id);
+            }
+          } catch (err) {
+            console.error("[chat] persist assistant failed", err);
+          }
+        })();
+
+        return result.toTextStreamResponse();
+      },
+    },
+  },
+});
