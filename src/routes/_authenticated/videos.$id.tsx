@@ -389,6 +389,34 @@ function VideoPage() {
           />
         )}
       </div>
+
+      <div className="pt-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold flex items-center gap-2">
+              <MessageSquare className="h-5 w-5" /> Ask about this video
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Grounded in the transcript. Answers are labeled from transcript vs. general knowledge.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setChatOpen((v) => !v)}>
+            {chatOpen ? "Hide chat" : "Open chat"}
+          </Button>
+        </div>
+        {chatOpen && (
+          <div className="mt-3 h-[500px] rounded-lg border p-3">
+            <ChatWindow
+              threadId={chatThreadId}
+              lazyCreate={{ scope: "video", video_id: id }}
+              onThreadCreated={setChatThreadId}
+              placeholder="Ask anything about this video…"
+              emptyHint="Ask about a specific moment, concept, or how it relates to something else you've watched."
+              className="h-full"
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
