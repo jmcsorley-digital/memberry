@@ -1,0 +1,2 @@
+ALTER TABLE public.chat_threads DROP CONSTRAINT IF EXISTS chat_threads_scope_check;
+ALTER TABLE public.chat_threads ADD CONSTRAINT chat_threads_scope_check CHECK (scope IN ('global','learn','video','agent'));
