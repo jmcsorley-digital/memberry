@@ -557,6 +557,139 @@ function SuggestQuestion({
   );
 }
 
+function EditableText({
+  value,
+  placeholder,
+  maxLength,
+  ariaLabel,
+  onSave,
+  render,
+  multiline = false,
+}: {
+  value: string;
+  placeholder: string;
+  maxLength: number;
+  ariaLabel: string;
+  onSave: (val: string) => Promise<void>;
+  render: (val: string) => React.ReactNode;
+  multiline?: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!editing) setDraft(value); }, [value, editing]);
+
+  const save = async () => {
+    const trimmed = draft.trim();
+    if (trimmed === (value ?? "").trim()) { setEditing(false); return; }
+    setBusy(true);
+    try {
+      await onSave(trimmed);
+      setEditing(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        aria-label={`Edit ${ariaLabel}`}
+        className="group inline-flex items-center gap-1.5 rounded text-left hover:opacity-80"
+      >
+        {render(value)}
+        <Pencil className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100" />
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <Input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        maxLength={maxLength}
+        aria-label={ariaLabel}
+        autoFocus
+        disabled={busy}
+        onKeyDown={(e) => {
+          if (!multiline && e.key === "Enter") { e.preventDefault(); void save(); }
+          if (e.key === "Escape") { e.preventDefault(); setDraft(value); setEditing(false); }
+        }}
+        className="h-8"
+      />
+      <Button size="sm" variant="ghost" onClick={() => void save()} disabled={busy} aria-label="Save">
+        <Check className="h-4 w-4" />
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => { setDraft(value); setEditing(false); }} disabled={busy} aria-label="Cancel">
+        <X className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
+function NotesEditor({ value, onSave }: { value: string; onSave: (val: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!editing) setDraft(value); }, [value, editing]);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await onSave(draft.trim());
+      setEditing(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Your notes</h2>
+        {!editing && (
+          <Button variant="ghost" size="sm" onClick={() => setEditing(true)} className="gap-1.5">
+            <Pencil className="h-3.5 w-3.5" />
+            {value ? "Edit" : "Add notes"}
+          </Button>
+        )}
+      </div>
+      {editing ? (
+        <div className="mt-3 space-y-2">
+          <Textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={5}
+            maxLength={5000}
+            placeholder="Jot down your own thoughts, takeaways, or reminders about this video…"
+            disabled={busy}
+            autoFocus
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => { setDraft(value); setEditing(false); }} disabled={busy}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={() => void save()} disabled={busy}>
+              {busy ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </div>
+      ) : value ? (
+        <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{value}</p>
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground">No notes yet.</p>
+      )}
+    </Card>
+  );
+}
+
 function QuestionCard({ q, remembered, onToggle }: { q: Q; remembered: boolean; onToggle: (on: boolean) => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const choices = q.choices ?? [];
