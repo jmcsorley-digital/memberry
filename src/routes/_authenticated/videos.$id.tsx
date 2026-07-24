@@ -16,6 +16,9 @@ import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, sug
 import { youtubeEmbedUrl } from "@/lib/sm2";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { slugify } from "@/lib/onboarding-tags";
+import { ChatWindow } from "@/components/chat-window";
+import { listThreads } from "@/lib/chat.functions";
+import { MessageSquare } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
@@ -51,6 +54,9 @@ function VideoPage() {
   const genT = useServerFn(generateTags);
   const suggestFn = useServerFn(suggestQuestion);
   const addFn = useServerFn(addSuggestedQuestion);
+  const listThreadsFn = useServerFn(listThreads);
+  const [chatThreadId, setChatThreadId] = useState<string | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [video, setVideo] = useState<V | null>(null);
   const [questions, setQuestions] = useState<Q[]>([]);
@@ -98,6 +104,15 @@ function VideoPage() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const rows = await listThreadsFn({ data: { scope: "video", video_id: id } });
+        if (rows.length > 0) setChatThreadId(rows[0].id);
+      } catch { /* ignore */ }
+    })();
+  }, [id, listThreadsFn]);
 
   const detachTag = async (tagId: string) => {
     const { error } = await supabase
