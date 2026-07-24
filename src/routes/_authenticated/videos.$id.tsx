@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus } from "lucide-react";
+import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
 import { youtubeEmbedUrl } from "@/lib/sm2";
@@ -33,7 +33,7 @@ type Q = {
   choices: string[] | null;
   correct_index: number | null;
 };
-type V = { id: string; title: string | null; channel: string | null; youtube_url: string; video_id: string; transcript: string | null };
+type V = { id: string; title: string | null; channel: string | null; youtube_url: string; video_id: string; transcript: string | null; notes: string | null };
 type Tag = { id: string; slug: string; label: string };
 
 type SuggestedQ = {
@@ -69,7 +69,7 @@ function VideoPage() {
   const load = useCallback(async () => {
     const { data: v } = await supabase
       .from("videos")
-      .select("id, title, channel, youtube_url, video_id, transcript")
+      .select("id, title, channel, youtube_url, video_id, transcript, notes")
       .eq("id", id)
       .maybeSingle();
     setVideo(v);
@@ -217,8 +217,32 @@ function VideoPage() {
       </Link>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">{video?.title ?? "Video"}</h1>
-          <p className="text-sm text-muted-foreground">{video?.channel ?? ""}</p>
+          <EditableText
+            value={video?.title ?? ""}
+            placeholder="Untitled video"
+            maxLength={300}
+            ariaLabel="Video title"
+            onSave={async (val) => {
+              const { error } = await supabase.from("videos").update({ title: val || null }).eq("id", id);
+              if (error) throw error;
+              setVideo((v) => (v ? { ...v, title: val || null } : v));
+            }}
+            render={(val) => <h1 className="text-2xl font-semibold">{val || "Untitled video"}</h1>}
+          />
+          <EditableText
+            value={video?.channel ?? ""}
+            placeholder="Add channel"
+            maxLength={200}
+            ariaLabel="Video channel"
+            onSave={async (val) => {
+              const { error } = await supabase.from("videos").update({ channel: val || null }).eq("id", id);
+              if (error) throw error;
+              setVideo((v) => (v ? { ...v, channel: val || null } : v));
+            }}
+            render={(val) => (
+              <p className="text-sm text-muted-foreground">{val || "Add channel"}</p>
+            )}
+          />
           {video?.youtube_url && (
             <a href={video.youtube_url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">
               Open on YouTube
@@ -343,6 +367,17 @@ function VideoPage() {
             allowFullScreen
           />
         </div>
+      )}
+
+      {video && (
+        <NotesEditor
+          value={video.notes ?? ""}
+          onSave={async (val) => {
+            const { error } = await supabase.from("videos").update({ notes: val || null }).eq("id", id);
+            if (error) throw error;
+            setVideo((v) => (v ? { ...v, notes: val || null } : v));
+          }}
+        />
       )}
 
       <div>
@@ -517,6 +552,139 @@ function SuggestQuestion({
             </Button>
           </div>
         </div>
+      )}
+    </Card>
+  );
+}
+
+function EditableText({
+  value,
+  placeholder,
+  maxLength,
+  ariaLabel,
+  onSave,
+  render,
+  multiline = false,
+}: {
+  value: string;
+  placeholder: string;
+  maxLength: number;
+  ariaLabel: string;
+  onSave: (val: string) => Promise<void>;
+  render: (val: string) => React.ReactNode;
+  multiline?: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!editing) setDraft(value); }, [value, editing]);
+
+  const save = async () => {
+    const trimmed = draft.trim();
+    if (trimmed === (value ?? "").trim()) { setEditing(false); return; }
+    setBusy(true);
+    try {
+      await onSave(trimmed);
+      setEditing(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        aria-label={`Edit ${ariaLabel}`}
+        className="group inline-flex items-center gap-1.5 rounded text-left hover:opacity-80"
+      >
+        {render(value)}
+        <Pencil className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100" />
+      </button>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <Input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        maxLength={maxLength}
+        aria-label={ariaLabel}
+        autoFocus
+        disabled={busy}
+        onKeyDown={(e) => {
+          if (!multiline && e.key === "Enter") { e.preventDefault(); void save(); }
+          if (e.key === "Escape") { e.preventDefault(); setDraft(value); setEditing(false); }
+        }}
+        className="h-8"
+      />
+      <Button size="sm" variant="ghost" onClick={() => void save()} disabled={busy} aria-label="Save">
+        <Check className="h-4 w-4" />
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => { setDraft(value); setEditing(false); }} disabled={busy} aria-label="Cancel">
+        <X className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
+function NotesEditor({ value, onSave }: { value: string; onSave: (val: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (!editing) setDraft(value); }, [value, editing]);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await onSave(draft.trim());
+      setEditing(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Save failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="p-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Your notes</h2>
+        {!editing && (
+          <Button variant="ghost" size="sm" onClick={() => setEditing(true)} className="gap-1.5">
+            <Pencil className="h-3.5 w-3.5" />
+            {value ? "Edit" : "Add notes"}
+          </Button>
+        )}
+      </div>
+      {editing ? (
+        <div className="mt-3 space-y-2">
+          <Textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={5}
+            maxLength={5000}
+            placeholder="Jot down your own thoughts, takeaways, or reminders about this video…"
+            disabled={busy}
+            autoFocus
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => { setDraft(value); setEditing(false); }} disabled={busy}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={() => void save()} disabled={busy}>
+              {busy ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </div>
+      ) : value ? (
+        <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{value}</p>
+      ) : (
+        <p className="mt-2 text-sm text-muted-foreground">No notes yet.</p>
       )}
     </Card>
   );

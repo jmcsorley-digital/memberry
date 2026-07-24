@@ -385,6 +385,7 @@ export type Database = {
           channel: string | null
           created_at: string
           id: string
+          notes: string | null
           title: string | null
           transcript: string | null
           user_id: string
@@ -395,6 +396,7 @@ export type Database = {
           channel?: string | null
           created_at?: string
           id?: string
+          notes?: string | null
           title?: string | null
           transcript?: string | null
           user_id: string
@@ -405,6 +407,7 @@ export type Database = {
           channel?: string | null
           created_at?: string
           id?: string
+          notes?: string | null
           title?: string | null
           transcript?: string | null
           user_id?: string
