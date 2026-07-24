@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus } from "lucide-react";
+import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
 import { youtubeEmbedUrl } from "@/lib/sm2";
@@ -33,7 +33,7 @@ type Q = {
   choices: string[] | null;
   correct_index: number | null;
 };
-type V = { id: string; title: string | null; channel: string | null; youtube_url: string; video_id: string; transcript: string | null };
+type V = { id: string; title: string | null; channel: string | null; youtube_url: string; video_id: string; transcript: string | null; notes: string | null };
 type Tag = { id: string; slug: string; label: string };
 
 type SuggestedQ = {
@@ -69,7 +69,7 @@ function VideoPage() {
   const load = useCallback(async () => {
     const { data: v } = await supabase
       .from("videos")
-      .select("id, title, channel, youtube_url, video_id, transcript")
+      .select("id, title, channel, youtube_url, video_id, transcript, notes")
       .eq("id", id)
       .maybeSingle();
     setVideo(v);
@@ -217,8 +217,32 @@ function VideoPage() {
       </Link>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold">{video?.title ?? "Video"}</h1>
-          <p className="text-sm text-muted-foreground">{video?.channel ?? ""}</p>
+          <EditableText
+            value={video?.title ?? ""}
+            placeholder="Untitled video"
+            maxLength={300}
+            ariaLabel="Video title"
+            onSave={async (val) => {
+              const { error } = await supabase.from("videos").update({ title: val || null }).eq("id", id);
+              if (error) throw error;
+              setVideo((v) => (v ? { ...v, title: val || null } : v));
+            }}
+            render={(val) => <h1 className="text-2xl font-semibold">{val || "Untitled video"}</h1>}
+          />
+          <EditableText
+            value={video?.channel ?? ""}
+            placeholder="Add channel"
+            maxLength={200}
+            ariaLabel="Video channel"
+            onSave={async (val) => {
+              const { error } = await supabase.from("videos").update({ channel: val || null }).eq("id", id);
+              if (error) throw error;
+              setVideo((v) => (v ? { ...v, channel: val || null } : v));
+            }}
+            render={(val) => (
+              <p className="text-sm text-muted-foreground">{val || "Add channel"}</p>
+            )}
+          />
           {video?.youtube_url && (
             <a href={video.youtube_url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">
               Open on YouTube
