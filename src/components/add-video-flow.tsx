@@ -12,6 +12,7 @@ import {
   generateTags,
   submitManualTranscript,
 } from "@/lib/quiz.functions";
+import { indexVideo } from "@/lib/embeddings.functions";
 import { GenerationProgress, type ProgressStep } from "@/components/generation-progress";
 
 type Props = {
@@ -25,6 +26,7 @@ export function AddVideoFlow({ onComplete, compact }: Props) {
   const genQ = useServerFn(generateQuestions);
   const genT = useServerFn(generateTags);
   const submitTranscript = useServerFn(submitManualTranscript);
+  const idx = useServerFn(indexVideo);
 
   const [url, setUrl] = useState("");
   const [running, setRunning] = useState(false);
@@ -61,6 +63,7 @@ export function AddVideoFlow({ onComplete, compact }: Props) {
       status: "done",
       detail: s3.tags.length ? `Tagged: ${s3.tags.map((t) => t.label).join(", ")}` : "No tags detected",
     });
+    void idx({ data: { video_id: videoId } }).catch(() => {});
     toast.success(`Generated ${s2.count} questions.`);
     finish(videoId);
   };

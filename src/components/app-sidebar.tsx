@@ -10,6 +10,8 @@ import {
   PanelLeft,
   Moon,
   Sun,
+  MessageSquare,
+  Bot,
 } from "lucide-react";
 import {
   Sidebar,
@@ -32,10 +34,12 @@ const learn = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Library", url: "/library", icon: Library },
   { title: "Review", url: "/review", icon: PlayCircle },
+  { title: "Learn", url: "/learn", icon: MessageSquare },
   { title: "Tags", url: "/tags", icon: Tag },
 ] as const;
 
 const tools = [
+  { title: "Video Agent", url: "/agent", icon: Bot },
   { title: "Leave Feedback", url: "/suggest", icon: Lightbulb },
   { title: "Chrome extension", url: "/extension", icon: Puzzle },
 ] as const;
