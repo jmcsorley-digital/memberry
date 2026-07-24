@@ -369,6 +369,17 @@ function VideoPage() {
         </div>
       )}
 
+      {video && (
+        <NotesEditor
+          value={video.notes ?? ""}
+          onSave={async (val) => {
+            const { error } = await supabase.from("videos").update({ notes: val || null }).eq("id", id);
+            if (error) throw error;
+            setVideo((v) => (v ? { ...v, notes: val || null } : v));
+          }}
+        />
+      )}
+
       <div>
         <h2 className="text-lg font-semibold">Questions</h2>
         <p className="text-sm text-muted-foreground">
