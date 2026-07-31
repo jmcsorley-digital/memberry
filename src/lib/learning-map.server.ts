@@ -79,12 +79,6 @@ export function buildFallbackDomains(videos: MapSourceVideo[]): FallbackDomain[]
   }));
 }
 
-type _UnusedSkillProgressInput = {
-  questionIds: string[];
-  cards: Map<string, { status: string; interval: number; next_review_date: string }>;
-  today: string;
-};
-
 export type SkillProgress = {
   status: SkillStatus;
   question_count: number;
