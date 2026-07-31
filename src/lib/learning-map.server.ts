@@ -53,6 +53,32 @@ export type SkillProgressInput = {
   today: string;
 };
 
+export type FallbackDomain = {
+  label: string;
+  summary: string;
+  skills: { label: string; summary: string; video_ids: string[] }[];
+};
+
+// Deterministic grouping used when the model returns nothing usable.
+export function buildFallbackDomains(videos: MapSourceVideo[]): FallbackDomain[] {
+  const groups = new Map<string, MapSourceVideo[]>();
+  for (const v of videos) {
+    const key = (v.channel ?? "").trim() || "My Library";
+    const list = groups.get(key) ?? [];
+    list.push(v);
+    groups.set(key, list);
+  }
+  return [...groups.entries()].slice(0, 6).map(([label, vids]) => ({
+    label,
+    summary: "Grouped automatically from your saved videos.",
+    skills: vids.slice(0, 8).map((v) => ({
+      label: (v.title ?? "Untitled video").slice(0, 60),
+      summary: v.talking_points[0] ?? "",
+      video_ids: [v.id],
+    })),
+  }));
+}
+
 export type SkillProgress = {
   status: SkillStatus;
   question_count: number;
