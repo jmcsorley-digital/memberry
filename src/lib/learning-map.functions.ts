@@ -6,6 +6,7 @@ import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import {
   MAP_COLOR_COUNT,
   buildMapPrompt,
+  buildFallbackDomains,
   computeSkillProgress,
   mapSlugify,
   type MapSourceVideo,
@@ -167,7 +168,7 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
     }
 
     const validIds = new Set(videoIds);
-    const domains = (output.domains ?? [])
+    let domains = (output.domains ?? [])
       .map((d) => ({
         label: (d.label ?? "").trim(),
         summary: (d.summary ?? "").trim(),
@@ -183,6 +184,10 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
       .filter((d) => d.label && d.skills.length > 0)
       .slice(0, 6);
 
+    if (domains.length === 0) {
+      console.warn("[learning-map] model returned no usable domains; using fallback grouping");
+      domains = buildFallbackDomains(source);
+    }
     if (domains.length === 0) throw new Error("Couldn't build a map from your library yet.");
 
     const keptDomainIds: string[] = [];
