@@ -122,7 +122,12 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
       });
       output = res.output;
     } catch (error) {
-      if (!NoObjectGeneratedError.isInstance(error)) throw error;
+      if (!NoObjectGeneratedError.isInstance(error)) {
+        throw new Error(
+          "MAPDBG-notinstance: " + (error instanceof Error ? error.message : String(error)),
+        );
+      }
+      throw new Error("MAPDBG-text: " + JSON.stringify(error.text ?? null).slice(0, 600));
       // The model sometimes returns valid JSON that trips strict schema parsing.
       const raw = error.text ?? "";
       const start = raw.indexOf("{");
