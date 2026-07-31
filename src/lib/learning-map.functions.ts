@@ -122,9 +122,17 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
       });
       output = res.output;
     } catch (error) {
-      if (!NoObjectGeneratedError.isInstance(error)) throw error;
-      // The model sometimes returns valid JSON that trips strict schema parsing.
-      const raw = error.text ?? "";
+      // Structured output sometimes fails; retry as plain JSON text and parse it.
+      const raw = NoObjectGeneratedError.isInstance(error)
+        ? (error.text ?? "")
+        : (
+            await generateText({
+              model,
+              prompt:
+                prompt +
+                `\n\nReturn ONLY raw JSON, no markdown fences, in this exact shape:\n{"domains":[{"label":"","summary":"","skills":[{"label":"","summary":"","video_ids":[""]}]}]}`,
+            })
+          ).text;
       const start = raw.indexOf("{");
       const end = raw.lastIndexOf("}");
       try {
