@@ -136,17 +136,19 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
         const parsed = JSON.parse(start >= 0 ? raw.slice(start, end + 1) : raw) as {
           domains?: unknown;
         };
-        const list: unknown[] = Array.isArray(parsed.domains) ? parsed.domains : [];
+        const list: unknown[] = Array.isArray(parsed.domains) ? (parsed.domains as unknown[]) : [];
         output = {
           domains: list.map((d: unknown) => {
             const o = d as Record<string, unknown>;
-            const skills = Array.isArray(o.skills) ? o.skills : [];
+            const skills: unknown[] = Array.isArray(o.skills) ? (o.skills as unknown[]) : [];
             return {
               label: String(o.label ?? ""),
               summary: String(o.summary ?? ""),
               skills: (skills as unknown[]).map((s: unknown) => {
                 const so = s as Record<string, unknown>;
-                const ids = Array.isArray(so.video_ids) ? so.video_ids : [];
+                const ids: unknown[] = Array.isArray(so.video_ids)
+                  ? (so.video_ids as unknown[])
+                  : [];
                 return {
                   label: String(so.label ?? ""),
                   summary: String(so.summary ?? ""),
