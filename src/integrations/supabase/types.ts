@@ -155,6 +155,165 @@ export type Database = {
         }
         Relationships: []
       }
+      map_domain_tags: {
+        Row: {
+          created_at: string
+          domain_id: string
+          tag_id: string
+        }
+        Insert: {
+          created_at?: string
+          domain_id: string
+          tag_id: string
+        }
+        Update: {
+          created_at?: string
+          domain_id?: string
+          tag_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "map_domain_tags_domain_id_fkey"
+            columns: ["domain_id"]
+            isOneToOne: false
+            referencedRelation: "map_domains"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "map_domain_tags_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      map_domains: {
+        Row: {
+          color_key: number
+          created_at: string
+          id: string
+          label: string
+          slug: string
+          sort_order: number
+          summary: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          color_key?: number
+          created_at?: string
+          id?: string
+          label: string
+          slug: string
+          sort_order?: number
+          summary?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          color_key?: number
+          created_at?: string
+          id?: string
+          label?: string
+          slug?: string
+          sort_order?: number
+          summary?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      map_skill_links: {
+        Row: {
+          created_at: string
+          id: string
+          question_id: string | null
+          skill_id: string
+          video_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          question_id?: string | null
+          skill_id: string
+          video_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          question_id?: string | null
+          skill_id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "map_skill_links_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "map_skill_links_skill_id_fkey"
+            columns: ["skill_id"]
+            isOneToOne: false
+            referencedRelation: "map_skills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "map_skill_links_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      map_skills: {
+        Row: {
+          created_at: string
+          domain_id: string
+          id: string
+          label: string
+          slug: string
+          sort_order: number
+          summary: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          domain_id: string
+          id?: string
+          label: string
+          slug: string
+          sort_order?: number
+          summary?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          domain_id?: string
+          id?: string
+          label?: string
+          slug?: string
+          sort_order?: number
+          summary?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "map_skills_domain_id_fkey"
+            columns: ["domain_id"]
+            isOneToOne: false
+            referencedRelation: "map_domains"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string

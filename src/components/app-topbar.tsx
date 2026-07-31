@@ -33,6 +33,8 @@ function useHeader(): Header {
     return { title: "Dashboard", subtitle: "Turn what you watch into what you remember" };
   if (pathname.startsWith("/library"))
     return { title: "Library", subtitle: "Every video you've captured" };
+  if (pathname.startsWith("/map"))
+    return { title: "Learning Map", subtitle: "How your viewing adds up to real skills" };
   if (pathname.startsWith("/review"))
     return { title: "Review", subtitle: "Bring today's cards back to mind" };
   if (pathname.startsWith("/tags"))

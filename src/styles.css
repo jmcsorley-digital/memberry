@@ -95,6 +95,20 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
+
+  /* Learning map: restrained pastel palette, one tone per domain. */
+  --map-1: oklch(0.72 0.09 250);
+  --map-1-soft: oklch(0.96 0.025 250);
+  --map-2: oklch(0.75 0.09 160);
+  --map-2-soft: oklch(0.96 0.025 160);
+  --map-3: oklch(0.79 0.09 80);
+  --map-3-soft: oklch(0.97 0.03 80);
+  --map-4: oklch(0.74 0.09 330);
+  --map-4-soft: oklch(0.96 0.025 330);
+  --map-5: oklch(0.76 0.09 30);
+  --map-5-soft: oklch(0.96 0.03 30);
+  --map-6: oklch(0.73 0.08 200);
+  --map-6-soft: oklch(0.96 0.025 200);
 }
 
 .dark {
@@ -130,6 +144,19 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
+
+  --map-1: oklch(0.66 0.1 250);
+  --map-1-soft: oklch(0.3 0.04 250);
+  --map-2: oklch(0.68 0.1 160);
+  --map-2-soft: oklch(0.3 0.04 160);
+  --map-3: oklch(0.72 0.1 80);
+  --map-3-soft: oklch(0.31 0.04 80);
+  --map-4: oklch(0.67 0.1 330);
+  --map-4-soft: oklch(0.3 0.04 330);
+  --map-5: oklch(0.69 0.1 30);
+  --map-5-soft: oklch(0.31 0.04 30);
+  --map-6: oklch(0.67 0.09 200);
+  --map-6-soft: oklch(0.3 0.04 200);
 }
 
 @layer base {
