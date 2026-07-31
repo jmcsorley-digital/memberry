@@ -4,6 +4,7 @@ import {
   Library,
   PlayCircle,
   Tag,
+  Map as MapIcon,
   Lightbulb,
   Puzzle,
   Brain,
@@ -32,6 +33,7 @@ import { cn } from "@/lib/utils";
 
 const learn = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+  { title: "Learning Map", url: "/map", icon: MapIcon },
   { title: "Library", url: "/library", icon: Library },
   { title: "Review", url: "/review", icon: PlayCircle },
   { title: "Learn", url: "/learn", icon: MessageSquare },
