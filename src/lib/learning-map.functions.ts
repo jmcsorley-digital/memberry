@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { generateText, Output } from "ai";
+import { NoObjectGeneratedError, generateText, Output } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import {
@@ -111,11 +111,50 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3.5-flash");
 
-    const { output } = await generateText({
-      model,
-      output: Output.object({ schema: mapSchema }),
-      prompt: buildMapPrompt(source, (tags ?? []).map((t) => t.label)),
-    });
+    const prompt = buildMapPrompt(source, (tags ?? []).map((t) => t.label));
+    type RawMap = z.infer<typeof mapSchema>;
+    let output: RawMap = { domains: [] };
+    try {
+      const res = await generateText({
+        model,
+        output: Output.object({ schema: mapSchema }),
+        prompt,
+      });
+      output = res.output;
+    } catch (error) {
+      if (!NoObjectGeneratedError.isInstance(error)) throw error;
+      // The model sometimes returns valid JSON that trips strict schema parsing.
+      const raw = error.text ?? "";
+      const start = raw.indexOf("{");
+      const end = raw.lastIndexOf("}");
+      try {
+        const parsed = JSON.parse(start >= 0 ? raw.slice(start, end + 1) : raw) as {
+          domains?: unknown;
+        };
+        const list = Array.isArray(parsed.domains) ? parsed.domains : [];
+        output = {
+          domains: list.map((d) => {
+            const o = d as Record<string, unknown>;
+            const skills = Array.isArray(o.skills) ? o.skills : [];
+            return {
+              label: String(o.label ?? ""),
+              summary: String(o.summary ?? ""),
+              skills: skills.map((s) => {
+                const so = s as Record<string, unknown>;
+                const ids = Array.isArray(so.video_ids) ? so.video_ids : [];
+                return {
+                  label: String(so.label ?? ""),
+                  summary: String(so.summary ?? ""),
+                  video_ids: ids.map((id) => String(id)),
+                };
+              }),
+            };
+          }),
+        };
+      } catch {
+        throw new Error("The model returned an unusable response. Try again.");
+      }
+    }
 
     const validIds = new Set(videoIds);
     const domains = (output.domains ?? [])
