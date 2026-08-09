@@ -18,6 +18,7 @@ type DueCard = {
   id: string;
   ease_factor: number;
   interval: number;
+  kind: "quiz" | "flashcard";
   question: {
     id: string;
     question_text: string;
@@ -34,6 +35,7 @@ type TagOpt = { id: string; label: string };
 function Review() {
   const [queue, setQueue] = useState<DueCard[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
+  const [flipped, setFlipped] = useState(false);
   const [loading, setLoading] = useState(true);
   const [tagOptions, setTagOptions] = useState<TagOpt[]>([]);
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
@@ -77,10 +79,34 @@ function Review() {
       id: c.id,
       ease_factor: Number(c.ease_factor),
       interval: c.interval,
+      kind: "quiz",
       question: c.questions,
     }));
-    setQueue(mapped);
+
+    let fQuery = supabase
+      .from("cards")
+      .select("id, ease_factor, interval, flashcards!inner(id, front, back, deck_id, video_id:deck_id)")
+      .lte("next_review_date", today)
+      .order("next_review_date", { ascending: true });
+    const { data: fData } = await fQuery;
+    const flashMapped: DueCard[] = (fData ?? []).map((c: any) => ({
+      id: c.id,
+      ease_factor: Number(c.ease_factor),
+      interval: c.interval,
+      kind: "flashcard" as const,
+      question: {
+        id: c.flashcards.id,
+        question_text: c.flashcards.front,
+        answer: c.flashcards.back,
+        talking_point: null,
+        choices: null,
+        correct_index: null,
+        video_id: "",
+      },
+    }));
+    setQueue(videoIdFilter ? mapped : [...mapped, ...flashMapped]);
     setPicked(null);
+    setFlipped(false);
     setLoading(false);
   }, []);
 
@@ -139,6 +165,7 @@ function Review() {
     }
     setQueue((q) => q.slice(1));
     setPicked(null);
+    setFlipped(false);
   };
 
   const filterBar = tagOptions.length > 0 && (
@@ -175,15 +202,21 @@ function Review() {
   const current = queue[0];
   const choices = current.question.choices ?? [];
   const correct = current.question.correct_index ?? -1;
-  const revealed = picked !== null;
+  const isFlashcard = current.kind === "flashcard";
+  const revealed = isFlashcard ? flipped : picked !== null;
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
       {filterBar}
       <p className="text-sm text-muted-foreground">{queue.length} card{queue.length === 1 ? "" : "s"} left</p>
       <Card className="p-6">
+        {isFlashcard && (
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Flashcard
+          </p>
+        )}
         <p className="text-lg font-medium">{current.question.question_text}</p>
-        {choices.length === 4 ? (
+        {!isFlashcard && choices.length === 4 ? (
           <div className="mt-4 grid gap-2">
             {choices.map((c, i) => {
               const isCorrect = i === correct;
@@ -210,6 +243,11 @@ function Review() {
             })}
           </div>
         ) : null}
+        {isFlashcard && !flipped && (
+          <Button variant="outline" className="mt-4" onClick={() => setFlipped(true)}>
+            Reveal answer
+          </Button>
+        )}
         {revealed && (
           <div className="mt-4 space-y-2 rounded-md bg-muted p-4 text-sm">
             <p><span className="font-semibold">Answer:</span> {current.question.answer}</p>
@@ -226,7 +264,7 @@ function Review() {
           </Button>
           <Button
             className="flex-1"
-            onClick={() => grade(picked === correct ? "got_it" : "missed_it")}
+            onClick={() => grade(isFlashcard || picked === correct ? "got_it" : "missed_it")}
           >
             Got it
           </Button>
