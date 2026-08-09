@@ -210,6 +210,28 @@ export const deleteVideo = createServerFn({ method: "POST" })
       await supabase.from("questions").delete().in("id", questionIds);
     }
 
+    // Flashcards + workbooks built from this video.
+    const { data: decks } = await supabase
+      .from("flashcard_decks")
+      .select("id, flashcards(id)")
+      .eq("video_id", data.video_id);
+    const flashcardIds = (decks ?? []).flatMap((d: { flashcards: { id: string }[] | null }) =>
+      (d.flashcards ?? []).map((f) => f.id),
+    );
+    if (flashcardIds.length > 0) {
+      const { data: fCards } = await supabase
+        .from("cards")
+        .select("id")
+        .in("flashcard_id", flashcardIds);
+      const fCardIds = (fCards ?? []).map((c) => c.id);
+      if (fCardIds.length > 0) {
+        await supabase.from("reviews").delete().in("card_id", fCardIds);
+        await supabase.from("cards").delete().in("id", fCardIds);
+      }
+    }
+    await supabase.from("flashcard_decks").delete().eq("video_id", data.video_id);
+    await supabase.from("workbooks").delete().eq("video_id", data.video_id);
+
     await supabase.from("video_tags").delete().eq("video_id", data.video_id);
     const { error } = await supabase.from("videos").delete().eq("id", data.video_id);
     if (error) throw new Error(error.message);
