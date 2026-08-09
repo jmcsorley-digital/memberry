@@ -311,7 +311,9 @@ export const getLearningMap = createServerFn({ method: "POST" })
       .select("id, question_id, status, interval, next_review_date")
       .eq("user_id", userId);
     const cards = new Map(
-      (cardRows ?? []).map((c) => [
+      (cardRows ?? [])
+        .filter((c): c is typeof c & { question_id: string } => c.question_id !== null)
+        .map((c) => [
         c.question_id,
         { status: c.status, interval: c.interval, next_review_date: c.next_review_date },
       ] as const),
