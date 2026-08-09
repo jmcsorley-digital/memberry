@@ -25,9 +25,12 @@ import { Route as AuthenticatedExtensionRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/agent'
 import { Route as AuthenticatedLearnIndexRouteImport } from './routes/_authenticated/learn.index'
+import { Route as AuthenticatedFlashcardsIndexRouteImport } from './routes/_authenticated/flashcards.index'
 import { Route as AuthenticatedAgentIndexRouteImport } from './routes/_authenticated/agent.index'
+import { Route as AuthenticatedWorkbookVideoIdRouteImport } from './routes/_authenticated/workbook.$videoId'
 import { Route as AuthenticatedVideosIdRouteImport } from './routes/_authenticated/videos.$id'
 import { Route as AuthenticatedLearnThreadIdRouteImport } from './routes/_authenticated/learn.$threadId'
+import { Route as AuthenticatedFlashcardsDeckIdRouteImport } from './routes/_authenticated/flashcards.$deckId'
 import { Route as AuthenticatedAgentThreadIdRouteImport } from './routes/_authenticated/agent.$threadId'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 import { Route as ApiPublicHooksReviewRemindersRouteImport } from './routes/api/public/hooks/review-reminders'
@@ -111,11 +114,23 @@ const AuthenticatedLearnIndexRoute = AuthenticatedLearnIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedLearnRoute,
 } as any)
+const AuthenticatedFlashcardsIndexRoute =
+  AuthenticatedFlashcardsIndexRouteImport.update({
+    id: '/flashcards/',
+    path: '/flashcards/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAgentIndexRoute = AuthenticatedAgentIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AuthenticatedAgentRoute,
 } as any)
+const AuthenticatedWorkbookVideoIdRoute =
+  AuthenticatedWorkbookVideoIdRouteImport.update({
+    id: '/workbook/$videoId',
+    path: '/workbook/$videoId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVideosIdRoute = AuthenticatedVideosIdRouteImport.update({
   id: '/videos/$id',
   path: '/videos/$id',
@@ -126,6 +141,12 @@ const AuthenticatedLearnThreadIdRoute =
     id: '/$threadId',
     path: '/$threadId',
     getParentRoute: () => AuthenticatedLearnRoute,
+  } as any)
+const AuthenticatedFlashcardsDeckIdRoute =
+  AuthenticatedFlashcardsDeckIdRouteImport.update({
+    id: '/flashcards/$deckId',
+    path: '/flashcards/$deckId',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedAgentThreadIdRoute =
   AuthenticatedAgentThreadIdRouteImport.update({
@@ -162,9 +183,12 @@ export interface FileRoutesByFullPath {
   '/tags': typeof AuthenticatedTagsRoute
   '/api/chat': typeof ApiChatRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
+  '/flashcards/$deckId': typeof AuthenticatedFlashcardsDeckIdRoute
   '/learn/$threadId': typeof AuthenticatedLearnThreadIdRoute
   '/videos/$id': typeof AuthenticatedVideosIdRoute
+  '/workbook/$videoId': typeof AuthenticatedWorkbookVideoIdRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
+  '/flashcards/': typeof AuthenticatedFlashcardsIndexRoute
   '/learn/': typeof AuthenticatedLearnIndexRoute
   '/api/public/hooks/review-reminders': typeof ApiPublicHooksReviewRemindersRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -183,9 +207,12 @@ export interface FileRoutesByTo {
   '/tags': typeof AuthenticatedTagsRoute
   '/api/chat': typeof ApiChatRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
+  '/flashcards/$deckId': typeof AuthenticatedFlashcardsDeckIdRoute
   '/learn/$threadId': typeof AuthenticatedLearnThreadIdRoute
   '/videos/$id': typeof AuthenticatedVideosIdRoute
+  '/workbook/$videoId': typeof AuthenticatedWorkbookVideoIdRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
+  '/flashcards': typeof AuthenticatedFlashcardsIndexRoute
   '/learn': typeof AuthenticatedLearnIndexRoute
   '/api/public/hooks/review-reminders': typeof ApiPublicHooksReviewRemindersRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -208,9 +235,12 @@ export interface FileRoutesById {
   '/_authenticated/tags': typeof AuthenticatedTagsRoute
   '/api/chat': typeof ApiChatRoute
   '/_authenticated/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
+  '/_authenticated/flashcards/$deckId': typeof AuthenticatedFlashcardsDeckIdRoute
   '/_authenticated/learn/$threadId': typeof AuthenticatedLearnThreadIdRoute
   '/_authenticated/videos/$id': typeof AuthenticatedVideosIdRoute
+  '/_authenticated/workbook/$videoId': typeof AuthenticatedWorkbookVideoIdRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
+  '/_authenticated/flashcards/': typeof AuthenticatedFlashcardsIndexRoute
   '/_authenticated/learn/': typeof AuthenticatedLearnIndexRoute
   '/api/public/hooks/review-reminders': typeof ApiPublicHooksReviewRemindersRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
@@ -233,9 +263,12 @@ export interface FileRouteTypes {
     | '/tags'
     | '/api/chat'
     | '/agent/$threadId'
+    | '/flashcards/$deckId'
     | '/learn/$threadId'
     | '/videos/$id'
+    | '/workbook/$videoId'
     | '/agent/'
+    | '/flashcards/'
     | '/learn/'
     | '/api/public/hooks/review-reminders'
     | '/lovable/email/transactional/preview'
@@ -254,9 +287,12 @@ export interface FileRouteTypes {
     | '/tags'
     | '/api/chat'
     | '/agent/$threadId'
+    | '/flashcards/$deckId'
     | '/learn/$threadId'
     | '/videos/$id'
+    | '/workbook/$videoId'
     | '/agent'
+    | '/flashcards'
     | '/learn'
     | '/api/public/hooks/review-reminders'
     | '/lovable/email/transactional/preview'
@@ -278,9 +314,12 @@ export interface FileRouteTypes {
     | '/_authenticated/tags'
     | '/api/chat'
     | '/_authenticated/agent/$threadId'
+    | '/_authenticated/flashcards/$deckId'
     | '/_authenticated/learn/$threadId'
     | '/_authenticated/videos/$id'
+    | '/_authenticated/workbook/$videoId'
     | '/_authenticated/agent/'
+    | '/_authenticated/flashcards/'
     | '/_authenticated/learn/'
     | '/api/public/hooks/review-reminders'
     | '/lovable/email/transactional/preview'
@@ -409,12 +448,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLearnIndexRouteImport
       parentRoute: typeof AuthenticatedLearnRoute
     }
+    '/_authenticated/flashcards/': {
+      id: '/_authenticated/flashcards/'
+      path: '/flashcards'
+      fullPath: '/flashcards/'
+      preLoaderRoute: typeof AuthenticatedFlashcardsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/agent/': {
       id: '/_authenticated/agent/'
       path: '/'
       fullPath: '/agent/'
       preLoaderRoute: typeof AuthenticatedAgentIndexRouteImport
       parentRoute: typeof AuthenticatedAgentRoute
+    }
+    '/_authenticated/workbook/$videoId': {
+      id: '/_authenticated/workbook/$videoId'
+      path: '/workbook/$videoId'
+      fullPath: '/workbook/$videoId'
+      preLoaderRoute: typeof AuthenticatedWorkbookVideoIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/videos/$id': {
       id: '/_authenticated/videos/$id'
@@ -429,6 +482,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/learn/$threadId'
       preLoaderRoute: typeof AuthenticatedLearnThreadIdRouteImport
       parentRoute: typeof AuthenticatedLearnRoute
+    }
+    '/_authenticated/flashcards/$deckId': {
+      id: '/_authenticated/flashcards/$deckId'
+      path: '/flashcards/$deckId'
+      fullPath: '/flashcards/$deckId'
+      preLoaderRoute: typeof AuthenticatedFlashcardsDeckIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/agent/$threadId': {
       id: '/_authenticated/agent/$threadId'
@@ -492,7 +552,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSuggestRoute: typeof AuthenticatedSuggestRoute
   AuthenticatedTagsRoute: typeof AuthenticatedTagsRoute
+  AuthenticatedFlashcardsDeckIdRoute: typeof AuthenticatedFlashcardsDeckIdRoute
   AuthenticatedVideosIdRoute: typeof AuthenticatedVideosIdRoute
+  AuthenticatedWorkbookVideoIdRoute: typeof AuthenticatedWorkbookVideoIdRoute
+  AuthenticatedFlashcardsIndexRoute: typeof AuthenticatedFlashcardsIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -507,7 +570,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSuggestRoute: AuthenticatedSuggestRoute,
   AuthenticatedTagsRoute: AuthenticatedTagsRoute,
+  AuthenticatedFlashcardsDeckIdRoute: AuthenticatedFlashcardsDeckIdRoute,
   AuthenticatedVideosIdRoute: AuthenticatedVideosIdRoute,
+  AuthenticatedWorkbookVideoIdRoute: AuthenticatedWorkbookVideoIdRoute,
+  AuthenticatedFlashcardsIndexRoute: AuthenticatedFlashcardsIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -524,13 +590,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

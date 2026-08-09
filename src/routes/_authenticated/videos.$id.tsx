@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil } from "lucide-react";
+import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil, ClipboardList, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
 import { youtubeEmbedUrl } from "@/lib/sm2";
@@ -19,6 +19,7 @@ import { slugify } from "@/lib/onboarding-tags";
 import { ChatWindow } from "@/components/chat-window";
 import { listThreads } from "@/lib/chat.functions";
 import { MessageSquare } from "lucide-react";
+import { generateFlashcards } from "@/lib/flashcards.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
@@ -54,10 +55,12 @@ function VideoPage() {
   const genT = useServerFn(generateTags);
   const suggestFn = useServerFn(suggestQuestion);
   const addFn = useServerFn(addSuggestedQuestion);
+  const genFlashcards = useServerFn(generateFlashcards);
   const listThreadsFn = useServerFn(listThreads);
   const [chatThreadId, setChatThreadId] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [makingCards, setMakingCards] = useState(false);
   const [video, setVideo] = useState<V | null>(null);
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
@@ -86,7 +89,9 @@ function VideoPage() {
         .select("id, question_id")
         .in("question_id", qids);
       const map: Record<string, string> = {};
-      (cards ?? []).forEach((c) => (map[c.question_id] = c.id));
+      (cards ?? []).forEach((c) => {
+        if (c.question_id) map[c.question_id] = c.id;
+      });
       setRemembered(map);
     } else {
       setRemembered({});
@@ -207,6 +212,20 @@ function VideoPage() {
       toast.error(err instanceof Error ? err.message : "Generation failed");
     } finally {
       setGenerating(false);
+    }
+  };
+
+  const makeFlashcards = async () => {
+    if (!video) return;
+    setMakingCards(true);
+    try {
+      const res = await genFlashcards({ data: { video_id: video.id } });
+      toast.success(`Built ${res.count} flashcards.`);
+      navigate({ to: "/flashcards/$deckId", params: { deckId: res.deck_id } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't build flashcards");
+    } finally {
+      setMakingCards(false);
     }
   };
 
@@ -378,6 +397,26 @@ function VideoPage() {
             setVideo((v) => (v ? { ...v, notes: val || null } : v));
           }}
         />
+      )}
+
+      {video?.transcript && (
+        <Card className="flex flex-wrap items-center gap-2 p-4">
+          <p className="mr-2 text-sm font-medium">Study tools</p>
+          <Link to="/workbook/$videoId" params={{ videoId: id }}>
+            <Button variant="outline" size="sm" className="gap-1.5">
+              <ClipboardList className="h-4 w-4" /> Action workbook
+            </Button>
+          </Link>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={makeFlashcards}
+            disabled={makingCards}
+          >
+            <Layers className="h-4 w-4" /> {makingCards ? "Building…" : "Make flashcards"}
+          </Button>
+        </Card>
       )}
 
       <div>

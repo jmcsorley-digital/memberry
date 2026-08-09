@@ -18,34 +18,44 @@ export type Database = {
         Row: {
           created_at: string
           ease_factor: number
+          flashcard_id: string | null
           id: string
           interval: number
           next_review_date: string
-          question_id: string
+          question_id: string | null
           status: string
           user_id: string
         }
         Insert: {
           created_at?: string
           ease_factor?: number
+          flashcard_id?: string | null
           id?: string
           interval?: number
           next_review_date?: string
-          question_id: string
+          question_id?: string | null
           status?: string
           user_id: string
         }
         Update: {
           created_at?: string
           ease_factor?: number
+          flashcard_id?: string | null
           id?: string
           interval?: number
           next_review_date?: string
-          question_id?: string
+          question_id?: string | null
           status?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "cards_flashcard_id_fkey"
+            columns: ["flashcard_id"]
+            isOneToOne: false
+            referencedRelation: "flashcards"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cards_question_id_fkey"
             columns: ["question_id"]
@@ -154,6 +164,82 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      flashcard_decks: {
+        Row: {
+          created_at: string
+          id: string
+          title: string
+          updated_at: string
+          user_id: string
+          video_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          user_id: string
+          video_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          video_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flashcard_decks_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flashcards: {
+        Row: {
+          back: string
+          created_at: string
+          deck_id: string
+          front: string
+          id: string
+          sort_order: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          back: string
+          created_at?: string
+          deck_id: string
+          front: string
+          id?: string
+          sort_order?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          back?: string
+          created_at?: string
+          deck_id?: string
+          front?: string
+          id?: string
+          sort_order?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flashcards_deck_id_fkey"
+            columns: ["deck_id"]
+            isOneToOne: false
+            referencedRelation: "flashcard_decks"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       map_domain_tags: {
         Row: {
@@ -574,6 +660,88 @@ export type Database = {
           youtube_url?: string
         }
         Relationships: []
+      }
+      workbook_responses: {
+        Row: {
+          created_at: string
+          field_key: string
+          id: string
+          updated_at: string
+          user_id: string
+          value: string
+          workbook_id: string
+        }
+        Insert: {
+          created_at?: string
+          field_key: string
+          id?: string
+          updated_at?: string
+          user_id: string
+          value?: string
+          workbook_id: string
+        }
+        Update: {
+          created_at?: string
+          field_key?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+          value?: string
+          workbook_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workbook_responses_workbook_id_fkey"
+            columns: ["workbook_id"]
+            isOneToOne: false
+            referencedRelation: "workbooks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workbooks: {
+        Row: {
+          created_at: string
+          fields: Json
+          id: string
+          intro: string | null
+          is_actionable: boolean
+          title: string
+          updated_at: string
+          user_id: string
+          video_id: string
+        }
+        Insert: {
+          created_at?: string
+          fields?: Json
+          id?: string
+          intro?: string | null
+          is_actionable?: boolean
+          title?: string
+          updated_at?: string
+          user_id: string
+          video_id: string
+        }
+        Update: {
+          created_at?: string
+          fields?: Json
+          id?: string
+          intro?: string | null
+          is_actionable?: boolean
+          title?: string
+          updated_at?: string
+          user_id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workbooks_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
