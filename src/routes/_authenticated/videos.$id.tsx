@@ -215,6 +215,20 @@ function VideoPage() {
     }
   };
 
+  const makeFlashcards = async () => {
+    if (!video) return;
+    setMakingCards(true);
+    try {
+      const res = await genFlashcards({ data: { video_id: video.id } });
+      toast.success(`Built ${res.count} flashcards.`);
+      navigate({ to: "/flashcards/$deckId", params: { deckId: res.deck_id } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't build flashcards");
+    } finally {
+      setMakingCards(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Link to="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
