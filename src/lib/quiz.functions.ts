@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generateText, Output, NoObjectGeneratedError } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-import { extractYouTubeId } from "@/lib/sm2";
+import { extractYouTubeId, estimateQuestionTarget } from "@/lib/sm2";
 import { fetchYouTubeMeta } from "@/lib/youtube-transcript.server";
 
 // Structured-output schemas stay flat + constraint-free per AI SDK rules.
@@ -262,9 +262,13 @@ export const generateQuestions = createServerFn({ method: "POST" })
     const model = gateway("google/gemini-3.5-flash");
 
     const speaker = video.channel?.trim() || "the host";
+    const sizing = estimateQuestionTarget(video.transcript);
+    // Give longer videos more of their transcript, not just the first 20k chars.
+    const transcriptSlice = video.transcript.slice(0, 60000);
     const questionsPrompt = `You are a rigorous quiz author for a spaced-repetition learning app.
 
-Read the source content below and identify the 5 to 8 most important talking points. For each talking point, write ONE multiple-choice question.
+This content runs roughly ${sizing.effectiveMinutes} minutes once filler, intros and repetition are set aside.
+Read the source content below and identify the ${sizing.target} most important talking points, spread evenly from beginning to end. For each talking point, write ONE multiple-choice question.
 
 HARD RULES on how questions read:
 - NEVER reference the source material as "the transcript", "this video", "the video", "the speaker", "the narrator", "the clip", "according to the transcript", or "in this video".
@@ -282,11 +286,11 @@ Rules for each question:
 - "talking_point" is a short phrase (3-6 words) naming the concept tested.
 - Vary the position of the correct answer across questions.
 
-Return between 3 and 8 questions.
+Return exactly ${sizing.target} questions. Do not repeat a talking point.
 
 Source content (host: ${speaker}${video.title ? `, title: ${video.title}` : ""}):
 """
-${video.transcript.slice(0, 20000)}
+${transcriptSlice}
 """`;
 
     let mcqs: z.infer<typeof questionsSchema>["questions"] = [];
