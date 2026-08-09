@@ -49,6 +49,32 @@ export function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+// Estimate how many questions a video deserves from its transcript.
+// Spoken word rate ~150 wpm; YouTube talk carries intros, sponsor reads and
+// repetition, so discount ~20% to get "effective content minutes".
+const WORDS_PER_MINUTE = 150;
+const FILLER_DISCOUNT = 0.8;
+const MINUTES_PER_QUESTION = 2;
+
+export function estimateQuestionTarget(transcript: string): {
+  words: number;
+  spokenMinutes: number;
+  effectiveMinutes: number;
+  target: number;
+} {
+  const words = transcript.trim() ? transcript.trim().split(/\s+/).length : 0;
+  const spokenMinutes = words / WORDS_PER_MINUTE;
+  const effectiveMinutes = spokenMinutes * FILLER_DISCOUNT;
+  const raw = Math.round(effectiveMinutes / MINUTES_PER_QUESTION);
+  const target = Math.max(4, Math.min(25, raw));
+  return {
+    words,
+    spokenMinutes: Math.round(spokenMinutes),
+    effectiveMinutes: Math.round(effectiveMinutes),
+    target,
+  };
+}
+
 // Given the last review date (YYYY-MM-DD) and a cadence in days, return
 // the next date the user should be nudged to review. If they've never
 // reviewed, the answer is today.
