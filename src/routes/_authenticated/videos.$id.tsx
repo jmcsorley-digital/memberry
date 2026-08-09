@@ -86,7 +86,9 @@ function VideoPage() {
         .select("id, question_id")
         .in("question_id", qids);
       const map: Record<string, string> = {};
-      (cards ?? []).forEach((c) => (map[c.question_id] = c.id));
+      (cards ?? []).forEach((c) => {
+        if (c.question_id) map[c.question_id] = c.id;
+      });
       setRemembered(map);
     } else {
       setRemembered({});
