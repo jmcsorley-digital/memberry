@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil } from "lucide-react";
+import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil, ClipboardList, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
 import { youtubeEmbedUrl } from "@/lib/sm2";
@@ -19,6 +19,7 @@ import { slugify } from "@/lib/onboarding-tags";
 import { ChatWindow } from "@/components/chat-window";
 import { listThreads } from "@/lib/chat.functions";
 import { MessageSquare } from "lucide-react";
+import { generateFlashcards } from "@/lib/flashcards.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
@@ -54,10 +55,12 @@ function VideoPage() {
   const genT = useServerFn(generateTags);
   const suggestFn = useServerFn(suggestQuestion);
   const addFn = useServerFn(addSuggestedQuestion);
+  const genFlashcards = useServerFn(generateFlashcards);
   const listThreadsFn = useServerFn(listThreads);
   const [chatThreadId, setChatThreadId] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
+  const [makingCards, setMakingCards] = useState(false);
   const [video, setVideo] = useState<V | null>(null);
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
