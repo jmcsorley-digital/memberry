@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Library,
+  Layers,
   PlayCircle,
   Tag,
   Map as MapIcon,
@@ -36,6 +37,7 @@ const learn = [
   { title: "Learning Map", url: "/map", icon: MapIcon },
   { title: "Library", url: "/library", icon: Library },
   { title: "Review", url: "/review", icon: PlayCircle },
+  { title: "Flashcards", url: "/flashcards", icon: Layers },
   { title: "Learn", url: "/learn", icon: MessageSquare },
   { title: "Tags", url: "/tags", icon: Tag },
 ] as const;
