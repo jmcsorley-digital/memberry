@@ -83,12 +83,11 @@ function Review() {
       question: c.questions,
     }));
 
-    let fQuery = supabase
+    const { data: fData } = await supabase
       .from("cards")
-      .select("id, ease_factor, interval, flashcards!inner(id, front, back, deck_id, video_id:deck_id)")
+      .select("id, ease_factor, interval, flashcards!inner(id, front, back, deck_id)")
       .lte("next_review_date", today)
       .order("next_review_date", { ascending: true });
-    const { data: fData } = await fQuery;
     const flashMapped: DueCard[] = (fData ?? []).map((c: any) => ({
       id: c.id,
       ease_factor: Number(c.ease_factor),
