@@ -26,6 +26,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAgentRouteImport } from './routes/_authenticated/agent'
 import { Route as AuthenticatedLearnIndexRouteImport } from './routes/_authenticated/learn.index'
 import { Route as AuthenticatedAgentIndexRouteImport } from './routes/_authenticated/agent.index'
+import { Route as AuthenticatedWorkbookVideoIdRouteImport } from './routes/_authenticated/workbook.$videoId'
 import { Route as AuthenticatedVideosIdRouteImport } from './routes/_authenticated/videos.$id'
 import { Route as AuthenticatedLearnThreadIdRouteImport } from './routes/_authenticated/learn.$threadId'
 import { Route as AuthenticatedAgentThreadIdRouteImport } from './routes/_authenticated/agent.$threadId'
@@ -116,6 +117,12 @@ const AuthenticatedAgentIndexRoute = AuthenticatedAgentIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAgentRoute,
 } as any)
+const AuthenticatedWorkbookVideoIdRoute =
+  AuthenticatedWorkbookVideoIdRouteImport.update({
+    id: '/workbook/$videoId',
+    path: '/workbook/$videoId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVideosIdRoute = AuthenticatedVideosIdRouteImport.update({
   id: '/videos/$id',
   path: '/videos/$id',
@@ -164,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/learn/$threadId': typeof AuthenticatedLearnThreadIdRoute
   '/videos/$id': typeof AuthenticatedVideosIdRoute
+  '/workbook/$videoId': typeof AuthenticatedWorkbookVideoIdRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
   '/learn/': typeof AuthenticatedLearnIndexRoute
   '/api/public/hooks/review-reminders': typeof ApiPublicHooksReviewRemindersRoute
@@ -185,6 +193,7 @@ export interface FileRoutesByTo {
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/learn/$threadId': typeof AuthenticatedLearnThreadIdRoute
   '/videos/$id': typeof AuthenticatedVideosIdRoute
+  '/workbook/$videoId': typeof AuthenticatedWorkbookVideoIdRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
   '/learn': typeof AuthenticatedLearnIndexRoute
   '/api/public/hooks/review-reminders': typeof ApiPublicHooksReviewRemindersRoute
@@ -210,6 +219,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/_authenticated/learn/$threadId': typeof AuthenticatedLearnThreadIdRoute
   '/_authenticated/videos/$id': typeof AuthenticatedVideosIdRoute
+  '/_authenticated/workbook/$videoId': typeof AuthenticatedWorkbookVideoIdRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
   '/_authenticated/learn/': typeof AuthenticatedLearnIndexRoute
   '/api/public/hooks/review-reminders': typeof ApiPublicHooksReviewRemindersRoute
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/agent/$threadId'
     | '/learn/$threadId'
     | '/videos/$id'
+    | '/workbook/$videoId'
     | '/agent/'
     | '/learn/'
     | '/api/public/hooks/review-reminders'
@@ -256,6 +267,7 @@ export interface FileRouteTypes {
     | '/agent/$threadId'
     | '/learn/$threadId'
     | '/videos/$id'
+    | '/workbook/$videoId'
     | '/agent'
     | '/learn'
     | '/api/public/hooks/review-reminders'
@@ -280,6 +292,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/$threadId'
     | '/_authenticated/learn/$threadId'
     | '/_authenticated/videos/$id'
+    | '/_authenticated/workbook/$videoId'
     | '/_authenticated/agent/'
     | '/_authenticated/learn/'
     | '/api/public/hooks/review-reminders'
@@ -416,6 +429,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgentIndexRouteImport
       parentRoute: typeof AuthenticatedAgentRoute
     }
+    '/_authenticated/workbook/$videoId': {
+      id: '/_authenticated/workbook/$videoId'
+      path: '/workbook/$videoId'
+      fullPath: '/workbook/$videoId'
+      preLoaderRoute: typeof AuthenticatedWorkbookVideoIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/videos/$id': {
       id: '/_authenticated/videos/$id'
       path: '/videos/$id'
@@ -493,6 +513,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSuggestRoute: typeof AuthenticatedSuggestRoute
   AuthenticatedTagsRoute: typeof AuthenticatedTagsRoute
   AuthenticatedVideosIdRoute: typeof AuthenticatedVideosIdRoute
+  AuthenticatedWorkbookVideoIdRoute: typeof AuthenticatedWorkbookVideoIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -508,6 +529,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSuggestRoute: AuthenticatedSuggestRoute,
   AuthenticatedTagsRoute: AuthenticatedTagsRoute,
   AuthenticatedVideosIdRoute: AuthenticatedVideosIdRoute,
+  AuthenticatedWorkbookVideoIdRoute: AuthenticatedWorkbookVideoIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
