@@ -11,6 +11,30 @@ const deckSchema = z.object({
 
 type RawCard = { front: string; back: string };
 
+function extractCards(text: string): RawCard[] {
+  if (!text) return [];
+  let t = text.trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence?.[1]) t = fence[1].trim();
+  const candidates: string[] = [t];
+  const obj = t.match(/\{[\s\S]*\}/);
+  if (obj) candidates.push(obj[0]);
+  const arr = t.match(/\[[\s\S]*\]/);
+  if (arr) candidates.push(arr[0]);
+  for (const c of candidates) {
+    try {
+      const parsed = JSON.parse(c) as unknown;
+      if (Array.isArray(parsed)) return parsed as RawCard[];
+      const rec = parsed as { cards?: RawCard[]; flashcards?: RawCard[] };
+      if (Array.isArray(rec.cards)) return rec.cards;
+      if (Array.isArray(rec.flashcards)) return rec.flashcards;
+    } catch {
+      // try next candidate
+    }
+  }
+  return [];
+}
+
 function cleanCards(cards: RawCard[]): RawCard[] {
   const seen = new Set<string>();
   const out: RawCard[] = [];
@@ -73,18 +97,28 @@ ${video.transcript.slice(0, 60000)}
       cards = result.output.cards;
     } catch (error) {
       if (NoObjectGeneratedError.isInstance(error)) {
-        try {
-          const parsed = JSON.parse(error.text ?? "{}") as { cards?: RawCard[] };
-          cards = Array.isArray(parsed) ? (parsed as RawCard[]) : (parsed.cards ?? []);
-        } catch {
-          throw new Error("The model returned an unusable response. Try again.");
-        }
+        console.error("[generateFlashcards] NoObjectGeneratedError raw:", error.text?.slice(0, 500));
+        cards = extractCards(error.text ?? "");
       } else {
         throw error;
       }
     }
 
-    const cleaned = cleanCards(cards);
+    let cleaned = cleanCards(Array.isArray(cards) ? cards : []);
+
+    // Fallback: plain-text JSON request when structured output came back empty.
+    if (cleaned.length === 0) {
+      const retry = await generateText({
+        model,
+        prompt: `${prompt}
+
+Respond with ONLY raw JSON in this exact shape, no prose, no markdown fences:
+{"cards":[{"front":"...","back":"..."}]}`,
+      });
+      console.error("[generateFlashcards] fallback raw:", retry.text?.slice(0, 500));
+      cleaned = cleanCards(extractCards(retry.text ?? ""));
+    }
+
     if (cleaned.length === 0) throw new Error("Couldn't build flashcards from this video. Try again.");
 
     const { data: existing } = await supabase
