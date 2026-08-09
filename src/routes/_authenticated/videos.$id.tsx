@@ -399,6 +399,26 @@ function VideoPage() {
         />
       )}
 
+      {video?.transcript && (
+        <Card className="flex flex-wrap items-center gap-2 p-4">
+          <p className="mr-2 text-sm font-medium">Study tools</p>
+          <Link to="/workbook/$videoId" params={{ videoId: id }}>
+            <Button variant="outline" size="sm" className="gap-1.5">
+              <ClipboardList className="h-4 w-4" /> Action workbook
+            </Button>
+          </Link>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={makeFlashcards}
+            disabled={makingCards}
+          >
+            <Layers className="h-4 w-4" /> {makingCards ? "Building…" : "Make flashcards"}
+          </Button>
+        </Card>
+      )}
+
       <div>
         <h2 className="text-lg font-semibold">Questions</h2>
         <p className="text-sm text-muted-foreground">
