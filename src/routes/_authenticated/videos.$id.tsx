@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil, ClipboardList, Layers } from "lucide-react";
+import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil, ClipboardList, Layers, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
 import { youtubeEmbedUrl } from "@/lib/sm2";
@@ -433,6 +433,21 @@ function VideoPage() {
           >
             <Layers className="h-4 w-4" /> {makingCards ? "Building…" : "Make flashcards"}
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={runSummarize}
+            disabled={summarizing}
+          >
+            <FileText className="h-4 w-4" /> {summarizing ? "Summarizing…" : "Summarize transcript"}
+          </Button>
+          {summary && (
+            <div className="mt-3 w-full border-t pt-3">
+              <p className="text-sm font-medium">Summary</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{summary}</p>
+            </div>
+          )}
         </Card>
       )}
 
