@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil, ClipboardList, Layers } from "lucide-react";
+import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil, ClipboardList, Layers, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
 import { youtubeEmbedUrl } from "@/lib/sm2";
@@ -20,6 +20,7 @@ import { ChatWindow } from "@/components/chat-window";
 import { listThreads } from "@/lib/chat.functions";
 import { MessageSquare } from "lucide-react";
 import { generateFlashcards } from "@/lib/flashcards.functions";
+import { summarizeTranscript } from "@/lib/summary.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
@@ -56,11 +57,14 @@ function VideoPage() {
   const suggestFn = useServerFn(suggestQuestion);
   const addFn = useServerFn(addSuggestedQuestion);
   const genFlashcards = useServerFn(generateFlashcards);
+  const summarize = useServerFn(summarizeTranscript);
   const listThreadsFn = useServerFn(listThreads);
   const [chatThreadId, setChatThreadId] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [makingCards, setMakingCards] = useState(false);
+  const [summarizing, setSummarizing] = useState(false);
+  const [summary, setSummary] = useState<string | null>(null);
   const [video, setVideo] = useState<V | null>(null);
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
@@ -226,6 +230,19 @@ function VideoPage() {
       toast.error(err instanceof Error ? err.message : "Couldn't build flashcards");
     } finally {
       setMakingCards(false);
+    }
+  };
+
+  const runSummarize = async () => {
+    if (!video) return;
+    setSummarizing(true);
+    try {
+      const res = await summarize({ data: { video_id: video.id } });
+      setSummary(res.summary);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't summarize this video");
+    } finally {
+      setSummarizing(false);
     }
   };
 
@@ -416,6 +433,21 @@ function VideoPage() {
           >
             <Layers className="h-4 w-4" /> {makingCards ? "Building…" : "Make flashcards"}
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={runSummarize}
+            disabled={summarizing}
+          >
+            <FileText className="h-4 w-4" /> {summarizing ? "Summarizing…" : "Summarize transcript"}
+          </Button>
+          {summary && (
+            <div className="mt-3 w-full border-t pt-3">
+              <p className="text-sm font-medium">Summary</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{summary}</p>
+            </div>
+          )}
         </Card>
       )}
 
