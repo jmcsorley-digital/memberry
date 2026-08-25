@@ -229,6 +229,19 @@ function VideoPage() {
     }
   };
 
+  const runSummarize = async () => {
+    if (!video) return;
+    setSummarizing(true);
+    try {
+      const res = await summarize({ data: { video_id: video.id } });
+      setSummary(res.summary);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't summarize this video");
+    } finally {
+      setSummarizing(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Link to="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
