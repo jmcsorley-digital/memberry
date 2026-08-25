@@ -20,6 +20,7 @@ import { ChatWindow } from "@/components/chat-window";
 import { listThreads } from "@/lib/chat.functions";
 import { MessageSquare } from "lucide-react";
 import { generateFlashcards } from "@/lib/flashcards.functions";
+import { summarizeTranscript } from "@/lib/summary.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
@@ -56,11 +57,14 @@ function VideoPage() {
   const suggestFn = useServerFn(suggestQuestion);
   const addFn = useServerFn(addSuggestedQuestion);
   const genFlashcards = useServerFn(generateFlashcards);
+  const summarize = useServerFn(summarizeTranscript);
   const listThreadsFn = useServerFn(listThreads);
   const [chatThreadId, setChatThreadId] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [makingCards, setMakingCards] = useState(false);
+  const [summarizing, setSummarizing] = useState(false);
+  const [summary, setSummary] = useState<string | null>(null);
   const [video, setVideo] = useState<V | null>(null);
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
