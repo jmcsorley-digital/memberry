@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      affirmations: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          is_favorite: boolean
+          source: string
+          text: string
+          user_id: string
+          video_id: string | null
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          id?: string
+          is_favorite?: boolean
+          source?: string
+          text: string
+          user_id: string
+          video_id?: string | null
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          is_favorite?: boolean
+          source?: string
+          text?: string
+          user_id?: string
+          video_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affirmations_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cards: {
         Row: {
           created_at: string
@@ -399,6 +440,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      motivation_clips: {
+        Row: {
+          created_at: string
+          creator: string | null
+          id: string
+          is_favorite: boolean
+          platform: string
+          tags: string[]
+          takeaway: string | null
+          title: string | null
+          url: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          creator?: string | null
+          id?: string
+          is_favorite?: boolean
+          platform?: string
+          tags?: string[]
+          takeaway?: string | null
+          title?: string | null
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          creator?: string | null
+          id?: string
+          is_favorite?: boolean
+          platform?: string
+          tags?: string[]
+          takeaway?: string | null
+          title?: string | null
+          url?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
