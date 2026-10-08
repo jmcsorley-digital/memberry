@@ -14,6 +14,8 @@ import {
   Sun,
   MessageSquare,
   Bot,
+  Flame,
+  Quote,
 } from "lucide-react";
 import {
   Sidebar,
@@ -40,6 +42,11 @@ const learn = [
   { title: "Flashcards", url: "/flashcards", icon: Layers },
   { title: "Learn", url: "/learn", icon: MessageSquare },
   { title: "Tags", url: "/tags", icon: Tag },
+] as const;
+
+const mindset = [
+  { title: "Motivation", url: "/motivation", icon: Flame },
+  { title: "Affirmations", url: "/affirmations", icon: Quote },
 ] as const;
 
 const tools = [
@@ -88,6 +95,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         {renderGroup("Learn", learn)}
+        {renderGroup("Mindset", mindset)}
         {renderGroup("Tools", tools)}
       </SidebarContent>
       <SidebarFooter>
