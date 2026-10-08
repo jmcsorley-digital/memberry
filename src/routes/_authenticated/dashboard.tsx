@@ -4,8 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { PlayCircle, Flame, Library as LibraryIcon, ArrowRight } from "lucide-react";
+import { PlayCircle, Flame, Library as LibraryIcon, ArrowRight, Quote } from "lucide-react";
 import { youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/sm2";
+import { pickDaily } from "@/lib/mindset";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — YouTube University" }] }),
@@ -28,6 +29,7 @@ function Dashboard() {
   const [cadenceDays, setCadenceDays] = useState<number>(1);
   const [currentStreak, setCurrentStreak] = useState(0);
   const [longestStreak, setLongestStreak] = useState(0);
+  const [affirmation, setAffirmation] = useState<string | null>(null);
 
   const refresh = async () => {
     const { data: v } = await supabase
@@ -63,6 +65,8 @@ function Dashboard() {
       .select("id", { count: "exact", head: true })
       .lte("next_review_date", todayISO());
     setDueCount(count ?? 0);
+    const { data: aff } = await supabase.from("affirmations").select("text");
+    setAffirmation(pickDaily((aff ?? []).map((a) => a.text)));
   };
 
   useEffect(() => {
@@ -76,6 +80,14 @@ function Dashboard() {
 
   return (
     <div className="space-y-6">
+      {affirmation && (
+        <Link to="/affirmations" className="block">
+          <Card className="flex items-center gap-3 p-4 transition-colors hover:bg-accent">
+            <Quote className="h-5 w-5 shrink-0 text-primary" />
+            <p className="text-sm italic">{affirmation}</p>
+          </Card>
+        </Link>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Card className="flex items-center justify-between p-5">
           <div>
