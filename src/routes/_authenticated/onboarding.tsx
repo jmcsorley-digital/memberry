@@ -70,6 +70,7 @@ function OnboardingPage() {
 
   const [cadence, setCadence] = useState(1);
   const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [savedReminder, setSavedReminder] = useState(false);
   const [reminderHour, setReminderHour] = useState(9);
   const [timezone, setTimezone] = useState<string>("UTC");
   const [selected, setSelected] = useState<string[]>([]);
@@ -94,6 +95,7 @@ function OnboardingPage() {
       if (typeof data.reminder_hour === "number") setReminderHour(data.reminder_hour);
       if (data.onboarded_at) {
         setReminderEnabled(!!data.reminder_enabled);
+        setSavedReminder(!!data.reminder_enabled);
         if (data.timezone) setTimezone(data.timezone);
       }
     })();
@@ -147,7 +149,7 @@ function OnboardingPage() {
           user_id: user.id,
           review_cadence_days: cadence,
           // Skipping never turns on optional reminders.
-          reminder_enabled: opts.skip ? reminderEnabled && false : reminderEnabled,
+          reminder_enabled: opts.skip ? savedReminder : reminderEnabled,
           reminder_hour: reminderHour,
           timezone,
           theme_preference: preference,
