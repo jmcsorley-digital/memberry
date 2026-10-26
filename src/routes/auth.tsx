@@ -167,6 +167,13 @@ function AuthPage() {
                 </button>
               </div>
             </div>
+            {!signup && (
+              <p className="-mt-2 text-right">
+                <Link to="/forgot-password" className="text-sm font-medium text-auth-raspberry underline underline-offset-4">
+                  Forgot password?
+                </Link>
+              </p>
+            )}
 
             <div aria-live="polite" className="min-h-0">
               {error && (
