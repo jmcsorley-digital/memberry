@@ -18,6 +18,7 @@ import { PdfViewer } from "@/components/pdf-viewer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { slugify } from "@/lib/onboarding-tags";
 import { ChatWindow } from "@/components/chat-window";
+import { replenish, loadCandidates } from "@/lib/review-intake";
 import { listThreads } from "@/lib/chat.functions";
 import { MessageSquare } from "lucide-react";
 import { generateFlashcards } from "@/lib/flashcards.functions";
@@ -69,6 +70,8 @@ function VideoPage() {
   const [video, setVideo] = useState<V | null>(null);
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
+  const [pendingCount, setPendingCount] = useState(0);
+  const [addingAll, setAddingAll] = useState(false);
   const [tags, setTags] = useState<Tag[]>([]);
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [tagQuery, setTagQuery] = useState("");
@@ -101,6 +104,8 @@ function VideoPage() {
     } else {
       setRemembered({});
     }
+    const { data: { user: me } } = await supabase.auth.getUser();
+    if (me) setPendingCount((await loadCandidates(supabase, me.id, id)).length);
     const { data: vt } = await supabase
       .from("video_tags")
       .select("tags(id, slug, label)")
@@ -436,6 +441,29 @@ function VideoPage() {
             disabled={makingCards}
           >
             <Layers className="h-4 w-4" /> {makingCards ? "Building…" : "Make flashcards"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            disabled={addingAll || pendingCount === 0}
+            onClick={async () => {
+              setAddingAll(true);
+              try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!user) throw new Error("Not signed in");
+                const r = await replenish(supabase, user.id, 0, { all: true, sourceId: id });
+                toast.success(`Added ${r.added} item${r.added === 1 ? "" : "s"} to review`);
+                await load();
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : "Couldn't add to review");
+              } finally {
+                setAddingAll(false);
+              }
+            }}
+          >
+            <Check className="h-4 w-4" />
+            {addingAll ? "Adding…" : pendingCount === 0 ? "All in review" : `Add all to review (${pendingCount})`}
           </Button>
           <Button
             variant="outline"
