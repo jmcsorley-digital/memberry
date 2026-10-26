@@ -118,16 +118,16 @@ export function HowItWorks() {
           <li className={card + " flex-1 p-6"}>
             <p className="text-sm font-bold text-auth-raspberry">Step 1</p>
             <h3 className="mt-1 text-lg font-extrabold text-auth-ink">Bring what you’re learning.</h3>
-            <div className="relative mt-6 h-40" aria-hidden>
+            <div className="relative mt-6 h-48" aria-hidden>
               <div className="absolute left-0 top-0 w-40 rotate-[-4deg] rounded-xl border border-auth-line bg-auth-cream p-3 shadow-soft">
                 <Youtube className="h-5 w-5 text-auth-raspberry" />
                 <p className="mt-2 text-xs font-semibold text-auth-ink">Intro to cells (video)</p>
               </div>
-              <div className="absolute left-16 top-10 w-44 rounded-xl border border-auth-line bg-card p-3 shadow-soft">
+              <div className="absolute left-20 top-14 w-44 rounded-xl border border-auth-line bg-card p-3 shadow-soft">
                 <FileText className="h-5 w-5 text-auth-raspberry" />
                 <p className="mt-2 text-xs font-semibold text-auth-ink">Cell biology notes.pdf</p>
               </div>
-              <div className="absolute left-6 top-24 w-40 rotate-[3deg] rounded-xl border border-auth-line bg-auth-blush p-3 shadow-soft">
+              <div className="absolute left-4 top-28 w-40 rotate-[3deg] rounded-xl border border-auth-line bg-auth-blush p-3 shadow-soft">
                 <NotebookPen className="h-5 w-5 text-auth-raspberry" />
                 <p className="mt-2 text-xs font-semibold text-auth-ink">Lecture notes.md</p>
               </div>
@@ -251,7 +251,7 @@ export function Features() {
             <Layers className="h-7 w-7 text-auth-raspberry" aria-hidden />
             <h3 className="mt-4 text-2xl font-extrabold text-auth-ink">Flashcards that travel with you.</h3>
             <p className="mt-2 text-auth-muted">Practice here and add cards to your reviews.</p>
-            <div className="relative mx-auto mt-10 h-48 w-full max-w-xs" aria-hidden>
+            <div className="relative mx-auto my-auto h-48 w-full max-w-xs pt-10" aria-hidden>
               <div className="absolute inset-x-6 top-6 h-40 rotate-[6deg] rounded-2xl border border-auth-line bg-auth-lavender" />
               <div className="absolute inset-x-3 top-3 h-40 rotate-[-3deg] rounded-2xl border border-auth-line bg-card" />
               <div className="absolute inset-x-0 top-0 flex h-40 flex-col items-center justify-center rounded-2xl border border-auth-line bg-card p-5 text-center shadow-soft">
