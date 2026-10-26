@@ -8,6 +8,7 @@ const DESC =
   "Turn YouTube videos, PDFs, and notes into quizzes, flashcards, and spaced reviews that help you remember. Free, no credit card.";
 
 export const Route = createFileRoute("/")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: TITLE },

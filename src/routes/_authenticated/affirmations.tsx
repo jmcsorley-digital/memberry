@@ -14,6 +14,7 @@ import { AFFIRMATION_CATEGORIES, STARTER_AFFIRMATIONS, pickDaily } from "@/lib/m
 import { generateAffirmationsFromVideo } from "@/lib/affirmations.functions";
 
 export const Route = createFileRoute("/_authenticated/affirmations")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Affirmations — Memberry" },

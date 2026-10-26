@@ -43,6 +43,7 @@ function isDueDay(lastReviewedOn: string | null, cadenceDays: number, todayISO: 
 }
 
 export const Route = createFileRoute('/api/public/hooks/review-reminders')({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       POST: async ({ request }) => {

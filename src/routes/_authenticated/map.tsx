@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/map")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Learning Map — Memberry" },

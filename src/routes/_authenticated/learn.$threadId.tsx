@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ChatWindow } from "@/components/chat-window";
 
 export const Route = createFileRoute("/_authenticated/learn/$threadId")({
+  staticData: { sitemap: false },
   component: LearnThread,
 });
 

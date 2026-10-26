@@ -21,6 +21,7 @@ import { useTheme, type ThemePreference } from "@/components/theme-provider";
 import { PERSONAL_TAGS, PROFESSIONAL_TAGS, slugify } from "@/lib/onboarding-tags";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Welcome — Memberry" }] }),
   component: OnboardingPage,
 });

@@ -29,6 +29,7 @@ import { generateFlashcards } from "@/lib/flashcards.functions";
 import { summarizeTranscript } from "@/lib/summary.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Source — Memberry" }] }),
   component: VideoPage,
 });

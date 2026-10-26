@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { PERSONAL_TAGS, PROFESSIONAL_TAGS, slugify } from "@/lib/onboarding-tags";
 
 export const Route = createFileRoute("/_authenticated/tags")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Tags — Memberry" }] }),
   component: TagsPage,
 });

@@ -9,6 +9,7 @@ import { TutorMascot, STATUS_TEXT } from "@/components/tutor/tutor-mascot";
 import { GENERAL_CONTEXT, suggestedActions, toWireContext } from "@/lib/tutor-context";
 
 export const Route = createFileRoute("/_authenticated/agent/$threadId")({
+  staticData: { sitemap: false },
   component: AgentThread,
 });
 

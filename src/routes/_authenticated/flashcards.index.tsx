@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Layers } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/flashcards/")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Flashcards — Memberry" },

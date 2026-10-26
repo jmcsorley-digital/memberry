@@ -5,6 +5,7 @@ import { Puzzle, Download } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/extension")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Chrome extension — Memberry" }] }),
   component: ExtensionPage,
 });

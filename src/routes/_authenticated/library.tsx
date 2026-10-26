@@ -17,6 +17,7 @@ import {
 } from "@/lib/quiz.functions";
 
 export const Route = createFileRoute("/_authenticated/library")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Library — Memberry" }] }),
   validateSearch: (s: Record<string, unknown>): { q?: string } => ({
     q: typeof s.q === "string" && s.q ? s.q : undefined,

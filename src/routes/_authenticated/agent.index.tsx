@@ -5,6 +5,7 @@ import { ChatWindow } from "@/components/chat-window";
 import { createThread, listThreads } from "@/lib/chat.functions";
 
 export const Route = createFileRoute("/_authenticated/agent/")({
+  staticData: { sitemap: false },
   component: AgentIndex,
 });
 
