@@ -79,7 +79,7 @@ export const runTutorAction = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const a = data.action;
-    if (!needsApproval(a)) throw new Error("This action doesn't need approval.");
+    if (a.type === "quiz" || !needsApproval(a)) throw new Error("This action doesn't need approval.");
     if (!(await ownsThread(supabase, userId, data.thread_id))) throw new Error("Conversation not found");
     const owned = await ownedSourceIds(supabase, userId, [a.source_id]);
     if (!actionTargetsOwned(a, owned)) throw new Error("That source isn't in your library.");
