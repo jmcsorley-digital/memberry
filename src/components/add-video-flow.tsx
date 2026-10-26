@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react";
-import { FileText } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, BookOpen, Check, FileText, FileUp, Layers, Link2, ListChecks, PenLine, X, Youtube } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ingestPdf, ingestText } from "@/lib/sources.functions";
 import { useRef } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { TEXT_LIMITS, decodeUtf8Text, fileKind, validateSourceUrl, validateText, type TextKind } from "@/lib/text-source";
 import { useServerFn } from "@tanstack/react-start";
@@ -35,9 +34,19 @@ type Props = {
   compact?: boolean;
   initialUrl?: string;
   initialMode?: "youtube" | "pdf" | "file" | "text";
+  /** True while closing would lose work (running build or substantial pasted text). */
+  onGuardChange?: (guard: boolean) => void;
 };
 
-export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initialMode }: Props) {
+type Mode = "youtube" | "file" | "text";
+
+function formatBytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialUrl, initialMode, onGuardChange }: Props) {
   const genF = useServerFn(generateFlashcards);
   const genW = useServerFn(generateWorkbook);
   const genS = useServerFn(summarizeTranscript);
@@ -51,9 +60,11 @@ export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initia
   const rebuildMap = useServerFn(rebuildLearningMap);
   const ingest = useServerFn(ingestPdf);
 
-  const [mode, setMode] = useState<"youtube" | "file" | "text">(
+  const [mode, setMode] = useState<Mode>(
     initialMode === "pdf" ? "file" : initialMode ?? "youtube",
   );
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const ingestTextFn = useServerFn(ingestText);
   const retryRef = useRef<(() => void) | null>(null);
   const [pasted, setPasted] = useState("");
@@ -329,110 +340,210 @@ export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initia
 
   const fileInput = useRef<HTMLInputElement>(null);
   const over = pasted.length > TEXT_LIMITS.maxChars;
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const guard = running || (steps.length === 0 && pasted.trim().length > 200);
+  useEffect(() => { onGuardChange?.(guard); }, [guard, onGuardChange]);
+
+  const switchMode = (m: Mode) => { setMode(m); setInputError(null); };
+  const canSubmit =
+    !running &&
+    (mode === "youtube" ? !!url.trim() : mode === "file" ? !!pickedFile : !!pasted.trim() && !over);
+
+  const submit = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!canSubmit) return;
+    if (mode === "youtube") return onSubmit(e ?? ({ preventDefault() {} } as React.FormEvent));
+    if (mode === "file" && pickedFile) return runFile(pickedFile);
+    return runText({ kind: "text", content: pasted, title: pasteTitle.trim() || undefined, source_url: pasteUrl.trim() || undefined });
+  };
+
+  const pickFile = (f: File | undefined) => {
+    if (!f) return;
+    setInputError(null);
+    if (!fileKind(f.name)) {
+      setPickedFile(null);
+      return setInputError("That file type isn't supported yet. Use PDF, Markdown (.md, .markdown) or TXT.");
+    }
+    setPickedFile(f);
+  };
 
   if (steps.length === 0) {
+    const tabs: { id: Mode; label: string; icon: React.ReactNode }[] = [
+      { id: "youtube", label: "YouTube link", icon: <Youtube className="h-7 w-7 text-auth-raspberry" aria-hidden /> },
+      { id: "file", label: "Upload file", icon: <FileUp className="h-7 w-7" aria-hidden /> },
+      { id: "text", label: "Paste text", icon: <FileText className="h-7 w-7" aria-hidden /> },
+    ];
+    const onTabKey = (e: React.KeyboardEvent, i: number) => {
+      let n = i;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") n = (i + 1) % 3;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") n = (i + 2) % 3;
+      else if (e.key === "Home") n = 0;
+      else if (e.key === "End") n = 2;
+      else return;
+      e.preventDefault();
+      switchMode(tabs[n].id);
+      tabRefs.current[n]?.focus();
+    };
+
     return (
-      <Card className={compact ? "p-3" : "p-4"}>
-        <Tabs value={mode} onValueChange={(v) => { setMode(v as typeof mode); setInputError(null); }}>
-          <TabsList className="mb-3 grid h-auto w-full grid-cols-3">
-            <TabsTrigger value="youtube" className="py-1.5">YouTube link</TabsTrigger>
-            <TabsTrigger value="file" className="py-1.5">Upload file</TabsTrigger>
-            <TabsTrigger value="text" className="py-1.5">Paste text</TabsTrigger>
-          </TabsList>
-          <TabsContent value="youtube">
-            <form onSubmit={onSubmit} className="space-y-3">
-              <Label htmlFor="yt-url" className="sr-only">YouTube link</Label>
-              <Input
-                id="yt-url"
-                placeholder="https://www.youtube.com/watch?v=…"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                required
-                autoFocus
-              />
-              <Button type="submit" disabled={running}>
-                {running ? "Generating…" : "Build study pack"}
-              </Button>
-            </form>
-          </TabsContent>
-          <TabsContent value="file">
-            <div
-              role="button"
-              tabIndex={0}
-              aria-label="Choose a PDF, Markdown or TXT file"
-              onClick={() => fileInput.current?.click()}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.current?.click(); }
-              }}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const f = e.dataTransfer.files?.[0];
-                if (f) runFile(f);
-              }}
-              className="flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed p-6 text-center text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <FileText className="h-8 w-8" />
-              <span className="font-medium text-foreground">Drop a file here or tap to choose</span>
-              <ul className="space-y-0.5 text-xs">
-                <li>PDF (.pdf), up to 20 MB</li>
-                <li>Markdown (.md, .markdown), up to 2 MB</li>
-                <li>Plain text (.txt, UTF-8), up to 2 MB</li>
-              </ul>
+      <form onSubmit={submit} className="space-y-5" noValidate>
+        <div role="tablist" aria-label="How do you want to add content?" className="grid grid-cols-3 gap-2 sm:gap-3">
+          {tabs.map((t, i) => {
+            const sel = mode === t.id;
+            return (
+              <button
+                key={t.id}
+                ref={(el) => { tabRefs.current[i] = el; }}
+                type="button"
+                role="tab"
+                id={`src-tab-${t.id}`}
+                aria-selected={sel}
+                aria-controls={`src-panel-${t.id}`}
+                tabIndex={sel ? 0 : -1}
+                onClick={() => switchMode(t.id)}
+                onKeyDown={(e) => onTabKey(e, i)}
+                className={`relative flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-[112px] sm:gap-3 sm:text-base ${
+                  sel ? "border-auth-raspberry bg-auth-blush text-foreground" : "border-border bg-card text-foreground hover:bg-accent"
+                }`}
+              >
+                {sel && (
+                  <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-auth-raspberry text-primary-foreground" aria-hidden>
+                    <Check className="h-3 w-3" />
+                  </span>
+                )}
+                {t.icon}
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div role="tabpanel" id={`src-panel-${mode}`} aria-labelledby={`src-tab-${mode}`} className="space-y-3">
+          {mode === "youtube" && (
+            <>
+              <h3 className="text-lg font-bold">Add a YouTube video</h3>
+              <div className="space-y-1.5">
+                <Label htmlFor="yt-url">Video link</Label>
+                <div className="relative">
+                  <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                  <Input
+                    id="yt-url"
+                    className="h-12 pl-9"
+                    placeholder="Paste a YouTube URL…"
+                    value={url}
+                    onChange={(e) => { setUrl(e.target.value); setInputError(null); }}
+                    aria-invalid={!!inputError}
+                    aria-describedby="yt-help"
+                    autoFocus
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between">
+                <p id="yt-help" className="text-muted-foreground">We'll use the available transcript to create your study pack.</p>
+                <button
+                  type="button"
+                  onClick={() => switchMode("text")}
+                  className="inline-flex min-h-[44px] items-center gap-1 self-start font-medium text-auth-raspberry underline underline-offset-2 sm:min-h-0"
+                >
+                  Have a transcript? Paste it instead <ArrowRight className="h-3 w-3" aria-hidden />
+                </button>
+              </div>
+            </>
+          )}
+
+          {mode === "file" && (
+            <>
+              <h3 className="text-lg font-bold">Upload a file</h3>
+              {pickedFile ? (
+                <div className="flex items-center gap-3 rounded-xl border bg-card p-3">
+                  <FileText className="h-6 w-6 shrink-0 text-muted-foreground" aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{pickedFile.name}</p>
+                    <p className="text-xs text-muted-foreground">{formatBytes(pickedFile.size)}</p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" className="min-h-[44px]" onClick={() => fileInput.current?.click()}>Replace</Button>
+                  <Button type="button" variant="ghost" size="sm" className="min-h-[44px]" aria-label="Remove file" onClick={() => { setPickedFile(null); setInputError(null); }}>
+                    <X className="h-4 w-4" aria-hidden />
+                  </Button>
+                </div>
+              ) : (
+                <div
+                  onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]); }}
+                  className={`flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-5 text-center text-sm text-muted-foreground ${dragging ? "border-auth-raspberry bg-auth-blush" : "border-border"}`}
+                >
+                  <FileUp className="h-7 w-7" aria-hidden />
+                  <p className="font-medium text-foreground">Drag a file here, or</p>
+                  <Button type="button" variant="outline" className="min-h-[44px]" onClick={() => fileInput.current?.click()}>Browse files</Button>
+                  <p className="text-xs">PDF up to 20 MB · Markdown (.md, .markdown) or UTF-8 TXT up to 2 MB</p>
+                </div>
+              )}
               <input
                 ref={fileInput}
                 type="file"
                 accept="application/pdf,.pdf,.md,.markdown,text/markdown,.txt,text/plain"
                 className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) runFile(f);
-                }}
+                aria-label="Choose a PDF, Markdown or TXT file"
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; pickFile(f); }}
               />
-            </div>
-          </TabsContent>
-          <TabsContent value="text">
-            <form
-              className="space-y-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                runText({ kind: "text", content: pasted, title: pasteTitle.trim() || undefined, source_url: pasteUrl.trim() || undefined });
-              }}
-            >
+            </>
+          )}
+
+          {mode === "text" && (
+            <>
+              <h3 className="text-lg font-bold">Paste text</h3>
+              <div className="space-y-1.5">
+                <Label htmlFor="paste-title">Title (optional)</Label>
+                <Input id="paste-title" className="h-11" value={pasteTitle} maxLength={300} onChange={(e) => setPasteTitle(e.target.value)} />
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="paste-body">Text to study</Label>
                 <Textarea
                   id="paste-body"
-                  className="h-48"
-                  placeholder="Paste notes, an article, a transcript or an AI explanation…"
+                  className="h-40 sm:h-48"
+                  placeholder="Paste your notes, an article, a transcript, or something you're learning."
                   value={pasted}
                   onChange={(e) => { setPasted(e.target.value); setInputError(null); }}
+                  aria-invalid={over || undefined}
                   aria-describedby="paste-count"
                 />
                 <p id="paste-count" className={`text-right text-xs ${over ? "text-destructive" : "text-muted-foreground"}`}>
                   {pasted.length.toLocaleString("en-US")} / {TEXT_LIMITS.maxChars.toLocaleString("en-US")}
                 </p>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="paste-title">Title (optional)</Label>
-                  <Input id="paste-title" value={pasteTitle} maxLength={300} onChange={(e) => setPasteTitle(e.target.value)} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="paste-url">Source link (optional)</Label>
-                  <Input id="paste-url" type="url" inputMode="url" placeholder="https://…" value={pasteUrl} onChange={(e) => setPasteUrl(e.target.value)} />
-                </div>
+              <div className="space-y-1">
+                <Label htmlFor="paste-url" className="text-xs">Source link (optional)</Label>
+                <Input id="paste-url" type="url" inputMode="url" className="h-10" placeholder="https://…" value={pasteUrl} onChange={(e) => setPasteUrl(e.target.value)} />
+                <p className="text-xs text-muted-foreground">Saved for your reference only. Memberry never opens it.</p>
               </div>
-              <p className="text-xs text-muted-foreground">The link is saved for your reference only. Memberry never opens it.</p>
-              <Button type="submit" disabled={running || !pasted.trim()}>Build study pack</Button>
-            </form>
-          </TabsContent>
-        </Tabs>
+            </>
+          )}
+        </div>
+
         {inputError && (
-          <p role="alert" className="mt-3 text-sm text-destructive">{inputError}</p>
+          <p role="alert" className="text-sm text-destructive">{inputError}</p>
         )}
-      </Card>
+
+        <div className="rounded-xl bg-auth-lavender p-4">
+          <p className="text-sm font-medium">Your study pack includes</p>
+          <ul className="mt-2 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            {[
+              { l: "Quiz", I: ListChecks },
+              { l: "Summary", I: BookOpen },
+              { l: "Flashcards", I: Layers },
+              { l: "Workbook", I: PenLine },
+            ].map(({ l, I }) => (
+              <li key={l} className="flex items-center gap-2"><I className="h-4 w-4" aria-hidden />{l}</li>
+            ))}
+          </ul>
+        </div>
+
+        <Button type="submit" disabled={!canSubmit} className="h-12 w-full rounded-xl text-base">
+          {running ? "Starting…" : <>Build study pack <ArrowRight className="h-4 w-4" aria-hidden /></>}
+        </Button>
+      </form>
     );
   }
 
