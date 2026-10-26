@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { PlayCircle, FileText, Sparkles, Trash2 } from "lucide-react";
 import { isPdfSource, youtubeThumbnail } from "@/lib/sm2";
@@ -104,6 +105,7 @@ function Library() {
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-overlay">
                     {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-on-media drop-shadow" />}
                   </div>
+                  {" "}<Badge variant="outline" className="absolute left-2 top-2 bg-background/90">{isPdfSource(v.video_id) ? "PDF" : "Video"}</Badge>
                 </div>
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4">
                   <div className="min-w-0">

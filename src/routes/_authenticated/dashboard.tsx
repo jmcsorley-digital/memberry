@@ -174,6 +174,7 @@ function Dashboard() {
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-overlay">
                       {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-on-media drop-shadow" />}
                     </div>
+                    {" "}<Badge variant="outline" className="absolute left-2 top-2 bg-background/90">{isPdfSource(v.video_id) ? "PDF" : "Video"}</Badge>
                     {v.question_count === 0 && (
                       <Badge variant="secondary" className="absolute right-2 top-2">
                         Awaiting quiz
