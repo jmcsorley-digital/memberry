@@ -2,12 +2,10 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import panel from "@/assets/memberry-sign-in-panel.png.asset.json";
 
 const searchSchema = z.object({
   mode: z.enum(["login", "signup"]).catch("login").default("login"),
@@ -15,16 +13,31 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/auth")({
   validateSearch: searchSchema,
-  head: () => ({ meta: [{ title: "Sign in — Memberry" }] }),
+  head: () => ({
+    meta: [
+      { title: "Sign in — Memberry" },
+      { name: "description", content: "Sign in to Memberry and pick up your study space where you left off." },
+      { property: "og:title", content: "Sign in — Memberry" },
+      { property: "og:description", content: "Sign in to Memberry and pick up your study space where you left off." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: AuthPage,
 });
+
+const inputCls =
+  "h-12 w-full rounded-xl border border-auth-line bg-white/70 pl-11 pr-4 text-base text-auth-ink placeholder:text-auth-muted/70 outline-none transition focus:border-auth-raspberry focus:ring-4 focus:ring-auth-raspberry/15";
 
 function AuthPage() {
   const { mode } = Route.useSearch();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const signup = mode === "signup";
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -32,11 +45,15 @@ function AuthPage() {
     });
   }, [navigate]);
 
+  useEffect(() => setError(null), [mode]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
+    setError(null);
     try {
-      if (mode === "signup") {
+      if (signup) {
         const { error } = await supabase.auth.signUp({
           email,
           password,
@@ -46,7 +63,7 @@ function AuthPage() {
         // Try immediate login (works when email confirmation disabled)
         const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
         if (signInErr) {
-          toast.success("Account created. Check your email to confirm, then log in.");
+          toast.success("Account created. Check your email to confirm, then sign in.");
           navigate({ to: "/auth", search: { mode: "login" } });
           return;
         }
@@ -57,73 +74,140 @@ function AuthPage() {
         navigate({ to: "/dashboard" });
       }
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm">
-        <Link to="/" className="mb-6 flex items-center justify-center gap-2 font-semibold">
-          <BrandMark />
-          Memberry
-        </Link>
-        <Card className="p-6">
-          <h1 className="text-xl font-semibold">
-            {mode === "signup" ? "Create your account" : "Welcome back"}
+    <div className="grid min-h-screen bg-auth-cream text-auth-ink lg:grid-cols-2">
+      {/* Illustration panel (decorative) */}
+      <aside className="relative hidden overflow-hidden bg-auth-lavender lg:block">
+        <img
+          src={panel.url}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover object-bottom"
+        />
+        <div className="relative z-10 px-[8%] pt-[7vh]">
+          <Link to="/" className="inline-flex items-center gap-2 text-xl font-bold text-auth-raspberry">
+            <BrandMark className="h-11 w-11" /> Memberry
+          </Link>
+          <h2 className="mt-[5vh] text-[clamp(2rem,3.4vw,3.5rem)] font-extrabold leading-[1.08] tracking-tight">
+            A little learning.
+            <br />
+            A{" "}
+            <span className="relative inline-block">
+              lasting
+              <span aria-hidden="true" className="absolute -bottom-1 left-0 h-1.5 w-full rounded-full bg-auth-raspberry/70" />
+            </span>{" "}
+            difference.
+          </h2>
+          <p className="mt-4 text-[clamp(1rem,1.4vw,1.4rem)] text-auth-muted">Your study space is waiting for you.</p>
+        </div>
+      </aside>
+
+      {/* Form */}
+      <main className="flex items-start justify-center px-5 py-10 sm:px-8 lg:items-center">
+        <div className="w-full max-w-[420px]">
+          <Link to="/" className="mb-8 flex items-center justify-center gap-2 text-xl font-bold text-auth-raspberry lg:hidden">
+            <BrandMark className="h-10 w-10" /> Memberry
+          </Link>
+          <h1 className="text-center text-4xl font-extrabold tracking-tight sm:text-5xl">
+            {signup ? "Create your account." : "Welcome back."}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {mode === "signup" ? "Start remembering what you watch." : "Log in to continue."}
+          <p className="mt-2 text-center text-lg text-auth-muted">
+            {signup ? "Start remembering what you learn." : "Let's pick up where you left off."}
           </p>
-          <form onSubmit={submit} className="mt-6 space-y-4">
+
+          <form onSubmit={submit} className="mt-10 space-y-5" noValidate={false}>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-              />
+              <label htmlFor="email" className="text-sm font-semibold">Email</label>
+              <div className="relative">
+                <Mail aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-auth-muted" />
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  aria-invalid={!!error}
+                  className={inputCls}
+                />
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-              />
+              <label htmlFor="password" className="text-sm font-semibold">Password</label>
+              <div className="relative">
+                <Lock aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-auth-muted" />
+                <input
+                  id="password"
+                  type={show ? "text" : "password"}
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={signup ? "new-password" : "current-password"}
+                  placeholder={signup ? "At least 6 characters" : "Enter your password"}
+                  aria-invalid={!!error}
+                  className={`${inputCls} pr-12`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShow((s) => !s)}
+                  aria-label={show ? "Hide password" : "Show password"}
+                  aria-pressed={show}
+                  className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-auth-muted outline-none hover:text-auth-ink focus-visible:ring-2 focus-visible:ring-auth-raspberry"
+                >
+                  {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "…" : mode === "signup" ? "Create account" : "Log in"}
-            </Button>
+
+            <div aria-live="polite" className="min-h-0">
+              {error && (
+                <p role="alert" className="rounded-xl bg-auth-blush px-4 py-3 text-sm font-medium text-auth-raspberry">
+                  {error}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              aria-busy={loading}
+              className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-auth-raspberry text-lg font-semibold text-auth-cream shadow-sm outline-none transition hover:brightness-110 focus-visible:ring-4 focus-visible:ring-auth-raspberry/30 disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {loading ? (
+                <><Loader2 className="h-5 w-5 animate-spin" /> {signup ? "Creating account…" : "Signing in…"}</>
+              ) : (
+                <>{signup ? "Create account" : "Sign in"} <ArrowRight className="h-5 w-5" /></>
+              )}
+            </button>
           </form>
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            {mode === "signup" ? (
+
+          <p className="mt-6 rounded-2xl bg-auth-blush/70 px-4 py-4 text-center">
+            {signup ? (
               <>
                 Already have an account?{" "}
-                <Link to="/auth" search={{ mode: "login" }} className="text-primary underline">
-                  Log in
+                <Link to="/auth" search={{ mode: "login" }} className="font-medium text-auth-raspberry underline underline-offset-4">
+                  Sign in
                 </Link>
               </>
             ) : (
               <>
-                No account?{" "}
-                <Link to="/auth" search={{ mode: "signup" }} className="text-primary underline">
-                  Create one
+                New to Memberry?{" "}
+                <Link to="/auth" search={{ mode: "signup" }} className="font-medium text-auth-raspberry underline underline-offset-4">
+                  Create an account
                 </Link>
               </>
             )}
           </p>
-        </Card>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }
