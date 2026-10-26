@@ -62,7 +62,7 @@ function slugify(s: string): string {
     .slice(0, 40);
 }
 
-function normalizeChoices(raw: string[], correctIdx: number): { choices: string[]; correct_index: number } | null {
+export function normalizeChoices(raw: string[], correctIdx: number): { choices: string[]; correct_index: number } | null {
   // Accept 3–5, pad/truncate to exactly 4 while keeping the correct one intact.
   const cleaned = (raw || []).map((c) => (typeof c === "string" ? c.trim() : "")).filter(Boolean);
   if (cleaned.length < 3) return null;
