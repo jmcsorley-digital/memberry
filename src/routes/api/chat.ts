@@ -99,26 +99,43 @@ export const Route = createFileRoute("/api/chat")({
         }
         const retrievalVideoId = isTutor ? tutorSource?.id ?? null : thread.video_id;
 
-        // Retrieval (video-scoped or when a video_id is bound to the thread)
+        // Tutor: list the learner's sources (ids the tutor may target in proposals).
+        let library: { id: string; title: string | null }[] = [];
+        if (isTutor) {
+          const { data: lib } = await userClient
+            .from("videos").select("id, title").eq("user_id", user.id)
+            .order("created_at", { ascending: false }).limit(40);
+          library = lib ?? [];
+        }
+        const titleOf = new Map(library.map((s) => [s.id, s.title ?? "Untitled"]));
+        if (tutorSource) titleOf.set(tutorSource.id, tutorSource.title ?? "Untitled");
+
+        // Retrieval: one source when known; the tutor otherwise searches the whole library.
         let retrievedContext = "";
         let sourceLabel = "";
         let excerpts: string[] = [];
-        if (retrievalVideoId) {
+        let cited: CitedSource[] = [];
+        if (retrievalVideoId || isTutor) {
           try {
-            const qvec = await embedQuery(apiKey, body.message);
+            const query = isTutor && tutorCtx?.question_text ? `${body.message}\n${tutorCtx.question_text}` : body.message;
+            const qvec = await embedQuery(apiKey, query);
             const { data: chunks } = await userClient.rpc("match_video_chunks", {
               p_user_id: user.id,
-              p_video_id: retrievalVideoId,
+              p_video_id: retrievalVideoId as string,
               query_embedding: JSON.stringify(qvec),
               match_count: RETRIEVAL_K,
             });
             if (chunks && chunks.length > 0) {
-              excerpts = chunks.map((c) => c.content);
+              excerpts = chunks.map((c) => {
+                const t = titleOf.get(c.video_id);
+                return isTutor && !retrievalVideoId && t ? `(from "${t}") ${c.content}` : c.content;
+              });
+              cited = chunks.map((c, i) => ({ n: i + 1, id: c.video_id, title: titleOf.get(c.video_id) ?? "Source" }));
               retrievedContext = chunks
                 .map((c, i) => `[chunk ${i + 1}] ${c.content}`)
                 .join("\n\n");
               sourceLabel = "from the video transcript";
-            } else {
+            } else if (retrievalVideoId) {
               // Fallback: if not indexed yet, embed on-the-fly from transcript
               const { data: v } = await userClient
                 .from("videos")
@@ -128,6 +145,7 @@ export const Route = createFileRoute("/api/chat")({
               if (v?.transcript) {
                 const parts = chunkTranscript(v.transcript).slice(0, RETRIEVAL_K);
                 excerpts = parts;
+                cited = parts.map((_, i) => ({ n: i + 1, id: retrievalVideoId, title: titleOf.get(retrievalVideoId) ?? "Source" }));
                 retrievedContext = parts.map((c, i) => `[chunk ${i + 1}] ${c}`).join("\n\n");
                 sourceLabel = "from the video transcript (unindexed)";
               }
