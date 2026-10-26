@@ -8,9 +8,9 @@ export const Route = createFileRoute("/_authenticated/flashcards/")({
   head: () => ({
     meta: [
       { title: "Flashcards — Memberry" },
-      { name: "description", content: "Study two-sided cue cards built from the videos you've watched." },
+      { name: "description", content: "Study two-sided cue cards built from what you've watched and read." },
       { property: "og:title", content: "Flashcards — Memberry" },
-      { property: "og:description", content: "Study two-sided cue cards built from the videos you've watched." },
+      { property: "og:description", content: "Study two-sided cue cards built from what you've watched and read." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -50,7 +50,7 @@ function FlashcardsIndex() {
         <Card className="p-8 text-center">
           <h2 className="text-lg font-semibold">No flashcard decks yet</h2>
           <p className="mt-2 text-sm text-muted-foreground">
-            Open any video and choose "Make flashcards" to build a deck from it.
+            Open any source and choose "Make flashcards" to build a deck from it.
           </p>
         </Card>
       ) : (

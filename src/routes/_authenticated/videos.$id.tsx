@@ -24,7 +24,7 @@ import { generateFlashcards } from "@/lib/flashcards.functions";
 import { summarizeTranscript } from "@/lib/summary.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
-  head: () => ({ meta: [{ title: "Video — Memberry" }] }),
+  head: () => ({ meta: [{ title: "Source — Memberry" }] }),
   component: VideoPage,
 });
 
@@ -241,7 +241,7 @@ function VideoPage() {
       const res = await summarize({ data: { video_id: video.id } });
       setSummary(res.summary);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't summarize this video");
+      toast.error(err instanceof Error ? err.message : "Couldn't summarize this source");
     } finally {
       setSummarizing(false);
     }
@@ -256,21 +256,21 @@ function VideoPage() {
         <div className="min-w-0">
           <EditableText
             value={video?.title ?? ""}
-            placeholder="Untitled video"
+            placeholder="Untitled"
             maxLength={300}
-            ariaLabel="Video title"
+            ariaLabel="Title"
             onSave={async (val) => {
               const { error } = await supabase.from("videos").update({ title: val || null }).eq("id", id);
               if (error) throw error;
               setVideo((v) => (v ? { ...v, title: val || null } : v));
             }}
-            render={(val) => <h1 className="text-2xl font-semibold">{val || "Untitled video"}</h1>}
+            render={(val) => <h1 className="text-2xl font-semibold">{val || "Untitled"}</h1>}
           />
           <EditableText
             value={video?.channel ?? ""}
             placeholder="Add channel"
             maxLength={200}
-            ariaLabel="Video channel"
+            ariaLabel="Author or channel"
             onSave={async (val) => {
               const { error } = await supabase.from("videos").update({ channel: val || null }).eq("id", id);
               if (error) throw error;
@@ -380,17 +380,17 @@ function VideoPage() {
           className="gap-1.5"
           onClick={async () => {
             if (!video) return;
-            if (!confirm(`Delete "${video.title ?? "this video"}" and all its questions, cards, and reviews?`)) return;
+            if (!confirm(`Delete "${video.title ?? "this source"}" and all its questions, cards, and reviews?`)) return;
             try {
               await removeVideo({ data: { video_id: video.id } });
-              toast.success("Video deleted");
+              toast.success("Source deleted");
               navigate({ to: "/dashboard" });
             } catch (err) {
               toast.error(err instanceof Error ? err.message : "Delete failed");
             }
           }}
         >
-          <Trash2 className="h-4 w-4" /> Delete video
+          <Trash2 className="h-4 w-4" /> Delete source
         </Button>
       </div>
 
@@ -466,8 +466,8 @@ function VideoPage() {
             <Card className="p-4">
               <p className="text-sm text-muted-foreground">
                 {video?.transcript
-                  ? "This video was captured but hasn't been quizzed yet."
-                  : "No transcript on file for this video."}
+                  ? "This source was added but hasn't been quizzed yet."
+                  : "No transcript on file for this source."}
               </p>
               {video?.transcript && (
                 <Button className="mt-3 gap-1.5" onClick={runGenerate} disabled={generating}>
@@ -504,7 +504,7 @@ function VideoPage() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold flex items-center gap-2">
-              <MessageSquare className="h-5 w-5" /> Ask about this video
+              <MessageSquare className="h-5 w-5" /> Ask about this source
             </h2>
             <p className="text-sm text-muted-foreground">
               Grounded in the transcript. Answers are labeled from transcript vs. general knowledge.
@@ -520,7 +520,7 @@ function VideoPage() {
               threadId={chatThreadId}
               lazyCreate={{ scope: "video", video_id: id }}
               onThreadCreated={setChatThreadId}
-              placeholder="Ask anything about this video…"
+              placeholder="Ask anything about this source…"
               emptyHint="Ask about a specific moment, concept, or how it relates to something else you've watched."
               className="h-full"
             />
@@ -743,7 +743,7 @@ function NotesEditor({ value, onSave }: { value: string; onSave: (val: string) =
             onChange={(e) => setDraft(e.target.value)}
             rows={5}
             maxLength={5000}
-            placeholder="Jot down your own thoughts, takeaways, or reminders about this video…"
+            placeholder="Jot down your own thoughts, takeaways, or reminders about this source…"
             disabled={busy}
             autoFocus
           />

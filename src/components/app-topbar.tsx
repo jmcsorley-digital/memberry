@@ -44,11 +44,11 @@ function useHeader(): Header {
   if (pathname.startsWith("/suggest"))
     return { title: "Leave feedback", subtitle: "Bugs, ideas, missing questions — goes straight to Josh" };
   if (pathname.startsWith("/extension"))
-    return { title: "Chrome extension", subtitle: "Capture videos from YouTube in one click" };
+    return { title: "Chrome extension", subtitle: "Capture YouTube videos in one click" };
   if (pathname.startsWith("/settings"))
     return { title: "Settings", subtitle: "Account, reminders, and cadence" };
   if (pathname.startsWith("/videos/"))
-    return { title: "Video", subtitle: "Quiz, tags, and details" };
+    return { title: "Source", subtitle: "Quiz, tags, and details" };
   return { title: "Memberry" };
 }
 
