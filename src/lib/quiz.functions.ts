@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generateText, Output, NoObjectGeneratedError } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-import { extractYouTubeId, estimateQuestionTarget, estimatePdfQuestionTarget } from "@/lib/sm2";
+import { extractYouTubeId, estimateQuestionTarget, estimatePdfQuestionTarget, MIN_QUESTIONS } from "@/lib/sm2";
 import { fetchYouTubeMeta } from "@/lib/youtube-transcript.server";
 
 // Structured-output schemas stay flat + constraint-free per AI SDK rules.
@@ -319,64 +319,88 @@ Source content (host: ${speaker}${video.title ? `, title: ${video.title}` : ""})
 ${transcriptSlice}
 """`;
 
-    let mcqs: z.infer<typeof questionsSchema>["questions"] = [];
-    try {
-      const { output } = await generateText({
-        model,
-        output: Output.object({ schema: questionsSchema }),
-        prompt: questionsPrompt,
-      });
-      mcqs = output.questions;
-    } catch (error) {
-      if (NoObjectGeneratedError.isInstance(error)) {
-        console.error("[generateQuestions] NoObjectGeneratedError, raw text:", error.text?.slice(0, 500));
-        try {
-          const parsed = JSON.parse(error.text ?? "{}");
-          const rawArr: unknown[] = Array.isArray(parsed)
-            ? parsed
-            : Array.isArray((parsed as { questions?: unknown }).questions)
-              ? ((parsed as { questions: unknown[] }).questions)
-              : [];
-          mcqs = rawArr.map((q) => {
-            const o = q as Record<string, unknown>;
-            return {
-              question_text: String(o.question_text ?? o.question ?? ""),
-              choices: Array.isArray(o.choices) ? (o.choices as string[]) : [],
-              correct_index: Number(o.correct_index ?? 0),
-              distractor_kind: String(o.distractor_kind ?? "easy"),
-              answer: String(o.answer ?? ""),
-              talking_point: String(o.talking_point ?? ""),
-            };
-          });
-        } catch {
-          throw new Error("The model returned an unusable response. Try again.");
+    type Mcq = z.infer<typeof questionsSchema>["questions"][number];
+    const askModel = async (prompt: string): Promise<Mcq[]> => {
+      try {
+        const { output } = await generateText({
+          model,
+          output: Output.object({ schema: questionsSchema }),
+          prompt,
+        });
+        return output.questions;
+      } catch (error) {
+        if (NoObjectGeneratedError.isInstance(error)) {
+          console.error("[generateQuestions] NoObjectGeneratedError, raw text:", error.text?.slice(0, 500));
+          try {
+            const parsed = JSON.parse(error.text ?? "{}");
+            const rawArr: unknown[] = Array.isArray(parsed)
+              ? parsed
+              : Array.isArray((parsed as { questions?: unknown }).questions)
+                ? ((parsed as { questions: unknown[] }).questions)
+                : [];
+            return rawArr.map((q) => {
+              const o = q as Record<string, unknown>;
+              return {
+                question_text: String(o.question_text ?? o.question ?? ""),
+                choices: Array.isArray(o.choices) ? (o.choices as string[]) : [],
+                correct_index: Number(o.correct_index ?? 0),
+                distractor_kind: String(o.distractor_kind ?? "easy"),
+                answer: String(o.answer ?? ""),
+                talking_point: String(o.talking_point ?? ""),
+              };
+            });
+          } catch {
+            throw new Error("The model returned an unusable response. Try again.");
+          }
         }
-      } else {
         const msg = error instanceof Error ? error.message : String(error);
         console.error("[generateQuestions] AI error:", msg);
         throw error;
       }
+    };
+
+    const clean = (list: Mcq[]) =>
+      list
+        .map((q) => {
+          const n = normalizeChoices(q.choices, q.correct_index);
+          if (!n) return null;
+          return {
+            question_text: q.question_text,
+            answer: q.answer,
+            talking_point: q.talking_point,
+            choices: n.choices,
+            correct_index: n.correct_index,
+            distractor_kind: q.distractor_kind === "plausible" ? "plausible" : "easy",
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+        .filter((q) => isQualityQuestion(q));
+
+    const first = await askModel(questionsPrompt);
+    let rawCount = first.length;
+    let normalized = clean(first);
+
+    // Top up once if quality checks left us under the minimum.
+    if (normalized.length < MIN_QUESTIONS) {
+      const need = sizing.target - normalized.length;
+      const covered = normalized.map((q) => `- ${q.talking_point || q.question_text}`).join("\n");
+      try {
+        const more = await askModel(
+          `${questionsPrompt}\n\nThese talking points are already covered — do NOT repeat them:\n${covered || "(none)"}\n\nReturn exactly ${need} NEW questions on other talking points.`,
+        );
+        rawCount += more.length;
+        const seen = new Set(normalized.map((q) => q.question_text.trim().toLowerCase()));
+        for (const q of clean(more)) {
+          const key = q.question_text.trim().toLowerCase();
+          if (!seen.has(key)) { seen.add(key); normalized.push(q); }
+        }
+      } catch (e) {
+        console.error("[generateQuestions] top-up failed", e);
+      }
     }
+    normalized = normalized.slice(0, sizing.target);
 
-    const rawCount = mcqs.length;
-    const normalized = mcqs
-      .map((q) => {
-        const n = normalizeChoices(q.choices, q.correct_index);
-        if (!n) return null;
-        return {
-          question_text: q.question_text,
-          answer: q.answer,
-          talking_point: q.talking_point,
-          choices: n.choices,
-          correct_index: n.correct_index,
-          distractor_kind: q.distractor_kind === "plausible" ? "plausible" : "easy",
-        };
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null)
-      .filter((q) => isQualityQuestion(q))
-      .slice(0, 8);
-
-    console.log(`[generateQuestions] raw=${rawCount} kept_after_qa=${normalized.length}`);
+    console.log(`[generateQuestions] raw=${rawCount} kept_after_qa=${normalized.length} target=${sizing.target}`);
 
     if (normalized.length === 0) {
       throw new Error(

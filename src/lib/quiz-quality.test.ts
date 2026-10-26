@@ -12,3 +12,11 @@ describe("quiz quality check", () => {
     expect(isQualityQuestion({ ...base, question_text: "In this video, what is the main rule?" })).toBe(false);
   });
 });
+
+import { estimateQuestionTarget, estimatePdfQuestionTarget } from "./sm2";
+describe("minimum quiz size", () => {
+  it("asks for at least 5 questions even for very short sources", () => {
+    expect(estimateQuestionTarget("word ".repeat(50)).target).toBe(5);
+    expect(estimatePdfQuestionTarget("word ".repeat(50)).target).toBe(5);
+  });
+});
