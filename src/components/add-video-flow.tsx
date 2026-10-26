@@ -22,9 +22,11 @@ import { GenerationProgress, type ProgressStep } from "@/components/generation-p
 type Props = {
   onComplete?: (videoId: string) => void;
   compact?: boolean;
+  initialUrl?: string;
+  initialMode?: "youtube" | "pdf";
 };
 
-export function AddVideoFlow({ onComplete, compact }: Props) {
+export function AddVideoFlow({ onComplete, compact, initialUrl, initialMode }: Props) {
   const navigate = useNavigate();
   const start = useServerFn(startGeneration);
   const genQ = useServerFn(generateQuestions);
@@ -34,8 +36,8 @@ export function AddVideoFlow({ onComplete, compact }: Props) {
   const rebuildMap = useServerFn(rebuildLearningMap);
   const ingest = useServerFn(ingestPdf);
 
-  const [mode, setMode] = useState<"youtube" | "pdf">("youtube");
-  const [url, setUrl] = useState("");
+  const [mode, setMode] = useState<"youtube" | "pdf">(initialMode ?? "youtube");
+  const [url, setUrl] = useState(initialUrl ?? "");
   const [running, setRunning] = useState(false);
   const [steps, setSteps] = useState<ProgressStep[]>([]);
   const [pendingVideoId, setPendingVideoId] = useState<string | null>(null);
