@@ -219,7 +219,7 @@ export function ChatWindow({
                       <div className="prose prose-sm max-w-none dark:prose-invert">
                         <ReactMarkdown>{parsed.text}</ReactMarkdown>
                       </div>
-                      {actions && m.sources && m.sources.length > 0 && <CitationChips sources={m.sources} />}
+                      {actions && m.sources && m.sources.length > 0 && <CitationChips sources={m.sources} text={parsed.text} />}
                       {parsed.actions.map((a) => (
                         <ActionCard
                           key={actionKey(a)}

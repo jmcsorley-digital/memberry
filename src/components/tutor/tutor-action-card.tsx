@@ -7,7 +7,10 @@ import { cn } from "@/lib/utils";
 import { describeAction, needsApproval, type TutorAction, type CitedSource } from "@/lib/tutor-actions";
 import { runTutorAction, getTutorQuiz, checkTutorQuizAnswer } from "@/lib/tutor-actions.functions";
 
-export function CitationChips({ sources }: { sources: CitedSource[] }) {
+export function CitationChips({ sources, text }: { sources: CitedSource[]; text: string }) {
+  // Only show excerpts the reply actually cited.
+  const used = new Set([...text.matchAll(/Source excerpt (\d+)/gi)].map((m) => Number(m[1])));
+  sources = sources.filter((s) => used.has(s.n));
   const seen = new Map<string, { title: string; ns: number[] }>();
   for (const s of sources) {
     const e = seen.get(s.id) ?? { title: s.title, ns: [] };
@@ -40,6 +43,8 @@ export function ActionCard({ action, threadId, titles, resolved, onResult, onHin
   const run = useServerFn(runTutorAction);
   const [state, setState] = useState<"idle" | "running" | "done" | "dismissed" | "error" | "quiz">(resolved ? "done" : "idle");
   const [msg, setMsg] = useState<string | null>(resolved ?? null);
+  const effective = resolved && state !== "done" ? "done" : state;
+  const shownMsg = msg ?? resolved ?? null;
   const title = "source_id" in action && action.source_id ? titles.get(action.source_id) ?? null : null;
   const label = describeAction(action, title);
 
@@ -63,22 +68,22 @@ export function ActionCard({ action, threadId, titles, resolved, onResult, onHin
         <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="font-medium">{label}</p>
-          {needsApproval(action) && state === "idle" && (
+          {needsApproval(action) && effective === "idle" && (
             <p className="text-xs text-muted-foreground">This changes your library. Nothing happens until you approve.</p>
           )}
-          {msg && (
-            <p className={cn("mt-1 text-xs", state === "error" ? "text-destructive" : "text-muted-foreground")} role="status">{msg}</p>
+          {shownMsg && (
+            <p className={cn("mt-1 text-xs", effective === "error" ? "text-destructive" : "text-muted-foreground")} role="status">{shownMsg}</p>
           )}
-          {state === "dismissed" && <p className="mt-1 text-xs text-muted-foreground">Skipped.</p>}
+          {effective === "dismissed" && <p className="mt-1 text-xs text-muted-foreground">Skipped.</p>}
         </div>
       </div>
-      {(state === "idle" || state === "error" || state === "running") && (
+      {(effective === "idle" || effective === "error" || effective === "running") && (
         <div className="mt-2 flex gap-2">
-          <Button size="sm" className="h-7 gap-1 text-xs" disabled={state === "running" || (needsApproval(action) && !threadId)} onClick={() => void approve()}>
-            {state === "running" ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" /> : state === "error" ? <RotateCcw className="h-3 w-3" /> : <Check className="h-3 w-3" />}
-            {state === "error" ? "Try again" : needsApproval(action) ? "Approve" : "Start quiz"}
+          <Button size="sm" className="h-7 gap-1 text-xs" disabled={effective === "running" || (needsApproval(action) && !threadId)} onClick={() => void approve()}>
+            {effective === "running" ? <Loader2 className="h-3 w-3 motion-safe:animate-spin" /> : effective === "error" ? <RotateCcw className="h-3 w-3" /> : <Check className="h-3 w-3" />}
+            {effective === "error" ? "Try again" : needsApproval(action) ? "Approve" : "Start quiz"}
           </Button>
-          {state !== "running" && (
+          {effective !== "running" && (
             <Button size="sm" variant="ghost" className="h-7 gap-1 text-xs" onClick={() => setState("dismissed")}>
               <X className="h-3 w-3" /> Not now
             </Button>
