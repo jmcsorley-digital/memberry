@@ -1,3 +1,6 @@
+import { TutorProvider, useTutor } from "@/components/tutor/tutor-provider";
+import { TutorPanel, TutorLauncher } from "@/components/tutor/tutor-panel";
+import type React from "react";
 import { createFileRoute, Outlet, redirect, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -70,17 +73,30 @@ function AuthedLayout() {
 
   return (
     <ThemeProvider>
-      <SidebarProvider open={sidebarOpen} onOpenChange={handleOpenChange}>
-        <div className="flex min-h-screen w-full bg-background">
-          <AppSidebar />
-          <SidebarInset className="flex min-w-0 flex-1 flex-col">
-            <AppTopbar />
-            <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-              <Outlet />
-            </main>
-          </SidebarInset>
-        </div>
-      </SidebarProvider>
+      <TutorProvider>
+        <SidebarProvider open={sidebarOpen} onOpenChange={handleOpenChange}>
+          <div className="flex min-h-screen w-full bg-background">
+            <AppSidebar />
+            <TutorAwareInset>
+              <AppTopbar />
+              <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+                <Outlet />
+              </main>
+            </TutorAwareInset>
+          </div>
+          <TutorPanel />
+          <TutorLauncher />
+        </SidebarProvider>
+      </TutorProvider>
     </ThemeProvider>
+  );
+}
+
+function TutorAwareInset({ children }: { children: React.ReactNode }) {
+  const { open } = useTutor();
+  return (
+    <SidebarInset className={"flex min-w-0 flex-1 flex-col" + (open ? " md:pr-[400px]" : "")}>
+      {children}
+    </SidebarInset>
   );
 }

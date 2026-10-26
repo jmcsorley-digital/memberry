@@ -115,10 +115,11 @@ export function TutorPanel() {
       </Sheet>
     );
   }
-  if (!t.open) return null;
+  if (!t.everOpened) return null;
   return (
     <aside
       aria-label="Ask Memberry"
+      hidden={!t.open}
       className="fixed inset-y-0 right-0 z-40 w-[400px] border-l border-border bg-background shadow-lg"
       onKeyDown={(e) => { if (e.key === "Escape") t.setOpen(false); }}
     >

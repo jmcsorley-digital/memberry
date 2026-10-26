@@ -4,6 +4,7 @@ import type { ChatStatus } from "@/components/chat-window";
 
 type TutorState = {
   open: boolean;
+  everOpened: boolean;
   setOpen: (o: boolean) => void;
   threadId: string | null;
   setThreadId: (id: string | null) => void;
@@ -23,6 +24,8 @@ const Ctx = createContext<TutorState | null>(null);
 
 export function TutorProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [everOpened, setEverOpened] = useState(false);
+  useEffect(() => { if (open) setEverOpened(true); }, [open]);
   const [threadId, setThreadId] = useState<string | null>(null);
   const [activeContext, setActive] = useState<TutorContext>(GENERAL_CONTEXT);
   const [pageContext, setPage] = useState<TutorContext>(GENERAL_CONTEXT);
@@ -50,9 +53,9 @@ export function TutorProvider({ children }: { children: ReactNode }) {
   pageContextRef.current = pageContext;
 
   const value = useMemo<TutorState>(() => ({
-    open, setOpen: handleOpen, threadId, setThreadId, activeContext, pageContext, setPageContext,
+    open, everOpened, setOpen: handleOpen, threadId, setThreadId, activeContext, pageContext, setPageContext,
     switchToPage, openWith, status, setStatus, getActiveContext,
-  }), [open, handleOpen, threadId, activeContext, pageContext, setPageContext, switchToPage, openWith, status, getActiveContext]);
+  }), [open, everOpened, handleOpen, threadId, activeContext, pageContext, setPageContext, switchToPage, openWith, status, getActiveContext]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
