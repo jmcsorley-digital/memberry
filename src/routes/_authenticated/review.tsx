@@ -4,9 +4,31 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { todayISO } from "@/lib/sm2";
-import { toFsrsCard, scheduler, previewIntervals, toRowPatch, GRADES, type CardRow } from "@/lib/fsrs";
+import { toFsrsCard, scheduler, previewIntervals, toRowPatch, GRADES, formatInterval, type CardRow } from "@/lib/fsrs";
+import { replenish, loadCandidates, DEFAULT_NEW_PER_DAY } from "@/lib/review-intake";
+import {
+  pickFormat, FORMAT_LABEL, isMastered, blankWord, blankOut, buildTrueFalse, fuzzyMatch, type ReviewFormat,
+} from "@/lib/review-formats";
 import type { Grade } from "ts-fsrs";
+import { toast } from "sonner";
+import { Check, X, Sparkles, Plus, Shuffle } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_authenticated/review")({
+  head: () => ({
+    meta: [
+      { title: "Review — Memberry" },
+      { name: "description", content: "Review what you've learned with mixed formats and smart scheduling." },
+      { property: "og:title", content: "Review — Memberry" },
+      { property: "og:description", content: "Review what you've learned with mixed formats and smart scheduling." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Review,
+});
 
 function toRow(c: any): CardRow {
   return {
@@ -15,53 +37,162 @@ function toRow(c: any): CardRow {
     fsrs_state: c.fsrs_state ?? 0, last_review: c.last_review, due_at: c.due_at,
   };
 }
-import { toast } from "sonner";
-import { Check, X } from "lucide-react";
-import { cn } from "@/lib/utils";
-
-export const Route = createFileRoute("/_authenticated/review")({
-  head: () => ({ meta: [{ title: "Review — Memberry" }] }),
-  component: Review,
-});
 
 type DueCard = {
   id: string;
-  ease_factor: number;
-  interval: number;
   row: CardRow;
   kind: "quiz" | "flashcard";
+  format: ReviewFormat;
+  mastered: boolean;
+  tf?: { statement: string; isTrue: boolean };
+  blank?: string;
   question: {
-    id: string;
     question_text: string;
     answer: string;
     talking_point: string | null;
     choices: string[] | null;
     correct_index: number | null;
-    video_id: string;
   };
 };
 
 type TagOpt = { id: string; label: string };
+const CARD_COLS = "id, ease_factor, interval, next_review_date, stability, difficulty, reps, lapses, fsrs_state, last_review, due_at";
+
+function build(c: any): DueCard | null {
+  const row = toRow(c);
+  let kind: "quiz" | "flashcard";
+  let question: DueCard["question"];
+  if (c.questions) {
+    kind = "quiz";
+    question = c.questions;
+  } else if (c.flashcards) {
+    kind = "flashcard";
+    question = { question_text: c.flashcards.front, answer: c.flashcards.back, talking_point: null, choices: null, correct_index: null };
+  } else return null;
+  const hasChoices = (question.choices?.length ?? 0) >= 2 && question.correct_index != null;
+  const format = pickFormat({ kind, stability: row.stability, reps: row.reps, hasChoices, answer: question.answer });
+  const card: DueCard = { id: c.id, row, kind, format, question, mastered: isMastered(row.fsrs_state, row.interval) };
+  if (format === "truefalse") card.tf = buildTrueFalse(question.choices!, question.correct_index!);
+  if (format === "blank") card.blank = blankWord(question.answer) ?? undefined;
+  return card;
+}
 
 function Review() {
   const [queue, setQueue] = useState<DueCard[]>([]);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [flipped, setFlipped] = useState(false);
   const [loading, setLoading] = useState(true);
   const [tagOptions, setTagOptions] = useState<TagOpt[]>([]);
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
   const [retention, setRetention] = useState(0.9);
+  const [perDay, setPerDay] = useState(DEFAULT_NEW_PER_DAY);
+  const [bonus, setBonus] = useState(false);
+  const [session, setSession] = useState({ done: 0, correct: 0 });
+  const [empty, setEmpty] = useState<{ nextDue: string | null; unreviewed: number }>({ nextDue: null, unreviewed: 0 });
+  // Per-card answer state
+  const [picked, setPicked] = useState<number | null>(null);
+  const [tfPick, setTfPick] = useState<boolean | null>(null);
+  const [typed, setTyped] = useState("");
+  const [revealed, setRevealed] = useState(false);
+  const [correct, setCorrect] = useState<boolean | null>(null);
   const lastRef = useRef<{ card: DueCard; reviewId: string | null } | null>(null);
+  const userIdRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    supabase.from("profiles").select("target_retention").maybeSingle().then(({ data }) => {
-      if (data?.target_retention) setRetention(Number(data.target_retention));
-    });
+  const resetCard = () => { setPicked(null); setTfPick(null); setTyped(""); setRevealed(false); setCorrect(null); };
+
+  const loadEmptyInfo = async (uid: string) => {
+    const [{ data: next }, cands] = await Promise.all([
+      supabase.from("cards").select("due_at").gt("due_at", new Date().toISOString()).order("due_at").limit(1).maybeSingle(),
+      loadCandidates(supabase, uid),
+    ]);
+    setEmpty({ nextDue: next?.due_at ?? null, unreviewed: cands.length });
+  };
+
+  const load = useCallback(async (tagId: string | null, opts: { topUp?: boolean } = {}) => {
+    setLoading(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    userIdRef.current = user.id;
+    const { data: prof } = await supabase.from("profiles").select("target_retention, new_cards_per_day").maybeSingle();
+    if (prof?.target_retention) setRetention(Number(prof.target_retention));
+    const pd = prof?.new_cards_per_day ?? DEFAULT_NEW_PER_DAY;
+    setPerDay(pd);
+    if (opts.topUp !== false) {
+      try {
+        const r = await replenish(supabase, user.id, pd);
+        if (r.added > 0) toast(`${r.added} new card${r.added === 1 ? "" : "s"} added from your library`);
+      } catch (e) { console.error("replenish failed", e); }
+    }
+
+    const { data: tRows } = await supabase.from("tags").select("id, label").order("label");
+    setTagOptions((tRows ?? []) as TagOpt[]);
+
+    let srcFilter: string[] | null = null;
+    if (tagId) {
+      const { data: vt } = await supabase.from("video_tags").select("video_id").eq("tag_id", tagId);
+      srcFilter = (vt ?? []).map((r) => r.video_id);
+    }
+    const now = new Date().toISOString();
+    let q = supabase.from("cards")
+      .select(`${CARD_COLS}, questions!inner(question_text, answer, talking_point, choices, correct_index, video_id)`)
+      .lte("due_at", now).order("due_at");
+    let f = supabase.from("cards")
+      .select(`${CARD_COLS}, flashcards!inner(front, back, flashcard_decks!inner(video_id))`)
+      .lte("due_at", now).order("due_at");
+    if (srcFilter) {
+      q = q.in("questions.video_id", srcFilter.length ? srcFilter : ["00000000-0000-0000-0000-000000000000"]);
+      f = f.in("flashcards.flashcard_decks.video_id", srcFilter.length ? srcFilter : ["00000000-0000-0000-0000-000000000000"]);
+    }
+    const [qr, fr] = await Promise.all([q, f]);
+    if (qr.error) toast.error(qr.error.message);
+    const cards = [...(qr.data ?? []), ...(fr.data ?? [])].map(build).filter(Boolean) as DueCard[];
+    setQueue(cards);
+    setBonus(false);
+    resetCard();
+    if (cards.length === 0) await loadEmptyInfo(user.id);
+    setLoading(false);
   }, []);
+
+  useEffect(() => { load(selectedTagId); }, [load, selectedTagId]);
+
+  const startBonus = async () => {
+    setLoading(true);
+    const [qr, fr] = await Promise.all([
+      supabase.from("cards").select(`${CARD_COLS}, questions!inner(question_text, answer, talking_point, choices, correct_index)`).limit(200),
+      supabase.from("cards").select(`${CARD_COLS}, flashcards!inner(front, back)`).limit(200),
+    ]);
+    const all = [...(qr.data ?? []), ...(fr.data ?? [])].map(build).filter(Boolean) as DueCard[];
+    // Mix formats on purpose in a bonus round.
+    const formats: ReviewFormat[] = ["mcq", "truefalse", "blank", "typed", "flip"];
+    const picked10 = all.sort(() => Math.random() - 0.5).slice(0, 10).map((c, i) => {
+      const want = formats[i % formats.length];
+      const hasChoices = (c.question.choices?.length ?? 0) >= 2 && c.question.correct_index != null;
+      let fmt: ReviewFormat = want;
+      if ((want === "mcq" || want === "truefalse") && !hasChoices) fmt = "flip";
+      if (want === "blank" && !blankWord(c.question.answer)) fmt = hasChoices ? "mcq" : "typed";
+      const out = { ...c, format: fmt };
+      if (fmt === "truefalse") out.tf = buildTrueFalse(c.question.choices!, c.question.correct_index!);
+      if (fmt === "blank") out.blank = blankWord(c.question.answer) ?? undefined;
+      return out;
+    });
+    if (picked10.length === 0) { toast("Add some cards to review first"); setLoading(false); return; }
+    setQueue(picked10);
+    setBonus(true);
+    setSession({ done: 0, correct: 0 });
+    resetCard();
+    setLoading(false);
+  };
+
+  const addNow = async (all = false) => {
+    if (!userIdRef.current) return;
+    try {
+      const r = await replenish(supabase, userIdRef.current, perDay, all ? { all: true } : { extra: 10 });
+      toast.success(r.added ? `Added ${r.added} card${r.added === 1 ? "" : "s"}` : "Nothing new to add");
+      await load(selectedTagId, { topUp: false });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't add cards"); }
+  };
 
   const undo = async () => {
     const last = lastRef.current;
-    if (!last) return;
+    if (!last || bonus) return;
     lastRef.current = null;
     const r = last.card.row;
     await supabase.from("cards").update({
@@ -71,143 +202,87 @@ function Review() {
     }).eq("id", last.card.id);
     if (last.reviewId) await supabase.from("reviews").delete().eq("id", last.reviewId);
     setQueue((q) => [last.card, ...q]);
-    setPicked(null);
-    setFlipped(false);
+    setSession((s) => ({ done: Math.max(0, s.done - 1), correct: s.correct }));
+    resetCard();
     toast("Last grade undone");
   };
 
-  const load = useCallback(async (tagId: string | null) => {
-    setLoading(true);
-    const today = new Date().toISOString().slice(0, 10);
+  const reveal = (isCorrect: boolean | null) => { setCorrect(isCorrect); setRevealed(true); };
 
-    // Load tag options for the filter bar.
-    const { data: tRows } = await supabase.from("tags").select("id, label").order("label");
-    setTagOptions((tRows ?? []) as TagOpt[]);
-
-    let videoIdFilter: string[] | null = null;
-    if (tagId) {
-      const { data: vt } = await supabase
-        .from("video_tags")
-        .select("video_id")
-        .eq("tag_id", tagId);
-      videoIdFilter = (vt ?? []).map((r) => r.video_id);
-      if (videoIdFilter.length === 0) {
-        setQueue([]);
-        setPicked(null);
-        setLoading(false);
-        return;
-      }
-    }
-
-    let query = supabase
-      .from("cards")
-      .select(
-        "id, ease_factor, interval, next_review_date, stability, difficulty, reps, lapses, fsrs_state, last_review, due_at, questions!inner(id, question_text, answer, talking_point, choices, correct_index, video_id)",
-      )
-      .lte("next_review_date", today)
-      .order("next_review_date", { ascending: true });
-    if (videoIdFilter) {
-      query = query.in("questions.video_id", videoIdFilter);
-    }
-    const { data, error } = await query;
-    if (error) toast.error(error.message);
-    const mapped: DueCard[] = (data ?? []).map((c: any) => ({
-      id: c.id,
-      ease_factor: Number(c.ease_factor),
-      interval: c.interval,
-      row: toRow(c),
-      kind: "quiz",
-      question: c.questions,
-    }));
-
-    const { data: fData } = await supabase
-      .from("cards")
-      .select("id, ease_factor, interval, next_review_date, stability, difficulty, reps, lapses, fsrs_state, last_review, due_at, flashcards!inner(id, front, back, deck_id)")
-      .lte("next_review_date", today)
-      .order("next_review_date", { ascending: true });
-    const flashMapped: DueCard[] = (fData ?? []).map((c: any) => ({
-      id: c.id,
-      ease_factor: Number(c.ease_factor),
-      interval: c.interval,
-      row: toRow(c),
-      kind: "flashcard" as const,
-      question: {
-        id: c.flashcards.id,
-        question_text: c.flashcards.front,
-        answer: c.flashcards.back,
-        talking_point: null,
-        choices: null,
-        correct_index: null,
-        video_id: "",
-      },
-    }));
-    setQueue(videoIdFilter ? mapped : [...mapped, ...flashMapped]);
-    setPicked(null);
-    setFlipped(false);
-    setLoading(false);
-  }, []);
-
-  useEffect(() => { load(selectedTagId); }, [load, selectedTagId]);
+  const advance = (wasCorrect: boolean) => {
+    setSession((s) => ({ done: s.done + 1, correct: s.correct + (wasCorrect ? 1 : 0) }));
+    setQueue((q) => q.slice(1));
+    resetCard();
+  };
 
   const grade = async (rating: Grade) => {
     const current = queue[0];
     if (!current) return;
+    const wasCorrect = correct ?? rating > 1;
+    if (bonus) { advance(wasCorrect); return; }
     const now = new Date();
     const next = scheduler(retention).next(toFsrsCard(current.row, now), now, rating).card;
-    const result = rating === 1 ? "missed_it" : "got_it";
-    const { error: uErr } = await supabase
-      .from("cards")
-      .update(toRowPatch(next))
-      .eq("id", current.id);
+    const { error: uErr } = await supabase.from("cards").update(toRowPatch(next)).eq("id", current.id);
     if (uErr) { toast.error(uErr.message); return; }
     const { data: rev } = await supabase
       .from("reviews")
-      .insert({ card_id: current.id, result, rating, scheduled_days: next.scheduled_days })
-      .select("id")
-      .single();
+      .insert({ card_id: current.id, result: rating === 1 ? "missed_it" : "got_it", rating, scheduled_days: next.scheduled_days })
+      .select("id").single();
     lastRef.current = { card: current, reviewId: rev?.id ?? null };
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      const wasLast = queue.length === 1;
+    const uid = userIdRef.current;
+    if (uid) {
       const today = todayISO();
-      const patch: {
-        user_id: string;
-        last_reviewed_on: string;
-        current_streak?: number;
-        longest_streak?: number;
-        streak_last_day?: string;
-      } = { user_id: user.id, last_reviewed_on: today };
-      if (wasLast) {
-        const { data: p } = await supabase
-          .from("profiles")
-          .select("current_streak, longest_streak, streak_last_day")
-          .eq("user_id", user.id)
-          .maybeSingle();
+      const patch: Record<string, unknown> = { user_id: uid, last_reviewed_on: today };
+      if (queue.length === 1) {
+        const { data: p } = await supabase.from("profiles").select("current_streak, longest_streak, streak_last_day").eq("user_id", uid).maybeSingle();
         const last = p?.streak_last_day ?? null;
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-        const yStr = yesterday.toISOString().slice(0, 10);
+        const y = new Date(); y.setDate(y.getDate() - 1);
         let streak = p?.current_streak ?? 0;
-        if (last === today) {
-          /* already counted today */
-        } else if (last === yStr) {
-          streak += 1;
-        } else {
-          streak = 1;
-        }
+        if (last !== today) streak = last === y.toISOString().slice(0, 10) ? streak + 1 : 1;
         patch.current_streak = streak;
         patch.longest_streak = Math.max(p?.longest_streak ?? 0, streak);
         patch.streak_last_day = today;
       }
-      await supabase.from("profiles").upsert(patch, { onConflict: "user_id" });
+      await supabase.from("profiles").upsert(patch as any, { onConflict: "user_id" });
       window.dispatchEvent(new CustomEvent("yu:refresh"));
     }
-    setQueue((q) => q.slice(1));
-    setPicked(null);
-    setFlipped(false);
+    advance(wasCorrect);
+    if (queue.length === 1 && userIdRef.current) void loadEmptyInfo(userIdRef.current);
   };
 
-  const filterBar = tagOptions.length > 0 && (
+  const current = queue[0];
+
+  const submitTyped = () => {
+    if (!current || !typed.trim()) return;
+    const target = current.format === "blank" && current.blank ? current.blank : current.question.answer;
+    reveal(fuzzyMatch(typed, target));
+  };
+
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+    if (e.key === "z" || e.key === "Z") { void undo(); return; }
+    if (!current) return;
+    if (!revealed) {
+      if (e.key === " " && current.format === "flip") { e.preventDefault(); reveal(null); }
+      if (current.format === "mcq" && ["1", "2", "3", "4"].includes(e.key)) {
+        const i = Number(e.key) - 1; setPicked(i); reveal(i === current.question.correct_index);
+      }
+      if (current.format === "truefalse" && (e.key === "t" || e.key === "f")) {
+        const v = e.key === "t"; setTfPick(v); reveal(v === current.tf!.isTrue);
+      }
+      return;
+    }
+    if (["1", "2", "3", "4"].includes(e.key)) void grade(Number(e.key) as Grade);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
+  const filterBar = !bonus && tagOptions.length > 0 && (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="mr-1 text-xs text-muted-foreground">Filter:</span>
       <button type="button" onClick={() => setSelectedTagId(null)}>
@@ -221,123 +296,168 @@ function Review() {
     </div>
   );
 
-  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  keyRef.current = (e: KeyboardEvent) => {
-    const t = e.target as HTMLElement | null;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-    const cur = queue[0];
-    if (e.key === "z" || e.key === "Z") { void undo(); return; }
-    if (!cur) return;
-    const flash = cur.kind === "flashcard";
-    const rev = flash ? flipped : picked !== null;
-    if (e.key === " " && !rev && flash) {
-      e.preventDefault();
-      setFlipped(true);
-      return;
-    }
-    if (rev && ["1", "2", "3", "4"].includes(e.key)) void grade(Number(e.key) as Grade);
-    else if (!rev && !flash && ["1", "2", "3", "4"].includes(e.key)) setPicked(Number(e.key) - 1);
-  };
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => keyRef.current(e);
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, []);
-
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
-  if (queue.length === 0) {
+  if (!current) {
+    const nextLabel = empty.nextDue ? formatInterval(new Date(empty.nextDue).getTime() - Date.now()) : null;
     return (
       <div className="mx-auto max-w-xl space-y-4">
         {filterBar}
-        <Card className="p-8 text-center">
-          <h2 className="text-xl font-semibold">You're all caught up 🎉</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {selectedTagId ? "Nothing due in this category." : "No cards due right now. Come back tomorrow."}
+        <Card className="space-y-4 p-8 text-center">
+          {session.done > 0 ? (
+            <>
+              <h2 className="text-xl font-semibold">{bonus ? "Bonus round done" : "Session complete"} 🎉</h2>
+              <p className="text-sm text-muted-foreground">
+                {session.done} reviewed · {session.correct} remembered ({Math.round((session.correct / session.done) * 100)}%)
+              </p>
+            </>
+          ) : (
+            <h2 className="text-xl font-semibold">You're all caught up 🎉</h2>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {selectedTagId ? "Nothing due in this category." : nextLabel ? `Your next card is due in ${nextLabel}.` : "Nothing scheduled yet."}
+            {empty.unreviewed > 0 && ` You have ${empty.unreviewed} item${empty.unreviewed === 1 ? "" : "s"} in your library that aren't in review yet.`}
           </p>
-          <Link to="/dashboard"><Button className="mt-4">Back to dashboard</Button></Link>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={startBonus}><Shuffle className="mr-1 h-4 w-4" /> Start a bonus round</Button>
+            {empty.unreviewed > 0 ? (
+              <Button variant="outline" onClick={() => addNow(false)}><Plus className="mr-1 h-4 w-4" /> Add 10 new cards now</Button>
+            ) : (
+              <Link to="/dashboard"><Button variant="outline"><Sparkles className="mr-1 h-4 w-4" /> Add new content</Button></Link>
+            )}
+          </div>
+          {empty.unreviewed > 10 && (
+            <button type="button" className="text-xs text-muted-foreground underline" onClick={() => addNow(true)}>
+              Add everything ({empty.unreviewed})
+            </button>
+          )}
+          <p className="text-xs text-muted-foreground">Bonus rounds are practice only and don't change your schedule.</p>
         </Card>
       </div>
     );
   }
 
-  const current = queue[0];
   const choices = current.question.choices ?? [];
-  const correct = current.question.correct_index ?? -1;
-  const isFlashcard = current.kind === "flashcard";
-  const revealed = isFlashcard ? flipped : picked !== null;
+  const correctIdx = current.question.correct_index ?? -1;
   const previews = previewIntervals(toFsrsCard(current.row), retention);
-  const suggested: Grade = isFlashcard ? 3 : picked === correct ? 3 : 1;
+  const suggested: Grade = correct === false ? 1 : 3;
+  const isTypeIn = current.format === "typed" || current.format === "blank";
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
       {filterBar}
-      <p className="text-sm text-muted-foreground">{queue.length} card{queue.length === 1 ? "" : "s"} left</p>
+      <div className="flex items-center justify-between text-sm text-muted-foreground">
+        <span>{bonus ? "Bonus round · " : ""}{queue.length} card{queue.length === 1 ? "" : "s"} left</span>
+        {session.done > 0 && <span>{session.correct}/{session.done} remembered</span>}
+      </div>
       <Card className="p-6">
-        {isFlashcard && (
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Flashcard
-          </p>
+        <div className="mb-3 flex items-center gap-2">
+          <Badge variant="secondary">{FORMAT_LABEL[current.format]}</Badge>
+          {current.mastered && <Badge variant="outline">Mastered</Badge>}
+        </div>
+
+        {current.format === "truefalse" ? (
+          <>
+            <p className="text-sm text-muted-foreground">{current.question.question_text}</p>
+            <p className="mt-3 text-lg font-medium">"{current.tf!.statement}"</p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {[true, false].map((v) => (
+                <Button
+                  key={String(v)}
+                  variant="outline"
+                  disabled={revealed}
+                  className={cn(revealed && v === current.tf!.isTrue && "border-primary", revealed && tfPick === v && v !== current.tf!.isTrue && "border-destructive")}
+                  onClick={() => { setTfPick(v); reveal(v === current.tf!.isTrue); }}
+                >
+                  {v ? "True (T)" : "False (F)"}
+                </Button>
+              ))}
+            </div>
+          </>
+        ) : current.format === "blank" && current.blank ? (
+          <>
+            <p className="text-sm text-muted-foreground">{current.question.question_text}</p>
+            <p className="mt-3 text-lg font-medium">{blankOut(current.question.answer, current.blank)}</p>
+          </>
+        ) : (
+          <p className="text-lg font-medium">{current.question.question_text}</p>
         )}
-        <p className="text-lg font-medium">{current.question.question_text}</p>
-        {!isFlashcard && choices.length === 4 ? (
+
+        {current.format === "mcq" && (
           <div className="mt-4 grid gap-2">
             {choices.map((c, i) => {
-              const isCorrect = i === correct;
-              const isPicked = i === picked;
+              const isC = i === correctIdx;
+              const isP = i === picked;
               return (
                 <button
                   key={i}
                   type="button"
                   disabled={revealed}
-                  onClick={() => setPicked(i)}
+                  onClick={() => { setPicked(i); reveal(i === correctIdx); }}
                   className={cn(
                     "flex items-start gap-2 rounded-md border p-3 text-left text-sm transition-colors",
                     !revealed && "hover:bg-accent",
-                    revealed && isCorrect && "border-green-500 bg-green-500/10",
-                    revealed && isPicked && !isCorrect && "border-red-500 bg-red-500/10",
-                    revealed && !isCorrect && !isPicked && "opacity-60",
+                    revealed && isC && "border-primary bg-primary/10",
+                    revealed && isP && !isC && "border-destructive bg-destructive/10",
+                    revealed && !isC && !isP && "opacity-60",
                   )}
                 >
-                  {revealed && isCorrect && <Check className="mt-0.5 h-4 w-4 text-green-600" />}
-                  {revealed && isPicked && !isCorrect && <X className="mt-0.5 h-4 w-4 text-red-600" />}
+                  {revealed && isC && <Check className="mt-0.5 h-4 w-4 text-primary" />}
+                  {revealed && isP && !isC && <X className="mt-0.5 h-4 w-4 text-destructive" />}
                   <span>{c}</span>
                 </button>
               );
             })}
           </div>
-        ) : null}
-        {isFlashcard && !flipped && (
-          <Button variant="outline" className="mt-4" onClick={() => setFlipped(true)}>
-            Reveal answer
-          </Button>
         )}
+
+        {isTypeIn && !revealed && (
+          <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); submitTyped(); }}>
+            <Input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={current.format === "blank" ? "Missing word…" : "Type what you remember…"} />
+            <Button type="submit" disabled={!typed.trim()}>Check</Button>
+            <Button type="button" variant="ghost" onClick={() => reveal(false)}>Show</Button>
+          </form>
+        )}
+
+        {current.format === "flip" && !revealed && (
+          <Button variant="outline" className="mt-4" onClick={() => reveal(null)}>Reveal answer</Button>
+        )}
+
         {revealed && (
           <div className="mt-4 space-y-2 rounded-md bg-muted p-4 text-sm">
-            <p><span className="font-semibold">Answer:</span> {current.question.answer}</p>
-            {current.question.talking_point && (
-              <p className="text-muted-foreground">{current.question.talking_point}</p>
+            {correct !== null && (
+              <p className={cn("font-semibold", correct ? "text-primary" : "text-destructive")}>
+                {correct ? "Nice — you got it." : "Not quite."}
+              </p>
             )}
+            {isTypeIn && typed && <p className="text-muted-foreground">You wrote: {typed}</p>}
+            <p><span className="font-semibold">Answer:</span> {current.question.answer}</p>
+            {current.question.talking_point && <p className="text-muted-foreground">{current.question.talking_point}</p>}
           </div>
         )}
       </Card>
+
       {revealed && (
-        <div className="grid grid-cols-4 gap-2">
-          {GRADES.map((g) => (
-            <Button
-              key={g.grade}
-              variant={g.grade === suggested ? "default" : "outline"}
-              className="flex h-auto flex-col py-2"
-              onClick={() => grade(g.grade)}
-            >
-              <span>{g.label}</span>
-              <span className="text-xs opacity-70">{previews[g.grade]} · {g.key}</span>
-            </Button>
-          ))}
-        </div>
+        bonus ? (
+          <Button className="w-full" onClick={() => grade(correct === false ? 1 : 3)}>Next</Button>
+        ) : (
+          <div className="grid grid-cols-4 gap-2">
+            {GRADES.map((g) => (
+              <Button
+                key={g.grade}
+                variant={g.grade === suggested ? "default" : "outline"}
+                className="flex h-auto flex-col py-2"
+                onClick={() => grade(g.grade)}
+              >
+                <span>{g.label}</span>
+                <span className="text-xs opacity-70">{previews[g.grade]} · {g.key}</span>
+              </Button>
+            ))}
+          </div>
+        )
       )}
       <p className="text-center text-xs text-muted-foreground">
-        Space to flip · 1–4 to pick or grade · Z to undo
+        Space to flip · 1–4 to pick or grade · T/F for true or false · Z to undo
       </p>
     </div>
   );

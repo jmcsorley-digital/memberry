@@ -15,6 +15,13 @@
       "when": 1793001372673,
       "tag": "0001_sources_and_fsrs",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793012087370,
+      "tag": "0002_review_intake_and_nudges",
+      "breakpoints": true
     }
   ]
 }

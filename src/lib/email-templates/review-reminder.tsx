@@ -16,22 +16,34 @@ import type { TemplateEntry } from './registry'
 interface Props {
   dueCount?: number
   reviewUrl?: string
+  /** Nothing due: nudge to add cards (unreviewed > 0) or new content. */
+  nudge?: boolean
+  unreviewed?: number
 }
 
-const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = 'https://youtube-recall.lovable.app/review' }: Props) => (
+const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = 'https://youtube-recall.lovable.app/review', nudge = false, unreviewed = 0 }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-        <Preview>{`${dueCount} card${dueCount === 1 ? '' : 's'} waiting — a quick review keeps it in memory.`}</Preview>
+    <Preview>{nudge ? 'Nothing due today — keep your memory growing.' : `${dueCount} card${dueCount === 1 ? '' : 's'} waiting — a quick review keeps it in memory.`}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Heading style={h1}>Time to review 🧠</Heading>
-        <Text style={text}>
-          You have <strong>{dueCount} card{dueCount === 1 ? '' : 's'}</strong> due today on
-          Memberry. A few minutes of active recall now locks in what you learned.
-        </Text>
+        <Heading style={h1}>{nudge ? 'All caught up 🫐' : 'Time to review 🧠'}</Heading>
+        {nudge ? (
+          <Text style={text}>
+            Nothing is due today on Memberry.{' '}
+            {unreviewed > 0
+              ? `You have ${unreviewed} item${unreviewed === 1 ? '' : 's'} in your library that aren't in review yet — add a few fresh cards.`
+              : 'Your whole library is in review. Add a new source to keep learning.'}
+          </Text>
+        ) : (
+          <Text style={text}>
+            You have <strong>{dueCount} card{dueCount === 1 ? '' : 's'}</strong> due today on
+            Memberry. A few minutes of active recall now locks in what you learned.
+          </Text>
+        )}
         <Section style={{ textAlign: 'center', margin: '28px 0' }}>
           <Button href={reviewUrl} style={button}>
-            Start review
+            {nudge ? (unreviewed > 0 ? 'Add fresh cards' : 'Add new content') : 'Start review'}
           </Button>
         </Section>
         <Hr style={hr} />
@@ -47,6 +59,7 @@ const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = 'https://youtube-recall
 export const template = {
   component: ReviewReminderEmail,
   subject: (data: Record<string, any>) => {
+    if (data?.nudge) return 'Nothing due today — add a few fresh cards?'
     const n = Number(data?.dueCount ?? 0)
     return n > 0 ? `${n} card${n === 1 ? '' : 's'} ready for review` : 'Time to review'
   },

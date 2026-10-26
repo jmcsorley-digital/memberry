@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { sendTemplateEmail } from '@/lib/email-templates/send-email'
+import { replenish, loadCandidates } from '@/lib/review-intake'
 
 // Hourly cron: emails users whose local hour matches their reminder_hour,
 // whose cadence day has arrived, and who have cards due.
@@ -57,7 +58,7 @@ export const Route = createFileRoute('/api/public/hooks/review-reminders')({
 
         const { data: profiles, error } = await supabaseAdmin
           .from('profiles')
-          .select('user_id, review_cadence_days, reminder_hour, timezone, last_reviewed_on')
+          .select('user_id, review_cadence_days, reminder_hour, timezone, last_reviewed_on, new_cards_per_day, last_nudge_at')
           .eq('reminder_enabled', true)
 
         if (error) {
@@ -76,25 +77,34 @@ export const Route = createFileRoute('/api/public/hooks/review-reminders')({
           const today = todayInTZ(tz)
           if (!isDueDay(p.last_reviewed_on, p.review_cadence_days ?? 1, today)) { skipped++; continue }
 
-          // Count due cards for this user.
+          // Top up today's new cards first, so the count matches the Review page.
+          try { await replenish(supabaseAdmin, p.user_id, p.new_cards_per_day ?? 10) } catch (e) { console.error('replenish', e) }
           const { count } = await supabaseAdmin
             .from('cards')
             .select('id', { count: 'exact', head: true })
             .eq('user_id', p.user_id)
-            .lte('next_review_date', today)
+            .lte('due_at', new Date().toISOString())
 
-          if (!count || count === 0) { skipped++; continue }
+          let nudge = false
+          let unreviewed = 0
+          if (!count) {
+            // At most one "nothing due" nudge per week.
+            const lastNudge = p.last_nudge_at ? new Date(p.last_nudge_at).getTime() : 0
+            if (Date.now() - lastNudge < 7 * 86_400_000) { skipped++; continue }
+            unreviewed = (await loadCandidates(supabaseAdmin, p.user_id)).length
+            nudge = true
+          }
 
-          // Look up the user's email via auth admin.
           const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(p.user_id)
           const email = userRes?.user?.email
           if (!email) { skipped++; continue }
 
           try {
             await sendTemplateEmail('review-reminder', email, {
-              templateData: { dueCount: count, reviewUrl: REVIEW_URL },
-              idempotencyKey: `review-reminder-${p.user_id}-${today}`,
+              templateData: nudge ? { nudge: true, unreviewed, reviewUrl: REVIEW_URL } : { dueCount: count, reviewUrl: REVIEW_URL },
+              idempotencyKey: `review-reminder-${nudge ? 'nudge-' : ''}${p.user_id}-${today}`,
             })
+            if (nudge) await supabaseAdmin.from('profiles').update({ last_nudge_at: new Date().toISOString() }).eq('user_id', p.user_id)
             sent++
           } catch (err) {
             console.error('review-reminders: send failed', p.user_id, err)

@@ -31,6 +31,7 @@ type Profile = {
   last_reviewed_on: string | null;
   first_name: string;
   last_name: string;
+  new_cards_per_day: number;
 };
 
 const CADENCE_OPTIONS = [
@@ -56,7 +57,7 @@ function SettingsPage() {
       setEmail(user.email ?? "");
       const { data } = await supabase
         .from("profiles")
-        .select("review_cadence_days, reminder_enabled, reminder_hour, timezone, last_reviewed_on, first_name, last_name")
+        .select("review_cadence_days, reminder_enabled, reminder_hour, timezone, last_reviewed_on, first_name, last_name, new_cards_per_day")
         .eq("user_id", user.id)
         .maybeSingle();
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -68,6 +69,7 @@ function SettingsPage() {
         last_reviewed_on: data?.last_reviewed_on ?? null,
         first_name: data?.first_name ?? "",
         last_name: data?.last_name ?? "",
+        new_cards_per_day: data?.new_cards_per_day ?? 10,
       });
     })();
   }, []);
@@ -86,6 +88,7 @@ function SettingsPage() {
           reminder_enabled: profile.reminder_enabled,
           reminder_hour: profile.reminder_hour,
           timezone: profile.timezone,
+          new_cards_per_day: profile.new_cards_per_day,
         },
         { onConflict: "user_id" },
       );
@@ -231,6 +234,20 @@ function SettingsPage() {
             Between review days, the dashboard hides due cards so you can focus. Your next
             review day is <span className="font-medium text-foreground">{nextDate}</span>.
           </p>
+        </div>
+        <div className="flex items-center justify-between gap-4 rounded-md border p-3">
+          <div>
+            <p className="text-sm font-medium">New cards per day</p>
+            <p className="text-xs text-muted-foreground">How many items from your library join review each day (0–50).</p>
+          </div>
+          <Input
+            type="number"
+            min={0}
+            max={50}
+            className="w-20"
+            value={profile.new_cards_per_day}
+            onChange={(e) => setProfile({ ...profile, new_cards_per_day: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })}
+          />
         </div>
         <RadioGroup
           value={String(profile.review_cadence_days)}
