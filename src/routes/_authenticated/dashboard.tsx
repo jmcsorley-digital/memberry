@@ -3,10 +3,15 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { PlayCircle, FileText, Flame, Library as LibraryIcon, ArrowRight, Quote } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { ArrowRight, FileText, Link2, Plus, Quote, Upload, CheckCircle2 } from "lucide-react";
 import { isPdfSource, youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/sm2";
 import { pickDaily } from "@/lib/mindset";
+import { cn } from "@/lib/utils";
+import heroAsset from "@/assets/memberry-study-hero.png.asset.json";
+import fireAsset from "@/assets/memberry-streak-fire.png.asset.json";
+import goalAsset from "@/assets/memberry-weekly-goal.png.asset.json";
+import conceptsAsset from "@/assets/memberry-concepts-learned.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Memberry" }] }),
@@ -18,55 +23,82 @@ type VideoRow = {
   title: string | null;
   channel: string | null;
   video_id: string;
-  created_at: string;
   question_count: number;
 };
 
+const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
+
+/** Monday 00:00 local time of the current week. */
+function startOfWeek(d = new Date()) {
+  const s = new Date(d);
+  s.setHours(0, 0, 0, 0);
+  s.setDate(s.getDate() - ((s.getDay() + 6) % 7));
+  return s;
+}
+
+function openAdd(detail: { url?: string; mode?: "youtube" | "pdf" } = {}) {
+  window.dispatchEvent(new CustomEvent("yu:add-source", { detail }));
+}
+
 function Dashboard() {
+  const [loaded, setLoaded] = useState(false);
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [dueCount, setDueCount] = useState(0);
   const [nextReviewOn, setNextReviewOn] = useState<string>(todayISO());
-  const [cadenceDays, setCadenceDays] = useState<number>(1);
+  const [cadenceDays, setCadenceDays] = useState(1);
+  const [firstName, setFirstName] = useState<string | null>(null);
   const [currentStreak, setCurrentStreak] = useState(0);
-  const [longestStreak, setLongestStreak] = useState(0);
+  const [weekDays, setWeekDays] = useState<boolean[]>(Array(7).fill(false));
+  const [mastered, setMastered] = useState(0);
   const [affirmation, setAffirmation] = useState<string | null>(null);
+  const [link, setLink] = useState("");
 
   const refresh = async () => {
-    const { data: v } = await supabase
-      .from("videos")
-      .select("id, title, channel, video_id, created_at, questions(count)")
-      .order("created_at", { ascending: false })
-      .limit(6);
+    const weekStart = startOfWeek();
+    const [{ data: v }, { data: { user } }, { count }, { data: aff }, { data: revs }, { count: m }] =
+      await Promise.all([
+        supabase
+          .from("videos")
+          .select("id, title, channel, video_id, questions(count)")
+          .order("created_at", { ascending: false })
+          .limit(3),
+        supabase.auth.getUser(),
+        supabase.from("cards").select("id", { count: "exact", head: true }).lte("next_review_date", todayISO()),
+        supabase.from("affirmations").select("text"),
+        supabase.from("reviews").select("reviewed_at").gte("reviewed_at", weekStart.toISOString()),
+        supabase.from("cards").select("id", { count: "exact", head: true }).eq("fsrs_state", 2).gte("stability", 21),
+      ]);
     setVideos(
       ((v ?? []) as any[]).map((row) => ({
         id: row.id,
         title: row.title,
         channel: row.channel,
         video_id: row.video_id,
-        created_at: row.created_at,
         question_count: Array.isArray(row.questions) ? Number(row.questions[0]?.count ?? 0) : 0,
       })),
     );
-    const { data: { user } } = await supabase.auth.getUser();
+    setDueCount(count ?? 0);
+    setMastered(m ?? 0);
+    setAffirmation(pickDaily((aff ?? []).map((a) => a.text)));
+    const days = Array(7).fill(false) as boolean[];
+    for (const r of revs ?? []) {
+      const idx = Math.floor((new Date(r.reviewed_at).getTime() - weekStart.getTime()) / 86400000);
+      if (idx >= 0 && idx < 7) days[idx] = true;
+    }
+    setWeekDays(days);
     if (user) {
       const { data: prof } = await supabase
         .from("profiles")
-        .select("review_cadence_days, last_reviewed_on, current_streak, longest_streak")
+        .select("first_name, review_cadence_days, last_reviewed_on, current_streak")
         .eq("user_id", user.id)
         .maybeSingle();
       const cad = prof?.review_cadence_days ?? 1;
       setCadenceDays(cad);
       setNextReviewOn(nextReviewDate(prof?.last_reviewed_on ?? null, cad));
       setCurrentStreak(prof?.current_streak ?? 0);
-      setLongestStreak(prof?.longest_streak ?? 0);
+      setFirstName(prof?.first_name?.trim() || null);
     }
-    const { count } = await supabase
-      .from("cards")
-      .select("id", { count: "exact", head: true })
-      .lte("next_review_date", todayISO());
-    setDueCount(count ?? 0);
-    const { data: aff } = await supabase.from("affirmations").select("text");
-    setAffirmation(pickDaily((aff ?? []).map((a) => a.text)));
+    setLoaded(true);
   };
 
   useEffect(() => {
@@ -77,122 +109,214 @@ function Dashboard() {
   }, []);
 
   const canReview = dueCount > 0 && todayISO() >= nextReviewOn;
+  const weeklyTarget = Math.max(1, Math.ceil(7 / Math.max(1, cadenceDays)));
+  const weeklyDone = weekDays.filter(Boolean).length;
+  const weeklyPct = Math.min(100, Math.round((weeklyDone / weeklyTarget) * 100));
 
   return (
     <div className="space-y-6">
-      {affirmation && (
-        <Link to="/affirmations" className="block">
-          <Card className="flex items-center gap-3 p-4 transition-colors hover:bg-accent">
-            <Quote className="h-5 w-5 shrink-0 text-primary" />
-            <p className="text-sm italic">{affirmation}</p>
-          </Card>
-        </Link>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card className="flex items-center justify-between p-5">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              {todayISO() >= nextReviewOn ? "Due for review" : `Next review · ${nextReviewOn}`}
-            </p>
-            <p className="mt-1 text-3xl font-semibold">{dueCount}</p>
-            {todayISO() < nextReviewOn && cadenceDays > 1 && (
-              <p className="mt-0.5 text-xs text-muted-foreground">On a {cadenceDays}-day cadence</p>
-            )}
-          </div>
-          <Link to="/review">
-            <Button disabled={!canReview} className="gap-2">
-              <PlayCircle className="h-4 w-4" /> Start review
-            </Button>
+      <div>
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">A little progress, every day.</h1>
+        <p className="mt-1 text-base text-muted-foreground sm:text-lg">Let's make what you learn stick.</p>
+        {affirmation && (
+          <Link to="/affirmations" className="mt-2 inline-flex items-center gap-1.5 text-sm italic text-muted-foreground hover:text-foreground">
+            <Quote className="h-3.5 w-3.5 text-primary" /> {affirmation}
           </Link>
-        </Card>
-        <Card className="flex items-center justify-between p-5">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Review streak</p>
-            <p className="mt-1 flex items-baseline gap-2 text-3xl font-semibold">
-              {currentStreak}
-              <span className="text-sm font-normal text-muted-foreground">
-                day{currentStreak === 1 ? "" : "s"}
-              </span>
-            </p>
-            {longestStreak > 0 && (
-              <p className="mt-0.5 text-xs text-muted-foreground">Longest: {longestStreak}</p>
-            )}
-          </div>
-          <Flame
-            className={
-              "h-10 w-10 " +
-              (currentStreak >= 7
-                ? "fill-streak text-streak"
-                : currentStreak > 0
-                  ? "text-streak"
-                  : "text-muted-foreground")
-            }
-          />
-        </Card>
+        )}
       </div>
 
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-[22px] border bg-hero shadow-soft">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-hero-shape opacity-70" />
+        <div aria-hidden className="pointer-events-none absolute bottom-[-6rem] right-1/3 h-56 w-56 rounded-full bg-hero-shape opacity-50" />
+        <div className="relative flex flex-col-reverse items-center gap-4 p-6 sm:p-8 md:flex-row md:items-center">
+          <div className="w-full min-w-0 flex-1">
+            <span className="inline-block rounded-full bg-card/70 px-3 py-1 text-xs font-bold uppercase tracking-wide text-secondary-foreground">
+              Your next step
+            </span>
+            {!loaded ? (
+              <div className="mt-4 h-24" />
+            ) : canReview ? (
+              <>
+                <h2 className="mt-3 text-2xl font-extrabold sm:text-3xl">
+                  Ready to make it stick{firstName ? `, ${firstName}` : ""}?
+                </h2>
+                <p className="mt-1 text-muted-foreground sm:text-lg">
+                  {dueCount} review{dueCount === 1 ? "" : "s"} waiting.
+                </p>
+                <Button asChild size="lg" className="mt-5 h-12 gap-2 rounded-xl px-6 text-base">
+                  <Link to="/review">Start review <ArrowRight className="h-4 w-4" /></Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-3 flex items-center gap-2 text-2xl font-extrabold sm:text-3xl">
+                  <CheckCircle2 className="h-7 w-7 text-primary" />
+                  You're all caught up{firstName ? `, ${firstName}` : ""}!
+                </h2>
+                <p className="mt-1 text-muted-foreground sm:text-lg">
+                  {dueCount > 0 ? `Next review on ${nextReviewOn}.` : "No reviews due right now."} Add something new or revisit your library.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <Button size="lg" className="h-12 gap-2 rounded-xl px-6" onClick={() => openAdd()}>
+                    <Plus className="h-4 w-4" /> Add source
+                  </Button>
+                  <Button asChild size="lg" variant="outline" className="h-12 rounded-xl bg-card/70 px-6">
+                    <Link to="/library">Browse library</Link>
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+          <img
+            src={heroAsset.url}
+            alt=""
+            aria-hidden="true"
+            className="w-56 max-w-full shrink-0 object-contain sm:w-72 md:w-[42%] md:max-w-[460px]"
+          />
+        </div>
+      </section>
+
+      {/* Progress strip */}
+      <Card className="grid divide-y rounded-[20px] p-0 md:grid-cols-3 md:divide-x md:divide-y-0">
+        <Stat icon={fireAsset.url} title={`${currentStreak} day streak`}>
+          <div className="mt-1.5 flex gap-2" aria-label={`Reviewed on ${weeklyDone} day${weeklyDone === 1 ? "" : "s"} this week`}>
+            {DAY_LABELS.map((d, i) => (
+              <div key={i} className="flex flex-col items-center gap-1">
+                <span className={cn("h-3 w-3 rounded-full", weekDays[i] ? "bg-primary" : "bg-muted")} />
+                <span className="text-[10px] font-medium text-muted-foreground">{d}</span>
+              </div>
+            ))}
+          </div>
+        </Stat>
+        <Stat icon={goalAsset.url} title="Weekly goal">
+          <p className="text-sm text-muted-foreground">
+            <span className="font-bold text-foreground">{weeklyDone}</span> of {weeklyTarget} review day{weeklyTarget === 1 ? "" : "s"}
+          </p>
+          <div className="mt-2 h-2 w-full max-w-[220px] overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={weeklyPct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${weeklyPct}%` }} />
+          </div>
+        </Stat>
+        <Stat icon={conceptsAsset.url} title={`${mastered} concept${mastered === 1 ? "" : "s"} mastered`}>
+          <p className="text-sm text-muted-foreground">
+            {mastered > 0 ? "Cards you'll remember for 3+ weeks" : "Keep reviewing — mastered cards show up here"}
+          </p>
+        </Stat>
+      </Card>
+
+      {/* Continue studying */}
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <LibraryIcon className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-lg font-semibold">Recent content</h2>
-          </div>
-          <Link to="/library" className="text-sm text-primary hover:underline">
-            Open library <ArrowRight className="ml-0.5 inline h-3.5 w-3.5" />
+          <h2 className="text-xl font-extrabold sm:text-2xl">Pick up where you left off</h2>
+          <Link to="/library" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+            View library <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
-        {videos.length === 0 ? (
-          <Card className="p-8 text-center">
-            <p className="text-sm text-muted-foreground">
-              Nothing here yet. Use <span className="font-medium">Add source</span> to bring in a video or PDF.
-            </p>
+        {loaded && videos.length === 0 ? (
+          <Card className="rounded-[20px] p-8 text-center">
+            <p className="text-sm text-muted-foreground">Nothing here yet. Add your first source below to get started.</p>
           </Card>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {videos.map((v) => (
-              <Link key={v.id} to="/videos/$id" params={{ id: v.id }} className="block">
-                <Card className="overflow-hidden p-0 transition-colors hover:bg-accent">
-                  <div className="relative aspect-video w-full overflow-hidden bg-muted">
-                    {isPdfSource(v.video_id) && (
-<div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground"><FileText className="h-10 w-10" /><span className="text-xs font-medium uppercase">PDF</span></div>
-)}
-{v.video_id && !isPdfSource(v.video_id) && (
-                      <img
-                        src={youtubeThumbnail(v.video_id, "hq")}
-                        alt={v.title ?? "Video thumbnail"}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                        onError={(e) => {
-                          const img = e.currentTarget;
-                          if (!img.dataset.fallback) {
-                            img.dataset.fallback = "1";
-                            img.src = `https://img.youtube.com/vi/${v.video_id}/mqdefault.jpg`;
-                          }
-                        }}
-                      />
-                    )}
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-overlay">
-                      {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-on-media drop-shadow" />}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {videos.map((v) => {
+              const pdf = isPdfSource(v.video_id);
+              return (
+                <Card key={v.id} className="flex flex-col overflow-hidden rounded-[20px] p-2">
+                  <Link to="/videos/$id" params={{ id: v.id }} className="block overflow-hidden rounded-[14px]" tabIndex={-1} aria-hidden="true">
+                    <div className="relative aspect-video w-full bg-muted">
+                      {pdf ? (
+                        <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
+                          <FileText className="h-10 w-10" />
+                          <span className="text-xs font-semibold uppercase">PDF</span>
+                        </div>
+                      ) : (
+                        <img
+                          src={youtubeThumbnail(v.video_id, "hq")}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (!img.dataset.fallback) {
+                              img.dataset.fallback = "1";
+                              img.src = `https://img.youtube.com/vi/${v.video_id}/mqdefault.jpg`;
+                            }
+                          }}
+                        />
+                      )}
+                      <span className="absolute left-2 top-2 rounded-full bg-card/90 px-2.5 py-0.5 text-xs font-semibold">
+                        {pdf ? "PDF" : "Video"}
+                      </span>
                     </div>
-                    {" "}<Badge variant="outline" className="absolute left-2 top-2 bg-background/90">{isPdfSource(v.video_id) ? "PDF" : "Video"}</Badge>
-                    {v.question_count === 0 && (
-                      <Badge variant="secondary" className="absolute right-2 top-2">
-                        Awaiting quiz
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="p-3">
-                    <p className="truncate text-sm font-medium">{v.title ?? "Untitled"}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {v.channel ?? (isPdfSource(v.video_id) ? "Document" : "Unknown channel")}
+                  </Link>
+                  <div className="flex flex-1 flex-col px-2 pb-1 pt-3">
+                    <p className="line-clamp-2 font-bold leading-snug">{v.title ?? "Untitled"}</p>
+                    <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                      {v.channel ?? (pdf ? "Document" : "Unknown channel")}
+                      {v.question_count > 0 ? ` · ${v.question_count} questions` : " · Awaiting quiz"}
                     </p>
+                    <Button asChild variant="secondary" className="mt-3 h-11 w-full rounded-xl">
+                      <Link to="/videos/$id" params={{ id: v.id }}>
+                        {v.question_count > 0 ? "Take the quiz" : "Open source"} <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    </Button>
                   </div>
                 </Card>
-              </Link>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
+
+      {/* Import */}
+      <Card className="flex flex-col gap-4 rounded-[20px] p-4 sm:p-5 lg:flex-row lg:items-center">
+        <div className="flex items-center gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
+            <Plus className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="font-bold">Something new to learn?</p>
+            <p className="text-sm text-muted-foreground">Paste a video link or upload your notes.</p>
+          </div>
+        </div>
+        <form
+          className="flex flex-1 flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            openAdd({ url: link.trim() || undefined, mode: "youtube" });
+            setLink("");
+          }}
+        >
+          <div className="relative flex-1">
+            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="Paste a YouTube link…"
+              aria-label="YouTube link"
+              className="h-11 rounded-xl pl-9"
+            />
+          </div>
+          <Button type="submit" className="h-11 rounded-xl px-5">Add source</Button>
+          <Button type="button" variant="outline" className="h-11 gap-2 rounded-xl" onClick={() => openAdd({ mode: "pdf" })}>
+            <Upload className="h-4 w-4" /> Upload PDF
+          </Button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+function Stat({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-4 p-5">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-secondary">
+        <img src={icon} alt="" aria-hidden="true" className="h-11 w-11 object-contain" />
+      </span>
+      <div className="min-w-0">
+        <p className="font-bold">{title}</p>
+        {children}
+      </div>
     </div>
   );
 }
