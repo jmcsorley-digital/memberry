@@ -59,6 +59,7 @@ const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = 'https://youtube-recall
 export const template = {
   component: ReviewReminderEmail,
   subject: (data: Record<string, any>) => {
+    if (data?.nudge) return 'Nothing due today — add a few fresh cards?'
     const n = Number(data?.dueCount ?? 0)
     return n > 0 ? `${n} card${n === 1 ? '' : 's'} ready for review` : 'Time to review'
   },
