@@ -10,8 +10,6 @@ import {
   Lightbulb,
   Puzzle,
   PanelLeft,
-  Moon,
-  Sun,
   MessageSquare,
   Bot,
   Flame,
@@ -34,7 +32,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import { useTheme } from "@/components/theme-provider";
+import { WhatsNew } from "@/components/whats-new";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/brand-mark";
 
@@ -64,7 +63,6 @@ const MORE_KEY = "yu:more-tools";
 export function AppSidebar() {
   const { state, toggleSidebar, isMobile } = useSidebar();
   const collapsed = state === "collapsed" && !isMobile;
-  const { theme, toggle: toggleTheme } = useTheme();
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const isActive = (url: string) => pathname === url || pathname.startsWith(url + "/");
   const [moreOpen, setMoreOpen] = useState(() => {
@@ -134,15 +132,24 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <div className={cn("flex gap-1 p-1", collapsed ? "flex-col items-center" : "flex-row justify-end")}>
-          <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme" title="Toggle light/dark mode">
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </Button>
-          <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label="Toggle sidebar" title="Collapse sidebar">
-            <PanelLeft className="h-4 w-4" />
-          </Button>
-        </div>
+      <SidebarFooter className="gap-2">
+        <WhatsNew collapsed={collapsed} />
+        {!isMobile && (
+          collapsed ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" onClick={toggleSidebar} aria-label="Expand sidebar" className="mx-auto">
+                  <PanelLeft className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">Expand sidebar</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Button variant="ghost" onClick={toggleSidebar} className="h-10 w-full justify-start gap-3 rounded-xl px-3 font-medium text-muted-foreground hover:text-foreground">
+              <PanelLeft className="h-4 w-4" /> Collapse sidebar
+            </Button>
+          )
+        )}
       </SidebarFooter>
     </Sidebar>
   );
