@@ -148,28 +148,54 @@ export function AppTopbar() {
             />
           </form>
           <div className="flex items-center gap-2">
-            <Dialog open={addOpen} onOpenChange={setAddOpen}>
+            <Dialog
+              open={addOpen}
+              onOpenChange={(o) => {
+                if (!o && addGuard) { setConfirmClose(true); return; }
+                setAddOpen(o);
+              }}
+            >
               <DialogTrigger asChild>
                 <Button className="h-10 gap-1.5 rounded-xl px-4" onClick={() => setAddInit({ key: Date.now() })}>
                   <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add source</span>
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-lg">
-                <DialogHeader>
-                  <DialogTitle>Add source</DialogTitle>
-                  <DialogDescription>
-                    Add a YouTube link, a PDF, Markdown or TXT file, or paste text. We'll build a quiz, summary, flashcards and workbook for you.
-                  </DialogDescription>
+              <DialogContent className="max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-[680px] overflow-y-auto rounded-2xl bg-auth-cream p-5 shadow-xl sm:p-8">
+                <DialogHeader className="flex-row items-center gap-4 space-y-0 text-left">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-auth-lavender sm:h-16 sm:w-16" aria-hidden>
+                    <Sparkles className="h-6 w-6 text-auth-raspberry sm:h-7 sm:w-7" />
+                  </span>
+                  <div>
+                    <DialogTitle className="text-2xl font-extrabold sm:text-3xl">What are you learning?</DialogTitle>
+                    <DialogDescription className="mt-1 text-base">
+                      Bring your material. We'll help it stick.
+                    </DialogDescription>
+                  </div>
                 </DialogHeader>
                 <AddVideoFlow
                   key={addInit.key}
                   initialUrl={addInit.url}
                   initialMode={addInit.mode}
+                  onGuardChange={setAddGuard}
                   onComplete={() => window.dispatchEvent(new CustomEvent("yu:refresh"))}
                   onLaunch={() => setAddOpen(false)}
                 />
               </DialogContent>
             </Dialog>
+            <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Close this window?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Anything you've pasted will be lost, and a study pack that's still building may not finish.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep working</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => { setAddGuard(false); setAddOpen(false); }}>Close</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
 
             <Popover>
               <PopoverTrigger asChild>
