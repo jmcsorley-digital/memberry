@@ -15,6 +15,7 @@ import type { Grade } from "ts-fsrs";
 import { toast } from "sonner";
 import { Check, X, Sparkles, Plus, Shuffle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import celebratingMascot from "@/assets/memberry-celebrating.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
@@ -304,6 +305,7 @@ function Review() {
       <div className="mx-auto max-w-xl space-y-4">
         {filterBar}
         <Card className="space-y-4 p-8 text-center">
+          <img src={celebratingMascot.url} alt="Memberry celebrating" width={160} height={160} className="mx-auto h-40 w-40 object-contain" />
           {session.done > 0 ? (
             <>
               <h2 className="text-xl font-semibold">{bonus ? "Bonus round done" : "Session complete"} 🎉</h2>
