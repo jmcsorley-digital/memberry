@@ -259,7 +259,7 @@ function OnboardingPage() {
             </section>
 
             <aside className="relative hidden flex-col items-center justify-center gap-4 bg-auth-lavender p-8 lg:flex">
-              <img src={art.src} alt="" className="max-h-[360px] w-full max-w-sm object-contain" />
+              <img key={art.src} src={art.src} alt="" className="max-h-[360px] w-full max-w-sm object-contain" />
               <p className="text-center text-xl font-bold text-foreground">{art.caption}</p>
             </aside>
           </div>
