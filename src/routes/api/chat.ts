@@ -6,6 +6,7 @@ import { chunkTranscript, embedQuery } from "@/lib/embeddings.server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { parseWireContext, buildTutorContextBlock, TUTOR_SYSTEM } from "@/lib/tutor-context";
+import { ACTIONS_PROMPT, type CitedSource } from "@/lib/tutor-actions";
 
 type Body = {
   thread_id: string;
@@ -99,26 +100,43 @@ export const Route = createFileRoute("/api/chat")({
         }
         const retrievalVideoId = isTutor ? tutorSource?.id ?? null : thread.video_id;
 
-        // Retrieval (video-scoped or when a video_id is bound to the thread)
+        // Tutor: list the learner's sources (ids the tutor may target in proposals).
+        let library: { id: string; title: string | null }[] = [];
+        if (isTutor) {
+          const { data: lib } = await userClient
+            .from("videos").select("id, title").eq("user_id", user.id)
+            .order("created_at", { ascending: false }).limit(40);
+          library = lib ?? [];
+        }
+        const titleOf = new Map(library.map((s) => [s.id, s.title ?? "Untitled"]));
+        if (tutorSource) titleOf.set(tutorSource.id, tutorSource.title ?? "Untitled");
+
+        // Retrieval: one source when known; the tutor otherwise searches the whole library.
         let retrievedContext = "";
         let sourceLabel = "";
         let excerpts: string[] = [];
-        if (retrievalVideoId) {
+        let cited: CitedSource[] = [];
+        if (retrievalVideoId || isTutor) {
           try {
-            const qvec = await embedQuery(apiKey, body.message);
+            const query = isTutor && tutorCtx?.question_text ? `${body.message}\n${tutorCtx.question_text}` : body.message;
+            const qvec = await embedQuery(apiKey, query);
             const { data: chunks } = await userClient.rpc("match_video_chunks", {
               p_user_id: user.id,
-              p_video_id: retrievalVideoId,
+              p_video_id: retrievalVideoId as string,
               query_embedding: JSON.stringify(qvec),
               match_count: RETRIEVAL_K,
             });
             if (chunks && chunks.length > 0) {
-              excerpts = chunks.map((c) => c.content);
+              excerpts = chunks.map((c) => {
+                const t = titleOf.get(c.video_id);
+                return isTutor && !retrievalVideoId && t ? `(from "${t}") ${c.content}` : c.content;
+              });
+              cited = chunks.map((c, i) => ({ n: i + 1, id: c.video_id, title: titleOf.get(c.video_id) ?? "Source" }));
               retrievedContext = chunks
                 .map((c, i) => `[chunk ${i + 1}] ${c.content}`)
                 .join("\n\n");
               sourceLabel = "from the video transcript";
-            } else {
+            } else if (retrievalVideoId) {
               // Fallback: if not indexed yet, embed on-the-fly from transcript
               const { data: v } = await userClient
                 .from("videos")
@@ -128,6 +146,7 @@ export const Route = createFileRoute("/api/chat")({
               if (v?.transcript) {
                 const parts = chunkTranscript(v.transcript).slice(0, RETRIEVAL_K);
                 excerpts = parts;
+                cited = parts.map((_, i) => ({ n: i + 1, id: retrievalVideoId, title: titleOf.get(retrievalVideoId) ?? "Source" }));
                 retrievedContext = parts.map((c, i) => `[chunk ${i + 1}] ${c}`).join("\n\n");
                 sourceLabel = "from the video transcript (unindexed)";
               }
@@ -150,7 +169,10 @@ export const Route = createFileRoute("/api/chat")({
           : "";
 
         const system = isTutor
-          ? TUTOR_SYSTEM + buildTutorContextBlock(tutorCtx, tutorSource, excerpts)
+          ? TUTOR_SYSTEM.replace("you cannot take actions in the app (no tagging, regenerating, scheduling, or saving). Never claim to have done anything.", "you cannot take actions yourself; you may only propose them (see Actions). Never claim to have done anything.") +
+            buildTutorContextBlock(tutorCtx, tutorSource, excerpts) +
+            ACTIONS_PROMPT +
+            `\n\nYour library (id: title):\n${library.map((s) => `${s.id}: ${s.title ?? "Untitled"}`).join("\n") || "(empty)"}`
           : scopeSystem + contextBlock;
 
         const gateway = createLovableAiGatewayProvider(apiKey);
@@ -180,7 +202,7 @@ export const Route = createFileRoute("/api/chat")({
               thread_id: thread.id,
               user_id: user.id,
               role: "assistant",
-              parts: { text } as unknown as never,
+              parts: (isTutor ? { text, sources: cited } : { text }) as unknown as never,
             });
             await supabaseAdmin
               .from("chat_threads")
@@ -196,7 +218,9 @@ export const Route = createFileRoute("/api/chat")({
           }
         })();
 
-        return result.toTextStreamResponse();
+        const headers: Record<string, string> = {};
+        if (isTutor && cited.length) headers["X-Memberry-Sources"] = encodeURIComponent(JSON.stringify(cited));
+        return result.toTextStreamResponse({ headers });
       },
     },
   },

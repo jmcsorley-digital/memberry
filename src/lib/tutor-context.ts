@@ -57,7 +57,7 @@ export function suggestedActions(c: TutorContext): string[] {
       : ["Give me a hint", "Explain this", "Check my understanding"];
   }
   if (c.kind === "source") return ["Explain this passage", "Give an example", "Quiz me on this"];
-  return ["Choose a source", "Help me plan what to study"];
+  return ["Quiz me from my library", "What should I study next?", "Explain something I saved"];
 }
 
 /** Server: sanitize untrusted client context. */

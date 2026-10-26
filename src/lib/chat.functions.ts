@@ -9,6 +9,9 @@ export type ChatMessage = {
   role: "user" | "assistant" | "system";
   content: string;
   created_at: string;
+  sources?: { n: number; id: string; title: string }[];
+  kind?: "action_result";
+  action_key?: string;
 };
 
 export const createThread = createServerFn({ method: "POST" })
@@ -89,6 +92,11 @@ export const getThreadMessages = createServerFn({ method: "POST" })
         role: (m.role === "assistant" ? "assistant" : m.role === "system" ? "system" : "user"),
         content,
         created_at: m.created_at,
+        ...(p && typeof p === "object" && !Array.isArray(p) ? {
+          sources: Array.isArray((p as any).sources) ? ((p as any).sources as ChatMessage["sources"]) : undefined,
+          kind: (p as any).kind === "action_result" ? ("action_result" as const) : undefined,
+          action_key: typeof (p as any).action_key === "string" ? ((p as any).action_key as string) : undefined,
+        } : {}),
       };
     });
     return { thread: t, messages };

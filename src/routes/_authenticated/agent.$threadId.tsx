@@ -32,9 +32,10 @@ function AgentThread() {
           threadId={threadId}
           getContext={() => toWireContext(GENERAL_CONTEXT)}
           onStatus={setStatus}
+          actions
           suggestions={suggestedActions(GENERAL_CONTEXT)}
           placeholder="Ask Memberry about anything you're learning…"
-          emptyHint="Hi! Open a source or review card and tap Ask Memberry for help grounded in that material, or ask a general question here."
+          emptyHint="Hi! Ask about anything in your library. I'll search it, cite what I use, and can quiz you right here."
         />
       </div>
       <Collapsible className="min-w-0 space-y-2">

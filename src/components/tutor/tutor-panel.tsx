@@ -95,6 +95,7 @@ function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }
           placeholder="Ask Memberry…"
           emptyHint="Hi! I can give hints, explain ideas, and check your understanding. What are you working on?"
           compact
+          actions
         />
       </div>
     </div>

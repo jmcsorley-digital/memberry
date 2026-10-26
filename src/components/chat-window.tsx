@@ -9,8 +9,10 @@ import { toast } from "sonner";
 import { Send, Loader2, Square, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getThreadMessages, createThread } from "@/lib/chat.functions";
+import { parseActions, actionKey, type CitedSource } from "@/lib/tutor-actions";
+import { ActionCard, CitationChips } from "@/components/tutor/tutor-action-card";
 
-type Msg = { id: string; role: "user" | "assistant"; content: string; failed?: boolean };
+type Msg = { id: string; role: "user" | "assistant"; content: string; failed?: boolean; sources?: CitedSource[]; kind?: "action_result"; actionKey?: string };
 export type ChatStatus = "idle" | "thinking" | "responding";
 
 type Props = {
@@ -26,10 +28,12 @@ type Props = {
   onStatus?: (s: ChatStatus) => void;
   suggestions?: string[];
   compact?: boolean;
+  /** Ask Memberry: show citation chips and proposal cards. */
+  actions?: boolean;
 };
 
 export function ChatWindow({
-  threadId, onThreadCreated, lazyCreate, placeholder, emptyHint, className, getContext, onStatus, suggestions, compact,
+  threadId, onThreadCreated, lazyCreate, placeholder, emptyHint, className, getContext, onStatus, suggestions, compact, actions,
 }: Props) {
   const loadMessages = useServerFn(getThreadMessages);
   const create = useServerFn(createThread);
@@ -59,7 +63,7 @@ export function ChatWindow({
       setMessages(
         res.messages
           .filter((m) => m.role === "user" || m.role === "assistant")
-          .map((m) => ({ id: m.id, role: m.role as "user" | "assistant", content: m.content })),
+          .map((m) => ({ id: m.id, role: m.role as "user" | "assistant", content: m.content, sources: m.sources, kind: m.kind, actionKey: m.action_key })),
       );
       scrollToBottom();
     } catch (err) {
@@ -79,7 +83,7 @@ export function ChatWindow({
 
   useEffect(() => () => { abortRef.current?.abort(); statusRef.current?.("idle"); }, []);
 
-  const send = async (override?: string, retryOf?: string) => {
+  const send = async (override?: string, retryOf?: string, ctxOverride?: unknown) => {
     const text = (override ?? input).trim();
     if (!text || sendingRef.current) return;
     sendingRef.current = true;
@@ -125,11 +129,18 @@ export function ChatWindow({
         method: "POST",
         signal: ac.signal,
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ thread_id: tid, message: text, context: getContext?.() }),
+        body: JSON.stringify({ thread_id: tid, message: text, context: ctxOverride ?? getContext?.() }),
       });
       if (!res.ok || !res.body) {
         const errText = await res.text().catch(() => "");
         throw new Error(errText || `Chat failed (${res.status})`);
+      }
+      const srcHeader = res.headers.get("X-Memberry-Sources");
+      if (srcHeader && mine()) {
+        try {
+          const sources = JSON.parse(decodeURIComponent(srcHeader)) as CitedSource[];
+          setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, sources } : m)));
+        } catch { /* ignore */ }
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -170,13 +181,30 @@ export function ChatWindow({
 
   const stop = () => abortRef.current?.abort();
 
+  // Outcomes of approved actions, keyed by the proposal they answer.
+  const resolved = new Map<string, string>();
+  const titles = new Map<string, string>();
+  for (const m of messages) {
+    if (m.kind === "action_result" && m.actionKey) resolved.set(m.actionKey, m.content.replace(/^Action result:\s*/, ""));
+    for (const s of m.sources ?? []) titles.set(s.id, s.title);
+  }
+  const hint = (questionText: string, sourceId: string, sourceTitle: string | null) =>
+    void send("Give me a hint for this question.", undefined, {
+      kind: "source", source_id: sourceId, question_label: sourceTitle ? `Practice · ${sourceTitle}` : "Practice",
+      question_text: questionText, correct_answer: null, student_answer: null, revealed: false,
+    });
+
   return (
     <div className={cn("flex flex-col h-full min-h-0", className)}>
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-1 py-3 space-y-3" aria-live="off">
         {messages.length === 0 && !loading && (
           <p className="text-sm text-muted-foreground px-2">{emptyHint ?? "Ask a question to get started."}</p>
         )}
-        {messages.map((m) => (
+        {messages.map((m) => m.kind === "action_result" ? (
+          <p key={m.id} className="self-start rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+            ✓ {m.content.replace(/^Action result:\s*/, "")}
+          </p>
+        ) : (
           <div key={m.id} className={cn("flex flex-col", m.role === "user" ? "items-end" : "items-start")}>
             {m.role === "user" ? (
               <div className="max-w-[85%] rounded-2xl bg-primary px-3 py-2 text-sm text-primary-foreground whitespace-pre-wrap">
@@ -184,11 +212,28 @@ export function ChatWindow({
               </div>
             ) : (
               <Card className={cn("max-w-[95%] rounded-2xl px-3 py-2 text-sm", compact && "shadow-none")}>
-                {m.content ? (
-                  <div className="prose prose-sm max-w-none dark:prose-invert">
-                    <ReactMarkdown>{m.content}</ReactMarkdown>
-                  </div>
-                ) : (
+                {m.content ? (() => {
+                  const parsed = actions ? parseActions(m.content) : { text: m.content, actions: [] };
+                  return (
+                    <>
+                      <div className="prose prose-sm max-w-none dark:prose-invert">
+                        <ReactMarkdown>{parsed.text}</ReactMarkdown>
+                      </div>
+                      {actions && m.sources && m.sources.length > 0 && <CitationChips sources={m.sources} text={parsed.text} />}
+                      {parsed.actions.map((a) => (
+                        <ActionCard
+                          key={actionKey(a)}
+                          action={a}
+                          threadId={threadId ?? createdRef.current}
+                          titles={titles}
+                          resolved={resolved.get(actionKey(a)) ?? null}
+                          onResult={(summary) => setMessages((prev) => [...prev, { id: `local-r-${Date.now()}`, role: "assistant", content: `Action result: ${summary}`, kind: "action_result", actionKey: actionKey(a) }])}
+                          onHint={hint}
+                        />
+                      ))}
+                    </>
+                  );
+                })() : (
                   <span className="inline-flex items-center gap-2 text-muted-foreground">
                     <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" /> Thinking…
                   </span>
