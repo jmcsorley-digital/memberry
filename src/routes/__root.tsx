@@ -91,8 +91,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@Lovable" },
       { name: "twitter:title", content: "Memberry — Remember what you learn" },
       { name: "twitter:description", content: "Turn videos, PDFs, and more into knowledge you actually keep. Active-recall quizzes plus spaced repetition." },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/fc69fc34-78ff-4a3a-a5a3-545ff877ff0a/id-preview-688ce8bb--6ce0e6ea-136a-479c-9475-c45ed0a83e5d.lovable.app-1784474965534.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/fc69fc34-78ff-4a3a-a5a3-545ff877ff0a/id-preview-688ce8bb--6ce0e6ea-136a-479c-9475-c45ed0a83e5d.lovable.app-1784474965534.png" },
+      { property: "og:image", content: "https://memberry.lovable.app/__l5e/assets-v1/216199ff-a8de-476e-8005-8826a60360d6/memberry-og.png" },
+      { name: "twitter:image", content: "https://memberry.lovable.app/__l5e/assets-v1/216199ff-a8de-476e-8005-8826a60360d6/memberry-og.png" },
     ],
     links: [
       {
