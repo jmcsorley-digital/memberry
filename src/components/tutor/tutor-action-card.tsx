@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -101,13 +101,13 @@ function QuizCard({ action, onHint }: { action: Extract<TutorAction, { type: "qu
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (qs === null && !err && !busy) {
-    setBusy(true);
+  useEffect(() => {
+    let live = true;
     load({ data: { source_id: action.source_id ?? null, count: action.count } })
-      .then((r) => setQs(r.questions))
-      .catch((e) => setErr(e instanceof Error ? e.message : "Couldn't load questions"))
-      .finally(() => setBusy(false));
-  }
+      .then((r) => live && setQs(r.questions))
+      .catch((e) => live && setErr(e instanceof Error ? e.message : "Couldn't load questions"));
+    return () => { live = false; };
+  }, [load, action.source_id, action.count]);
   if (err) return <p className="mt-2 text-xs text-destructive">{err}</p>;
   if (!qs) return <p className="mt-2 inline-flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 motion-safe:animate-spin" /> Loading questions…</p>;
   if (!qs.length) return <p className="mt-2 text-xs text-muted-foreground">No saved quiz questions yet. Add a source to get some.</p>;
