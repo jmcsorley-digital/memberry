@@ -8,6 +8,13 @@
       "when": 1791455567360,
       "tag": "0000_mindset_affirmations_motivation",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1793001372673,
+      "tag": "0001_sources_and_fsrs",
+      "breakpoints": true
     }
   ]
 }
