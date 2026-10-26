@@ -19,6 +19,13 @@
  */
 
 @theme inline {
+  --color-auth-cream: var(--auth-cream);
+  --color-auth-lavender: var(--auth-lavender);
+  --color-auth-blush: var(--auth-blush);
+  --color-auth-ink: var(--auth-ink);
+  --color-auth-muted: var(--auth-muted);
+  --color-auth-line: var(--auth-line);
+  --color-auth-raspberry: var(--auth-raspberry);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -72,6 +79,14 @@
 :root {
   --radius: 0.875rem;
   --streak: oklch(0.7 0.18 50);
+  /* Sign-in page: fixed light palette matching its illustration (same in dark mode). */
+  --auth-cream: #fffaf2;
+  --auth-lavender: #ece4fd;
+  --auth-blush: #fcebf0;
+  --auth-ink: #30163b;
+  --auth-muted: #6e5a86;
+  --auth-line: #e3d8f2;
+  --auth-raspberry: #c40b61;
   --overlay: oklch(0.15 0.03 330 / 18%);
   --on-media: oklch(0.99 0 0 / 92%);
   --background: oklch(0.987 0.012 79.8);
