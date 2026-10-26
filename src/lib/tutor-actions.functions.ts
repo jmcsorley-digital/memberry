@@ -110,7 +110,7 @@ export const runTutorAction = createServerFn({ method: "POST" })
       if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
       const { data: existing } = await supabase.from("questions").select("question_text").eq("video_id", a.source_id);
       const have = (existing ?? []).map((q: { question_text: string }) => `- ${q.question_text}`).join("\n").slice(0, 6000);
-      const model = createLovableAiGatewayProvider(apiKey)("google/gemini-3.5-flash");
+      const model = createLovableAiGatewayProvider(apiKey)("openai/gpt-6-astra");
       const { output } = await generateText({
         model,
         output: Output.object({ schema: moreSchema }),
