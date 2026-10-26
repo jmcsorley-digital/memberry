@@ -40,7 +40,7 @@ export function HomeNav() {
         <Link to="/auth" search={{ mode: "login" }} className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-auth-ink hover:text-auth-raspberry">
           Sign in
         </Link>
-        <SignupLink className={btnPrimary + " hidden sm:inline-flex"}>Start learning free</SignupLink>
+        <SignupLink className={btnPrimary + " max-sm:hidden"}>Start learning free</SignupLink>
       </div>
     </header>
   );
