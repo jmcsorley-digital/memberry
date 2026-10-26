@@ -144,7 +144,7 @@ function Dashboard() {
         {videos.length === 0 ? (
           <Card className="p-8 text-center">
             <p className="text-sm text-muted-foreground">
-              No videos yet. Use <span className="font-medium">Add source</span> in the top bar.
+              Nothing here yet. Use <span className="font-medium">Add source</span> to bring in a video or PDF.
             </p>
           </Card>
         ) : (

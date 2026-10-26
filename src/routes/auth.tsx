@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Brain } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 
 const searchSchema = z.object({
   mode: z.enum(["login", "signup"]).catch("login").default("login"),
@@ -67,7 +67,7 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <Link to="/" className="mb-6 flex items-center justify-center gap-2 font-semibold">
-          <Brain className="h-5 w-5 text-primary" />
+          <BrandMark />
           Memberry
         </Link>
         <Card className="p-6">
