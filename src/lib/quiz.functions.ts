@@ -36,9 +36,10 @@ const tagsSchema = z.object({
 
 // QA: reject questions that reference the transcript / meta-source instead
 // of the actual content or speaker.
-const META_REF_RE = /\b(transcript|this video|the video|the speaker|the narrator|according to (the|this)|in this (video|transcript|clip))\b/i;
+// "According to the author of X" / "According to <host>" is allowed attribution.
+export const META_REF_RE = /\b(transcript|this video|the video|the speaker|the narrator|according to (the|this) (text|document|source|clip|passage|material)|in this (video|transcript|clip))\b/i;
 
-function isQualityQuestion(q: {
+export function isQualityQuestion(q: {
   question_text: string;
   answer: string;
   choices: string[];
