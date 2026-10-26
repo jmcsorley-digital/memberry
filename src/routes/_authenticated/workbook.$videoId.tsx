@@ -16,12 +16,12 @@ export const Route = createFileRoute("/_authenticated/workbook/$videoId")({
       { title: "Action workbook — Memberry" },
       {
         name: "description",
-        content: "Turn what you watched into concrete action steps and reflections you can fill in.",
+        content: "Turn what you're learning into concrete action steps and reflections you can fill in.",
       },
       { property: "og:title", content: "Action workbook — Memberry" },
       {
         property: "og:description",
-        content: "Turn what you watched into concrete action steps and reflections you can fill in.",
+        content: "Turn what you're learning into concrete action steps and reflections you can fill in.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

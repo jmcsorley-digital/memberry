@@ -57,3 +57,41 @@ export const ingestPdf = createServerFn({ method: "POST" })
     if (error || !row) throw new Error(error?.message ?? "Couldn't save the document.");
     return { video_id: row.id, title: title ?? fallbackTitle, pages: totalPages, length: content.length };
   });
+
+// Save pasted text or a Markdown/TXT file's text (read in the browser) as a source.
+// Content is stored as-is; the optional source link is metadata and is never fetched.
+export const ingestText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        kind: z.enum(["text", "markdown"]),
+        content: z.string(),
+        title: z.string().max(300).optional(),
+        source_url: z.string().max(2000).optional(),
+        filename: z.string().max(300).optional(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const { validateText, validateSourceUrl, titleFromContent } = await import("@/lib/text-source");
+    const err = validateText(data.content) ?? validateSourceUrl(data.source_url);
+    if (err) throw new Error(err);
+    const { supabase, userId } = context;
+    const title = data.title?.trim() || titleFromContent(data.content, data.filename);
+    const { data: row, error } = await supabase
+      .from("videos")
+      .insert({
+        user_id: userId,
+        kind: data.kind,
+        youtube_url: "",
+        video_id: `${data.kind === "markdown" ? "md" : "text"}:${crypto.randomUUID()}`,
+        title,
+        transcript: data.content,
+        source_url: data.source_url?.trim() || null,
+      })
+      .select("id")
+      .single();
+    if (error || !row) throw new Error(error?.message ?? "Couldn't save this source.");
+    return { video_id: row.id as string, title, length: data.content.length };
+  });

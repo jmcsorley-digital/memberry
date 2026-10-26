@@ -58,7 +58,7 @@ function Landing() {
           <Heart className="h-3.5 w-3.5" /> Free for everyone
         </p>
         <h1 className="text-5xl font-bold tracking-tight text-foreground sm:text-6xl">
-          Turn what you watch and read into knowledge you keep.
+          Turn what you’re learning into what you remember.
         </h1>
         <p className="mt-6 text-lg text-muted-foreground">
           Add a YouTube video or a PDF, get quizzed on the ideas that matter, and let spaced
