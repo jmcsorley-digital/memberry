@@ -407,7 +407,7 @@ export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initia
                   className="h-48"
                   placeholder="Paste notes, an article, a transcript or an AI explanation…"
                   value={pasted}
-                  onChange={(e) => setPasted(e.target.value)}
+                  onChange={(e) => { setPasted(e.target.value); setInputError(null); }}
                   aria-describedby="paste-count"
                 />
                 <p id="paste-count" className={`text-right text-xs ${over ? "text-destructive" : "text-muted-foreground"}`}>
