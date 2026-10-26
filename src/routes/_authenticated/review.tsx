@@ -15,6 +15,7 @@ import type { Grade } from "ts-fsrs";
 import { toast } from "sonner";
 import { Check, X, Sparkles, Plus, Shuffle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import celebratingMascot from "@/assets/memberry-celebrating.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
