@@ -76,7 +76,7 @@ export function estimateQuestionTarget(transcript: string): {
 }
 
 // Documents: roughly one question per ~600 words of real content (10% discount
-// for headers, references, boilerplate), clamped to 4–25.
+// for headers, references, boilerplate), clamped to MIN_QUESTIONS–25.
 export const MIN_QUESTIONS = 5;
 const PDF_WORDS_PER_QUESTION = 600;
 export function estimatePdfQuestionTarget(text: string) {
