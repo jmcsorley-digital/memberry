@@ -36,7 +36,7 @@ function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t.threadId]);
 
-  const differs = t.pageContext.key !== t.activeContext.key && t.pageContext.kind !== "general";
+  const differs = t.pageContext.kind !== "general" && t.pageContext.key !== t.activeContext.key && !t.activeContext.key.startsWith(t.pageContext.key + ":");
 
   return (
     <div className="flex h-full min-h-0 flex-col">
