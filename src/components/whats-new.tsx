@@ -77,7 +77,7 @@ export function WhatsNew({ collapsed }: { collapsed: boolean }) {
 
   return (
     <>
-      <section aria-label="What’s new" className="relative mx-2 rounded-2xl bg-secondary p-4 text-secondary-foreground">
+      <section aria-label="What’s new" className="relative mx-2 rounded-2xl bg-hero p-4 text-foreground">
         <button
           type="button"
           onClick={() => { acknowledge(); setHidden(true); }}
