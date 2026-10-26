@@ -1,7 +1,11 @@
 import { useMemo, useState } from "react";
 import { FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { ingestPdf } from "@/lib/sources.functions";
+import { ingestPdf, ingestText } from "@/lib/sources.functions";
+import { useRef } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Label } from "@/components/ui/label";
+import { TEXT_LIMITS, decodeUtf8Text, fileKind, validateSourceUrl, validateText, type TextKind } from "@/lib/text-source";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { generateFlashcards } from "@/lib/flashcards.functions";
@@ -30,7 +34,7 @@ type Props = {
   onLaunch?: () => void;
   compact?: boolean;
   initialUrl?: string;
-  initialMode?: "youtube" | "pdf";
+  initialMode?: "youtube" | "pdf" | "file" | "text";
 };
 
 export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initialMode }: Props) {
@@ -47,7 +51,15 @@ export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initia
   const rebuildMap = useServerFn(rebuildLearningMap);
   const ingest = useServerFn(ingestPdf);
 
-  const [mode, setMode] = useState<"youtube" | "pdf">(initialMode ?? "youtube");
+  const [mode, setMode] = useState<"youtube" | "file" | "text">(
+    initialMode === "pdf" ? "file" : initialMode ?? "youtube",
+  );
+  const ingestTextFn = useServerFn(ingestText);
+  const retryRef = useRef<(() => void) | null>(null);
+  const [pasted, setPasted] = useState("");
+  const [pasteTitle, setPasteTitle] = useState("");
+  const [pasteUrl, setPasteUrl] = useState("");
+  const [inputError, setInputError] = useState<string | null>(null);
   const [url, setUrl] = useState(initialUrl ?? "");
   const [running, setRunning] = useState(false);
   const [steps, setSteps] = useState<ProgressStep[]>([]);
@@ -224,6 +236,7 @@ export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initia
     e.preventDefault();
     if (!url.trim()) return;
     setPendingVideoId(null);
+    retryRef.current = () => run(url.trim());
     setManualTranscript("");
     run(url.trim());
   };
@@ -235,18 +248,65 @@ export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initia
     setManualTranscript("");
   };
 
-  const runPdf = async (file: File) => {
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf"))
-      return toast.error("Please choose a PDF file.");
-    if (file.size > 20 * 1024 * 1024) return toast.error("PDFs must be 20 MB or smaller.");
-    setSteps([
-      { key: "fetch", label: "Reading document", status: "running" },
+  const docSteps = (): ProgressStep[] => [
+      { key: "fetch", label: "Reading content", status: "running" },
       { key: "questions", label: "Writing quiz", status: "pending" },
       { key: "tags", label: "Tagging", status: "pending" },
       { key: "summary", label: "Summarizing", status: "pending" },
       { key: "flashcards", label: "Making flashcards", status: "pending" },
       { key: "workbook", label: "Building workbook", status: "pending" },
-    ]);
+  ];
+
+  const failRunning = (err: unknown) => {
+    const message = err instanceof Error ? err.message : "Something went wrong";
+    setSteps((prev) => prev.map((s) => (s.status === "running" ? { ...s, status: "error", error: message } : s)));
+    toast.error(message);
+  };
+
+  const runText = async (input: { kind: TextKind; content: string; title?: string; source_url?: string; filename?: string }) => {
+    const err = validateText(input.content) ?? validateSourceUrl(input.source_url);
+    if (err) return setInputError(err);
+    setInputError(null);
+    retryRef.current = () => runText(input);
+    setPendingVideoId(null);
+    setSteps(docSteps());
+    setRunning(true);
+    try {
+      const res = await ingestTextFn({ data: input });
+      setPendingVideoId(res.video_id);
+      updateStep("fetch", { status: "done", detail: `${res.title} · ${res.length.toLocaleString()} characters` });
+      await runQuestionsAndTags(res.video_id);
+    } catch (e) {
+      failRunning(e);
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const runFile = async (file: File) => {
+    const kind = fileKind(file.name);
+    if (!kind) return setInputError("That file type isn't supported yet. Use PDF, Markdown (.md, .markdown) or TXT.");
+    if (kind === "pdf") return runPdf(file);
+    if (file.size === 0) return setInputError("This file is empty.");
+    if (file.size > TEXT_LIMITS.maxFileBytes) return setInputError("Text files must be 2 MB or smaller.");
+    let text: string | null = null;
+    try {
+      text = decodeUtf8Text(new Uint8Array(await file.arrayBuffer()));
+    } catch {
+      text = null;
+    }
+    if (text === null) return setInputError("This doesn't look like a text file. Save it as UTF-8 text and try again.");
+    if (!text.trim()) return setInputError("This file is empty.");
+    return runText({ kind, content: text, filename: file.name });
+  };
+
+  const runPdf = async (file: File) => {
+    if (file.size > 20 * 1024 * 1024) return setInputError("PDFs must be 20 MB or smaller.");
+    if (file.size === 0) return setInputError("This file is empty.");
+    setInputError(null);
+    retryRef.current = () => runPdf(file);
+    setPendingVideoId(null);
+    setSteps(docSteps().map((s) => (s.key === "fetch" ? { ...s, status: "running" } : s)));
     setRunning(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -257,67 +317,120 @@ export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initia
         .upload(path, file, { contentType: "application/pdf" });
       if (upErr) throw new Error(upErr.message);
       const res = await ingest({ data: { storage_path: path, filename: file.name } });
+      setPendingVideoId(res.video_id);
       updateStep("fetch", { status: "done", detail: `${res.title} · ${res.pages} pages` });
       await runQuestionsAndTags(res.video_id);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Something went wrong";
-      setSteps((prev) => prev.map((s) => (s.status === "running" ? { ...s, status: "error", error: message } : s)));
-      toast.error(message);
+      failRunning(err);
     } finally {
       setRunning(false);
     }
   };
 
+  const fileInput = useRef<HTMLInputElement>(null);
+  const over = pasted.length > TEXT_LIMITS.maxChars;
+
   if (steps.length === 0) {
     return (
       <Card className={compact ? "p-3" : "p-4"}>
-        <div className="mb-3 flex gap-1 rounded-md bg-muted p-1 text-sm">
-          {(["youtube", "pdf"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              onClick={() => setMode(m)}
-              className={`flex-1 rounded px-3 py-1.5 ${mode === m ? "bg-background font-medium shadow-sm" : "text-muted-foreground"}`}
-            >
-              {m === "youtube" ? "YouTube link" : "PDF"}
-            </button>
-          ))}
-        </div>
-        {mode === "youtube" ? (
-          <form onSubmit={onSubmit} className="space-y-3">
-            <Input
-              placeholder="https://www.youtube.com/watch?v=…"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              required
-              autoFocus
-            />
-            <Button type="submit" disabled={running}>
-              {running ? "Generating…" : "Generate quiz"}
-            </Button>
-          </form>
-        ) : (
-          <label
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const f = e.dataTransfer.files?.[0];
-              if (f) runPdf(f);
-            }}
-            className="flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed p-6 text-center text-sm text-muted-foreground hover:bg-accent"
-          >
-            <FileText className="h-8 w-8" />
-            <span>Drop a PDF here or click to choose (up to 20 MB)</span>
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) runPdf(f);
+        <Tabs value={mode} onValueChange={(v) => { setMode(v as typeof mode); setInputError(null); }}>
+          <TabsList className="mb-3 grid h-auto w-full grid-cols-3">
+            <TabsTrigger value="youtube" className="py-1.5">YouTube link</TabsTrigger>
+            <TabsTrigger value="file" className="py-1.5">Upload file</TabsTrigger>
+            <TabsTrigger value="text" className="py-1.5">Paste text</TabsTrigger>
+          </TabsList>
+          <TabsContent value="youtube">
+            <form onSubmit={onSubmit} className="space-y-3">
+              <Label htmlFor="yt-url" className="sr-only">YouTube link</Label>
+              <Input
+                id="yt-url"
+                placeholder="https://www.youtube.com/watch?v=…"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                required
+                autoFocus
+              />
+              <Button type="submit" disabled={running}>
+                {running ? "Generating…" : "Build study pack"}
+              </Button>
+            </form>
+          </TabsContent>
+          <TabsContent value="file">
+            <div
+              role="button"
+              tabIndex={0}
+              aria-label="Choose a PDF, Markdown or TXT file"
+              onClick={() => fileInput.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.current?.click(); }
               }}
-            />
-          </label>
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const f = e.dataTransfer.files?.[0];
+                if (f) runFile(f);
+              }}
+              className="flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed p-6 text-center text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <FileText className="h-8 w-8" />
+              <span className="font-medium text-foreground">Drop a file here or tap to choose</span>
+              <ul className="space-y-0.5 text-xs">
+                <li>PDF (.pdf), up to 20 MB</li>
+                <li>Markdown (.md, .markdown), up to 2 MB</li>
+                <li>Plain text (.txt, UTF-8), up to 2 MB</li>
+              </ul>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="application/pdf,.pdf,.md,.markdown,text/markdown,.txt,text/plain"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) runFile(f);
+                }}
+              />
+            </div>
+          </TabsContent>
+          <TabsContent value="text">
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                runText({ kind: "text", content: pasted, title: pasteTitle.trim() || undefined, source_url: pasteUrl.trim() || undefined });
+              }}
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="paste-body">Text to study</Label>
+                <Textarea
+                  id="paste-body"
+                  className="h-48"
+                  placeholder="Paste notes, an article, a transcript or an AI explanation…"
+                  value={pasted}
+                  onChange={(e) => { setPasted(e.target.value); setInputError(null); }}
+                  aria-describedby="paste-count"
+                />
+                <p id="paste-count" className={`text-right text-xs ${over ? "text-destructive" : "text-muted-foreground"}`}>
+                  {pasted.length.toLocaleString("en-US")} / {TEXT_LIMITS.maxChars.toLocaleString("en-US")}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="paste-title">Title (optional)</Label>
+                  <Input id="paste-title" value={pasteTitle} maxLength={300} onChange={(e) => setPasteTitle(e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="paste-url">Source link (optional)</Label>
+                  <Input id="paste-url" type="url" inputMode="url" placeholder="https://…" value={pasteUrl} onChange={(e) => setPasteUrl(e.target.value)} />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">The link is saved for your reference only. Memberry never opens it.</p>
+              <Button type="submit" disabled={running || !pasted.trim()}>Build study pack</Button>
+            </form>
+          </TabsContent>
+        </Tabs>
+        {inputError && (
+          <p role="alert" className="mt-3 text-sm text-destructive">{inputError}</p>
         )}
       </Card>
     );
@@ -329,7 +442,7 @@ export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initia
         title="Building your study pack"
         subtitle="Quiz, tags, summary, flashcards and workbook. Open anything as soon as it's ready."
         steps={steps}
-        onRetry={() => run(url.trim())}
+        onRetry={() => (pendingVideoId ? run("") : retryRef.current ? retryRef.current() : run(url.trim()))}
         onCancel={onCancel}
         footer={
           <>
