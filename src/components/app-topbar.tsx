@@ -21,7 +21,17 @@ import {
   DialogTrigger,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Bell, LogOut, Plus, Settings as SettingsIcon, Tag, Clock, Search } from "lucide-react";
+import { Bell, LogOut, Plus, Settings as SettingsIcon, Tag, Clock, Search, Sparkles } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { AddVideoFlow } from "@/components/add-video-flow";
@@ -68,6 +78,8 @@ export function AppTopbar() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [dueCount, setDueCount] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
+  const [addGuard, setAddGuard] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const [addInit, setAddInit] = useState<{ url?: string; mode?: "youtube" | "pdf" | "file" | "text"; key: number }>({ key: 0 });
   const [q, setQ] = useState("");
 
