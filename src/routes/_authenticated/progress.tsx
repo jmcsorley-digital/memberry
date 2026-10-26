@@ -6,6 +6,7 @@ import { Slider } from "@/components/ui/slider";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/progress")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Progress — Memberry" },

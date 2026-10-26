@@ -15,6 +15,7 @@ import goalAsset from "@/assets/memberry-weekly-goal.png.asset.json";
 import conceptsAsset from "@/assets/memberry-concepts-learned.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
+  staticData: { sitemap: false },
   head: () => ({ meta: [{ title: "Dashboard — Memberry" }] }),
   component: Dashboard,
 });

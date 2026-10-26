@@ -21,6 +21,7 @@ import type { TutorContext } from "@/lib/tutor-context";
 import celebratingMascot from "@/assets/memberry-celebrating.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/review")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Review — Memberry" },

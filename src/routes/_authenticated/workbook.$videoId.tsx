@@ -11,6 +11,7 @@ import { ArrowLeft, Download, RefreshCw, Sparkles } from "lucide-react";
 import { generateWorkbook, saveWorkbookResponse, type WorkbookField } from "@/lib/workbook.functions";
 
 export const Route = createFileRoute("/_authenticated/workbook/$videoId")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Action workbook — Memberry" },

@@ -19,6 +19,7 @@ const MODEL = "google/gemini-3.5-flash";
 const RETRIEVAL_K = 6;
 
 export const Route = createFileRoute("/api/chat")({
+  staticData: { sitemap: false },
   server: {
     handlers: {
       POST: async ({ request }) => {

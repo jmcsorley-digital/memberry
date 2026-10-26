@@ -2,6 +2,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { ChatThreadList } from "@/components/chat-thread-list";
 
 export const Route = createFileRoute("/_authenticated/agent")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Ask Memberry — your study tutor" },

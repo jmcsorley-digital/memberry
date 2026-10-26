@@ -12,6 +12,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 const SIDEBAR_STORAGE_KEY = "yu:sidebar";
 
 export const Route = createFileRoute("/_authenticated")({
+  staticData: { sitemap: "exclude-subtree" },
   ssr: false,
   beforeLoad: async () => {
     const { data, error } = await supabase.auth.getUser();

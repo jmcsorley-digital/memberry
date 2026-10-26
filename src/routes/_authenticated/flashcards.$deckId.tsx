@@ -18,6 +18,7 @@ import {
 import { replenish } from "@/lib/review-intake";
 
 export const Route = createFileRoute("/_authenticated/flashcards/$deckId")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Study flashcards — Memberry" },

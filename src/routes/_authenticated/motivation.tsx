@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { clipEmbedUrl, detectPlatform } from "@/lib/mindset";
 
 export const Route = createFileRoute("/_authenticated/motivation")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Motivation — Memberry" },

@@ -6,6 +6,7 @@ import { ChatWindow } from "@/components/chat-window";
 import { createThread, listThreads } from "@/lib/chat.functions";
 
 export const Route = createFileRoute("/_authenticated/learn")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Learn — Memberry" },
