@@ -95,7 +95,45 @@ function xmlToText(xml: string): string {
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
+// YouTube's watch-page caption links now return empty bodies without a proof
+// token; the mobile app player API still returns working caption links.
+const MOBILE_CLIENTS = [
+  { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 30, ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip" },
+  { clientName: "IOS", clientVersion: "20.10.4", deviceModel: "iPhone16,2", ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3 like Mac OS X)" },
+];
+
+async function fetchViaMobileClient(videoId: string): Promise<YouTubeMeta | null> {
+  for (const { ua, ...client } of MOBILE_CLIENTS) {
+    try {
+      const res = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "User-Agent": ua },
+        body: JSON.stringify({ context: { client: { ...client, hl: "en" } }, videoId }),
+      });
+      if (!res.ok) continue;
+      const player: any = await res.json();
+      const tracks: CaptionTrack[] = player.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+      const track = pickCaptionTrack(tracks);
+      if (!track?.baseUrl) continue;
+      const capRes = await fetch(track.baseUrl, { headers: { "User-Agent": ua } });
+      if (!capRes.ok) continue;
+      const transcript = xmlToText(await capRes.text());
+      if (!transcript) continue;
+      return {
+        transcript,
+        title: player.videoDetails?.title ?? null,
+        channel: player.videoDetails?.author ?? null,
+      };
+    } catch (e) {
+      console.error("youtube mobile client failed", client.clientName, e);
+    }
+  }
+  return null;
+}
+
 export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
+  const viaMobile = await fetchViaMobileClient(videoId);
+  if (viaMobile) return viaMobile;
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&hl=en`;
   const res = await fetch(watchUrl, {
     headers: {
