@@ -88,7 +88,7 @@ function Dashboard() {
           </Card>
         </Link>
       )}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         <Card className="flex items-center justify-between p-5">
           <div>
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -148,7 +148,7 @@ function Dashboard() {
             </p>
           </Card>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {videos.map((v) => (
               <Link key={v.id} to="/videos/$id" params={{ id: v.id }} className="block">
                 <Card className="overflow-hidden p-0 transition-colors hover:bg-accent">
