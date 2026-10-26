@@ -233,8 +233,7 @@ export function ChatWindow({
                       ))}
                     </>
                   );
-                })()
-                ) : (
+                })() : (
                   <span className="inline-flex items-center gap-2 text-muted-foreground">
                     <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" /> Thinking…
                   </span>
