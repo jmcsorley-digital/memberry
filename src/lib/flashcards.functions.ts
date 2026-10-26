@@ -53,9 +53,19 @@ function cleanCards(cards: RawCard[]): RawCard[] {
 // Generate (or regenerate) a flashcard deck for a video.
 export const generateFlashcards = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ video_id: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ video_id: z.string().uuid(), if_missing: z.boolean().optional() }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    if (data.if_missing) {
+      const { data: d } = await supabase
+        .from("flashcard_decks").select("id").eq("user_id", userId).eq("video_id", data.video_id).maybeSingle();
+      if (d) {
+        const { count } = await supabase.from("flashcards").select("id", { count: "exact", head: true }).eq("deck_id", d.id);
+        if (count) return { deck_id: d.id as string, count };
+      }
+    }
     const { data: video } = await supabase
       .from("videos")
       .select("id, user_id, transcript, title, channel")
