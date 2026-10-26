@@ -1,6 +1,6 @@
 # Memberry cozy study workspace refresh
 
-Apply the brief's warm visual system app-wide and rebuild the dashboard. All features, routes, auth, data, and integrations stay as they are.
+Apply the brief's warm visual system app-wide and rebuild the dashboard. All features, routes, auth, data, and integrations stay as they are. The brief is a style guide: features it doesn't mention (Motivation, Affirmations, Learn, Agent, Flashcards, Workbooks, the Chrome extension) are kept and restyled, not removed.
 
 ## 1. Visual system (all pages)
 - Colors updated to the brief: cream page #FFFAF2, sidebar #FAF4EB, cards #FFFDFA, plum text #30163B, muted #817487, raspberry action #C40B61 with white text, blush selection #FCE5EF, lavender hero #F1E3F8, borders #EADFD7. Dark mode gets matching plum versions.
