@@ -12,3 +12,5 @@
 - Review scheduling uses FSRS (`src/lib/fsrs.ts`, ts-fsrs); SM-2 columns on `cards` are deprecated but kept in sync (`next_review_date`, `interval`) because other features still read them.
 - User-facing text is content-neutral ("source"/"content"); internal identifiers (videos table, /videos/$id routes) keep legacy video names to avoid breaking links and foreign keys.
 - Text/Markdown sources live in `videos` (kind text|markdown, video_id `text:`/`md:` prefix, content in `transcript`); limits and validation live in `src/lib/text-source.ts`, shared by browser and server so rules never drift. `source_url` is metadata only and is never fetched.
+- Ask Memberry tutor reuses `agent` chat threads; pages publish structured context via `useTutorPageContext` and rules live in `src/lib/tutor-context.ts` (answer stripped before reveal, server re-validates and checks source ownership) — keeps tutoring grounded and leak-free without page capture.
+- Source maintenance actions live only in `src/components/source-tools.tsx` and are click-driven — the tutor never executes actions.

@@ -6,24 +6,31 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
-import { Send, Loader2 } from "lucide-react";
+import { Send, Loader2, Square, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getThreadMessages, createThread } from "@/lib/chat.functions";
 
-type Msg = { id: string; role: "user" | "assistant"; content: string };
+type Msg = { id: string; role: "user" | "assistant"; content: string; failed?: boolean };
+export type ChatStatus = "idle" | "thinking" | "responding";
 
 type Props = {
   threadId: string | null;
-  // Called when the component lazily creates a thread (e.g. video chat panel).
   onThreadCreated?: (id: string) => void;
-  // Used to lazily create a thread on first send when threadId is null.
   lazyCreate?: { scope: "learn" | "agent" | "video"; video_id?: string | null };
   placeholder?: string;
   emptyHint?: string;
   className?: string;
+  /** Called at send time to get structured context for this request. */
+  getContext?: () => unknown;
+  /** Real request/stream events drive this. */
+  onStatus?: (s: ChatStatus) => void;
+  suggestions?: string[];
+  compact?: boolean;
 };
 
-export function ChatWindow({ threadId, onThreadCreated, lazyCreate, placeholder, emptyHint, className }: Props) {
+export function ChatWindow({
+  threadId, onThreadCreated, lazyCreate, placeholder, emptyHint, className, getContext, onStatus, suggestions, compact,
+}: Props) {
   const loadMessages = useServerFn(getThreadMessages);
   const create = useServerFn(createThread);
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -31,6 +38,12 @@ export function ChatWindow({ threadId, onThreadCreated, lazyCreate, placeholder,
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const reqIdRef = useRef(0);
+  const sendingRef = useRef(false);
+  const createdRef = useRef<string | null>(null);
+  const statusRef = useRef(onStatus);
+  statusRef.current = onStatus;
 
   const scrollToBottom = () => {
     requestAnimationFrame(() => {
@@ -57,51 +70,62 @@ export function ChatWindow({ threadId, onThreadCreated, lazyCreate, placeholder,
   }, [loadMessages]);
 
   useEffect(() => {
-    if (threadId) {
-      void refresh(threadId);
-    } else {
-      setMessages([]);
-    }
+    // A thread we just created ourselves already has the right local messages.
+    if (threadId && threadId === createdRef.current) return;
+    abortRef.current?.abort();
+    if (threadId) void refresh(threadId);
+    else setMessages([]);
   }, [threadId, refresh]);
 
-  const send = async () => {
-    const text = input.trim();
-    if (!text || sending) return;
+  useEffect(() => () => { abortRef.current?.abort(); statusRef.current?.("idle"); }, []);
+
+  const send = async (override?: string, retryOf?: string) => {
+    const text = (override ?? input).trim();
+    if (!text || sendingRef.current) return;
+    sendingRef.current = true;
+    const myReq = ++reqIdRef.current;
+    const mine = () => reqIdRef.current === myReq;
 
     let tid = threadId;
     if (!tid) {
-      if (!lazyCreate) return;
+      if (!lazyCreate) { sendingRef.current = false; return; }
       try {
-        const created = await create({
-          data: { scope: lazyCreate.scope, video_id: lazyCreate.video_id ?? null },
-        });
+        const created = await create({ data: { scope: lazyCreate.scope, video_id: lazyCreate.video_id ?? null } });
         tid = created.id;
+        createdRef.current = tid;
         onThreadCreated?.(tid);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to start chat");
+        sendingRef.current = false;
         return;
       }
     }
 
     setSending(true);
-    const userMsg: Msg = { id: `local-u-${Date.now()}`, role: "user", content: text };
+    statusRef.current?.("thinking");
+    const userId = retryOf ?? `local-u-${Date.now()}`;
     const assistantId = `local-a-${Date.now()}`;
-    setMessages((prev) => [...prev, userMsg, { id: assistantId, role: "assistant", content: "" }]);
-    setInput("");
+    setMessages((prev) => {
+      const base = retryOf
+        ? prev.filter((m) => !(m.role === "assistant" && m.failed)).map((m) => (m.id === retryOf ? { ...m, failed: false } : m))
+        : [...prev, { id: userId, role: "user" as const, content: text }];
+      return [...base, { id: assistantId, role: "assistant" as const, content: "" }];
+    });
+    if (!override) setInput("");
     scrollToBottom();
 
+    const ac = new AbortController();
+    abortRef.current = ac;
+    let acc = "";
     try {
       const { data: sess } = await supabase.auth.getSession();
       const token = sess.session?.access_token;
       if (!token) throw new Error("Not signed in");
-
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ thread_id: tid, message: text }),
+        signal: ac.signal,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ thread_id: tid, message: text, context: getContext?.() }),
       });
       if (!res.ok || !res.body) {
         const errText = await res.text().catch(() => "");
@@ -109,57 +133,91 @@ export function ChatWindow({ threadId, onThreadCreated, lazyCreate, placeholder,
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let acc = "";
       // eslint-disable-next-line no-constant-condition
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        acc += decoder.decode(value, { stream: true });
-        setMessages((prev) =>
-          prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m)),
-        );
+        const chunk = decoder.decode(value, { stream: true });
+        if (!chunk) continue;
+        if (!acc && mine()) statusRef.current?.("responding");
+        acc += chunk;
+        if (!mine()) continue;
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m)));
         scrollToBottom();
       }
-      // Sync with persisted server state so IDs & any trimming match.
-      await refresh(tid!);
+      if (!acc) throw new Error("Memberry didn't reply. Try again.");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Chat failed");
-      // remove the empty assistant placeholder
-      setMessages((prev) => prev.filter((m) => m.id !== assistantId));
+      if (!mine()) return;
+      const aborted = ac.signal.aborted;
+      if (!aborted) toast.error(err instanceof Error ? err.message : "Chat failed");
+      // Keep any partial text, mark the user message retryable.
+      setMessages((prev) =>
+        prev
+          .filter((m) => m.id !== assistantId || acc)
+          .map((m) =>
+            m.id === assistantId ? { ...m, failed: true, content: acc + (aborted ? "\n\n_Stopped._" : "\n\n_Interrupted._") }
+              : m.id === userId ? { ...m, failed: true } : m),
+      );
     } finally {
-      setSending(false);
+      if (mine()) {
+        setSending(false);
+        statusRef.current?.("idle");
+        abortRef.current = null;
+      }
+      sendingRef.current = false;
     }
   };
 
+  const stop = () => abortRef.current?.abort();
+
   return (
     <div className={cn("flex flex-col h-full min-h-0", className)}>
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-1 py-3 space-y-3">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-1 py-3 space-y-3" aria-live="off">
         {messages.length === 0 && !loading && (
-          <p className="text-sm text-muted-foreground px-2">
-            {emptyHint ?? "Ask a question to get started."}
-          </p>
+          <p className="text-sm text-muted-foreground px-2">{emptyHint ?? "Ask a question to get started."}</p>
         )}
         {messages.map((m) => (
-          <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
+          <div key={m.id} className={cn("flex flex-col", m.role === "user" ? "items-end" : "items-start")}>
             {m.role === "user" ? (
-              <div className="max-w-[80%] rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground whitespace-pre-wrap">
+              <div className="max-w-[85%] rounded-2xl bg-primary px-3 py-2 text-sm text-primary-foreground whitespace-pre-wrap">
                 {m.content}
               </div>
             ) : (
-              <div className="max-w-[85%] text-sm">
+              <Card className={cn("max-w-[95%] rounded-2xl px-3 py-2 text-sm", compact && "shadow-none")}>
                 {m.content ? (
-                  <div className="prose prose-sm dark:prose-invert max-w-none">
+                  <div className="prose prose-sm max-w-none dark:prose-invert">
                     <ReactMarkdown>{m.content}</ReactMarkdown>
                   </div>
                 ) : (
-                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  <span className="inline-flex items-center gap-2 text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" /> Thinking…
+                  </span>
                 )}
-              </div>
+              </Card>
+            )}
+            {m.role === "user" && m.failed && !sending && (
+              <Button variant="ghost" size="sm" className="mt-1 h-7 gap-1 text-xs" onClick={() => void send(m.content, m.id)}>
+                <RotateCcw className="h-3 w-3" /> Retry
+              </Button>
             )}
           </div>
         ))}
       </div>
-      <Card className="p-2 mt-2 flex gap-2 items-end">
+      {suggestions && suggestions.length > 0 && !sending && (
+        <div className="flex flex-wrap gap-1.5 pb-2">
+          {suggestions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => void send(s)}
+              className="rounded-full border border-border bg-card px-3 py-1 text-xs text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+      <Card className="flex items-end gap-2 p-2">
         <Textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -169,14 +227,20 @@ export function ChatWindow({ threadId, onThreadCreated, lazyCreate, placeholder,
               void send();
             }
           }}
+          aria-label="Message"
           placeholder={placeholder ?? "Ask anything…"}
           rows={2}
-          disabled={sending}
           className="resize-none border-0 focus-visible:ring-0 shadow-none"
         />
-        <Button size="icon" onClick={() => void send()} disabled={sending || !input.trim()}>
-          {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-        </Button>
+        {sending ? (
+          <Button size="icon" variant="outline" onClick={stop} aria-label="Stop response">
+            <Square className="h-4 w-4" />
+          </Button>
+        ) : (
+          <Button size="icon" onClick={() => void send()} disabled={!input.trim()} aria-label="Send">
+            <Send className="h-4 w-4" />
+          </Button>
+        )}
       </Card>
     </div>
   );

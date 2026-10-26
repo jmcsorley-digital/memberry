@@ -1,3 +1,5 @@
+import { useTutor, useTutorPageContext } from "@/components/tutor/tutor-provider";
+import { AskMemberryButton } from "@/components/tutor/tutor-panel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -71,6 +73,8 @@ function VideoPage() {
   const [summary, setSummary] = useState<string | null>(null);
   const [deckId, setDeckId] = useState<string | null>(null);
   const [video, setVideo] = useState<V | null>(null);
+  const tutor = useTutor();
+  useTutorPageContext({ key: `source:${id}`, kind: "source", sourceId: id, sourceTitle: video?.title ?? null });
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
   const [pendingCount, setPendingCount] = useState(0);
@@ -521,10 +525,23 @@ function VideoPage() {
               )}
             </Card>
           ) : (
-            questions.map((q) => (
+            questions.map((q, qi) => (
               <QuestionCard
                 key={q.id}
                 q={q}
+                onAsk={(revealed, pickedText) =>
+                  tutor.openWith({
+                    key: `source:${id}:q:${q.id}`,
+                    kind: "source",
+                    sourceId: id,
+                    sourceTitle: video?.title ?? null,
+                    questionLabel: `Question ${qi + 1}`,
+                    questionText: q.question_text,
+                    correctAnswer: q.answer,
+                    studentAnswer: pickedText,
+                    revealed,
+                  })
+                }
                 remembered={!!remembered[q.id]}
                 onToggle={(on) => toggleRemember(q, on)}
               />
@@ -809,14 +826,17 @@ function NotesEditor({ value, onSave }: { value: string; onSave: (val: string) =
   );
 }
 
-function QuestionCard({ q, remembered, onToggle }: { q: Q; remembered: boolean; onToggle: (on: boolean) => void }) {
+function QuestionCard({ q, remembered, onToggle, onAsk }: { q: Q; remembered: boolean; onToggle: (on: boolean) => void; onAsk: (revealed: boolean, picked: string | null) => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const choices = q.choices ?? [];
   const correct = q.correct_index ?? -1;
   const revealed = picked !== null;
   return (
     <Card className="p-4">
-      <p className="font-medium">{q.question_text}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-medium">{q.question_text}</p>
+        <AskMemberryButton className="h-7 shrink-0 gap-1.5 text-xs" onClick={() => onAsk(revealed, picked !== null ? (choices[picked] ?? null) : null)} />
+      </div>
       {choices.length === 4 ? (
         <div className="mt-3 grid gap-2">
           {choices.map((c, i) => {

@@ -54,7 +54,7 @@ const more: Item[] = [
   { title: "Tags", url: "/tags", icon: Tag },
   { title: "Motivation", url: "/motivation", icon: Flame },
   { title: "Affirmations", url: "/affirmations", icon: Quote },
-  { title: "Content Agent", url: "/agent", icon: Bot },
+  { title: "Ask Memberry", url: "/agent", icon: Bot },
   { title: "Chrome extension", url: "/extension", icon: Puzzle },
   { title: "Leave feedback", url: "/suggest", icon: Lightbulb },
 ];
