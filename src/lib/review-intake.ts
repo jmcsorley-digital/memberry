@@ -32,13 +32,14 @@ export function pickIntake(candidates: Candidate[], limit: number): Candidate[] 
 }
 
 // Works with the browser client (RLS) or the admin client (filtered by userId).
-export async function loadCandidates(client: any, userId: string, sourceId?: string): Promise<Candidate[]> {
+export async function loadCandidates(client: any, userId: string, sourceId?: string, deckId?: string): Promise<Candidate[]> {
   let qq = client.from("questions").select("id, video_id, videos!inner(created_at, user_id)").eq("videos.user_id", userId);
   if (sourceId) qq = qq.eq("video_id", sourceId);
   let fq = client.from("flashcards").select("id, deck_id, flashcard_decks!inner(video_id, created_at)").eq("user_id", userId);
   if (sourceId) fq = fq.eq("flashcard_decks.video_id", sourceId);
+  if (deckId) fq = fq.eq("deck_id", deckId);
   const [q, f, c] = await Promise.all([
-    qq,
+    deckId ? Promise.resolve({ data: [] }) : qq,
     fq,
     client.from("cards").select("question_id, flashcard_id").eq("user_id", userId),
   ]);
@@ -87,8 +88,8 @@ export async function insertCards(client: any, userId: string, picks: Candidate[
 }
 
 /** Daily top-up. `extra` adds on top of today's allowance (e.g. "Add 10 now"). */
-export async function replenish(client: any, userId: string, perDay: number, opts: { extra?: number; sourceId?: string; all?: boolean } = {}) {
-  const candidates = await loadCandidates(client, userId, opts.sourceId);
+export async function replenish(client: any, userId: string, perDay: number, opts: { extra?: number; sourceId?: string; deckId?: string; all?: boolean } = {}) {
+  const candidates = await loadCandidates(client, userId, opts.sourceId, opts.deckId);
   let limit: number;
   if (opts.all) limit = candidates.length;
   else if (opts.extra) limit = opts.extra;

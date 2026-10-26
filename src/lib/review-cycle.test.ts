@@ -16,6 +16,13 @@ describe("daily intake", () => {
   });
 });
 
+describe("add all", () => {
+  it("returns every candidate when the limit equals the total", () => {
+    const all = [c("a1", "A", "1"), c("a2", "A", "1"), c("b1", "B", "2"), c("b2", "B", "2"), c("b3", "B", "2")];
+    expect(pickIntake(all, all.length)).toHaveLength(5);
+  });
+});
+
 describe("mastered", () => {
   it("needs review state and 180+ days", () => {
     expect(isMastered(2, 180)).toBe(true);

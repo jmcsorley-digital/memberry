@@ -15,6 +15,7 @@ import {
   toggleFlashcardRemembered,
   upsertFlashcard,
 } from "@/lib/flashcards.functions";
+import { replenish } from "@/lib/review-intake";
 
 export const Route = createFileRoute("/_authenticated/flashcards/$deckId")({
   head: () => ({
@@ -79,6 +80,22 @@ function DeckPage() {
   useEffect(() => { load(); }, [load]);
 
   const current = cards[index];
+  const pending = cards.filter((c) => !remembered[c.id]).length;
+  const [addingAll, setAddingAll] = useState(false);
+  const addAll = async () => {
+    setAddingAll(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not signed in");
+      const r = await replenish(supabase, user.id, 0, { all: true, deckId });
+      toast.success(`Added ${r.added} card${r.added === 1 ? "" : "s"} to review`);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't add to review");
+    } finally {
+      setAddingAll(false);
+    }
+  };
 
   const saveDraft = async () => {
     if (!draft.front.trim() || !draft.back.trim()) return toast.error("Both sides need text.");
@@ -144,6 +161,10 @@ function DeckPage() {
             <p className="mt-3 text-lg font-medium">{flipped ? current.back : current.front}</p>
             <p className="mt-4 text-xs text-muted-foreground">Click the card to flip</p>
           </Card>
+
+          <Button variant="outline" size="sm" className="w-full" disabled={addingAll || pending === 0} onClick={addAll}>
+            {addingAll ? "Adding…" : pending === 0 ? "All in review" : `Add all to review (${pending})`}
+          </Button>
 
           <div className="flex items-center justify-between gap-3">
             <Button
