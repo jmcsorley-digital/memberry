@@ -4,9 +4,10 @@ import {
   Container,
   Head,
   Heading,
-  Hr,
   Html,
+  Img,
   Preview,
+  Section,
   Text,
 } from '@react-email/components'
 import type { TemplateEntry } from './registry'
@@ -18,6 +19,8 @@ interface Props {
   submittedAt?: string
 }
 
+const SITE = 'https://memberry.co'
+
 const FeedbackNotificationEmail = ({
   userEmail = '(unknown)',
   pagePath = '/',
@@ -28,13 +31,22 @@ const FeedbackNotificationEmail = ({
     <Head />
     <Preview>{`New feedback from ${userEmail} on ${pagePath}`}</Preview>
     <Body style={main}>
-      <Container style={container}>
-        <Heading style={h1}>New feedback 💬</Heading>
-        <Text style={meta}><strong>From:</strong> {userEmail}</Text>
-        <Text style={meta}><strong>Page:</strong> {pagePath}</Text>
-        {submittedAt && <Text style={meta}><strong>At:</strong> {submittedAt}</Text>}
-        <Hr style={hr} />
-        <Text style={body}>{message}</Text>
+      <Container style={outer}>
+        <Section style={{ marginBottom: '20px' }}>
+          <Img src={`${SITE}/apple-touch-icon.png`} width="40" height="40" alt="Memberry" style={logo} />
+          <Text style={wordmark}>Memberry</Text>
+        </Section>
+        <Section style={card}>
+          <Text style={chip}>New feedback</Text>
+          <Heading style={h1}>Someone left feedback</Heading>
+          <Text style={meta}><span style={label}>From</span> {userEmail}</Text>
+          <Text style={meta}><span style={label}>Page</span> {pagePath}</Text>
+          {submittedAt && <Text style={meta}><span style={label}>At</span> {submittedAt}</Text>}
+          <Section style={quote}>
+            <Text style={body}>{message || '(no message)'}</Text>
+          </Section>
+        </Section>
+        <Text style={footer}>Memberry · Feedback from the Leave Feedback page.</Text>
       </Container>
     </Body>
   </Html>
@@ -54,9 +66,16 @@ export const template = {
   },
 } satisfies TemplateEntry
 
-const main = { backgroundColor: '#ffffff', fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' }
-const container = { padding: '32px 28px', maxWidth: '560px' }
-const h1 = { fontSize: '20px', fontWeight: 600, color: '#0f172a', margin: '0 0 16px' }
-const meta = { fontSize: '14px', color: '#475569', margin: '0 0 6px' }
-const hr = { borderColor: '#e2e8f0', margin: '18px 0' }
-const body = { fontSize: '15px', lineHeight: '1.6', color: '#1e293b', whiteSpace: 'pre-wrap' as const }
+const font = '"Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+const main = { backgroundColor: '#ffffff', fontFamily: font, margin: 0, padding: '24px 0' }
+const outer = { maxWidth: '560px', padding: '28px 24px', backgroundColor: '#FFFAF2', borderRadius: '24px' }
+const logo = { display: 'inline-block', verticalAlign: 'middle', borderRadius: '10px' }
+const wordmark = { display: 'inline-block', verticalAlign: 'middle', margin: '0 0 0 10px', fontSize: '20px', fontWeight: 800, color: '#30163B' }
+const card = { backgroundColor: '#FFFFFF', border: '1px solid #EADFD7', borderRadius: '20px', padding: '26px' }
+const chip = { display: 'inline-block', fontSize: '12px', fontWeight: 700, borderRadius: '999px', padding: '5px 12px', margin: '0 0 14px', backgroundColor: '#FCE5EF', color: '#C40B61' }
+const h1 = { fontSize: '22px', fontWeight: 800, color: '#30163B', margin: '0 0 16px' }
+const meta = { fontSize: '14px', color: '#30163B', margin: '0 0 6px' }
+const label = { display: 'inline-block', minWidth: '48px', color: '#817487', fontWeight: 700 }
+const quote = { backgroundColor: '#FFFAF2', border: '1px solid #EADFD7', borderLeft: '4px solid #C40B61', borderRadius: '12px', padding: '14px 16px', marginTop: '16px' }
+const body = { fontSize: '15px', lineHeight: '1.6', color: '#30163B', whiteSpace: 'pre-wrap' as const, margin: 0 }
+const footer = { fontSize: '12px', color: '#817487', margin: '20px 0 0' }

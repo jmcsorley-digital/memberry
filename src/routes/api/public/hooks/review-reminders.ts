@@ -5,7 +5,7 @@ import { replenish, loadCandidates } from '@/lib/review-intake'
 // Hourly cron: emails users whose local hour matches their reminder_hour,
 // whose cadence day has arrived, and who have cards due.
 
-const REVIEW_URL = 'https://youtube-recall.lovable.app/review'
+const REVIEW_URL = 'https://memberry.co/review'
 
 function currentHourInTZ(tz: string): number {
   try {
