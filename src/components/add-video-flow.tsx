@@ -1,9 +1,8 @@
-import { useMemo, useState } from "react";
-import { FileText } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, BookOpen, Check, FileText, FileUp, Layers, Link2, ListChecks, PenLine, X, Youtube } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ingestPdf, ingestText } from "@/lib/sources.functions";
 import { useRef } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { TEXT_LIMITS, decodeUtf8Text, fileKind, validateSourceUrl, validateText, type TextKind } from "@/lib/text-source";
 import { useServerFn } from "@tanstack/react-start";
@@ -35,9 +34,19 @@ type Props = {
   compact?: boolean;
   initialUrl?: string;
   initialMode?: "youtube" | "pdf" | "file" | "text";
+  /** True while closing would lose work (running build or substantial pasted text). */
+  onGuardChange?: (guard: boolean) => void;
 };
 
-export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initialMode }: Props) {
+type Mode = "youtube" | "file" | "text";
+
+function formatBytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialUrl, initialMode, onGuardChange }: Props) {
   const genF = useServerFn(generateFlashcards);
   const genW = useServerFn(generateWorkbook);
   const genS = useServerFn(summarizeTranscript);
@@ -51,9 +60,11 @@ export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initia
   const rebuildMap = useServerFn(rebuildLearningMap);
   const ingest = useServerFn(ingestPdf);
 
-  const [mode, setMode] = useState<"youtube" | "file" | "text">(
+  const [mode, setMode] = useState<Mode>(
     initialMode === "pdf" ? "file" : initialMode ?? "youtube",
   );
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const ingestTextFn = useServerFn(ingestText);
   const retryRef = useRef<(() => void) | null>(null);
   const [pasted, setPasted] = useState("");
