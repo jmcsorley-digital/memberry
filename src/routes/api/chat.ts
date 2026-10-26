@@ -5,11 +5,15 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { chunkTranscript, embedQuery } from "@/lib/embeddings.server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { parseWireContext, buildTutorContextBlock, TUTOR_SYSTEM } from "@/lib/tutor-context";
 
 type Body = {
   thread_id: string;
   message: string;
+  context?: unknown;
 };
+
+const TUTOR_HISTORY = 12;
 
 const MODEL = "google/gemini-3.5-flash";
 const RETRIEVAL_K = 6;
@@ -73,19 +77,42 @@ export const Route = createFileRoute("/api/chat")({
           return { role, content: text } as ModelMessage;
         });
 
+        const isTutor = thread.scope === "agent";
+        // Retry support: if the last stored message is this exact user message, don't store it twice.
+        const last = history[history.length - 1];
+        const isRetry = !!last && last.role === "user" && last.content === body.message;
+        if (isRetry) history.pop();
+        const boundedHistory = isTutor ? history.slice(-TUTOR_HISTORY) : history;
+
+        // Tutor: verify the client-supplied source belongs to the caller before reading it.
+        const tutorCtx = isTutor ? parseWireContext(body.context) : null;
+        let tutorSource: { id: string; title: string | null; kind: string | null } | null = null;
+        if (tutorCtx?.source_id) {
+          const { data: src } = await userClient
+            .from("videos")
+            .select("id, title, kind, user_id")
+            .eq("id", tutorCtx.source_id)
+            .eq("user_id", user.id)
+            .maybeSingle();
+          if (src) tutorSource = { id: src.id, title: src.title, kind: src.kind };
+        }
+        const retrievalVideoId = isTutor ? tutorSource?.id ?? null : thread.video_id;
+
         // Retrieval (video-scoped or when a video_id is bound to the thread)
         let retrievedContext = "";
         let sourceLabel = "";
-        if (thread.video_id) {
+        let excerpts: string[] = [];
+        if (retrievalVideoId) {
           try {
             const qvec = await embedQuery(apiKey, body.message);
             const { data: chunks } = await userClient.rpc("match_video_chunks", {
               p_user_id: user.id,
-              p_video_id: thread.video_id,
+              p_video_id: retrievalVideoId,
               query_embedding: JSON.stringify(qvec),
               match_count: RETRIEVAL_K,
             });
             if (chunks && chunks.length > 0) {
+              excerpts = chunks.map((c) => c.content);
               retrievedContext = chunks
                 .map((c, i) => `[chunk ${i + 1}] ${c.content}`)
                 .join("\n\n");
@@ -95,10 +122,11 @@ export const Route = createFileRoute("/api/chat")({
               const { data: v } = await userClient
                 .from("videos")
                 .select("transcript")
-                .eq("id", thread.video_id)
+                .eq("id", retrievalVideoId)
                 .maybeSingle();
               if (v?.transcript) {
                 const parts = chunkTranscript(v.transcript).slice(0, RETRIEVAL_K);
+                excerpts = parts;
                 retrievedContext = parts.map((c, i) => `[chunk ${i + 1}] ${c}`).join("\n\n");
                 sourceLabel = "from the video transcript (unindexed)";
               }
@@ -120,13 +148,15 @@ export const Route = createFileRoute("/api/chat")({
           ? `\n\nRetrieved context ${sourceLabel}:\n"""\n${retrievedContext}\n"""\n\nWhen you use these excerpts, cite as "(from transcript)". When you go beyond them, cite as "(from general knowledge)".`
           : "";
 
-        const system = scopeSystem + contextBlock;
+        const system = isTutor
+          ? TUTOR_SYSTEM + buildTutorContextBlock(tutorCtx, tutorSource, excerpts)
+          : scopeSystem + contextBlock;
 
         const gateway = createLovableAiGatewayProvider(apiKey);
         const model = gateway(MODEL);
 
         // Persist the user message NOW (so refresh shows it even if stream fails)
-        await userClient.from("chat_messages").insert({
+        if (!isRetry) await userClient.from("chat_messages").insert({
           thread_id: thread.id,
           user_id: user.id,
           role: "user",
@@ -135,11 +165,11 @@ export const Route = createFileRoute("/api/chat")({
 
         const messages: ModelMessage[] = [
           { role: "system", content: system },
-          ...history,
+          ...boundedHistory,
           { role: "user", content: body.message },
         ];
 
-        const result = streamText({ model, messages });
+        const result = streamText({ model, messages, abortSignal: request.signal });
 
         // Persist the assistant reply on finish (background, using admin client
         // scoped to this thread to avoid token/refresh races)
