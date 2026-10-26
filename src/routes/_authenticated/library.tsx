@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { PlayCircle, FileText, Sparkles, Trash2 } from "lucide-react";
 import { isPdfSource, youtubeThumbnail } from "@/lib/sm2";
@@ -15,7 +16,7 @@ import {
 } from "@/lib/quiz.functions";
 
 export const Route = createFileRoute("/_authenticated/library")({
-  head: () => ({ meta: [{ title: "Library — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Library — Memberry" }] }),
   component: Library,
 });
 
@@ -75,7 +76,7 @@ function Library() {
     <div className="space-y-3">
       {videos.length === 0 ? (
         <Card className="p-8 text-center">
-          <p className="text-sm text-muted-foreground">No videos yet. Use "Add source" up top.</p>
+          <p className="text-sm text-muted-foreground">Nothing here yet. Use Add source to bring in a video or PDF.</p>
         </Card>
       ) : (
         videos.map((v) => (
@@ -101,16 +102,17 @@ function Library() {
                       }}
                     />
                   )}
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                    {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-white/90 drop-shadow" />}
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-overlay">
+                    {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-on-media drop-shadow" />}
                   </div>
+                  {" "}<Badge variant="outline" className="absolute left-2 top-2 bg-background/90">{isPdfSource(v.video_id) ? "PDF" : "Video"}</Badge>
                 </div>
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{v.title ?? "Untitled"}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {v.channel ?? (isPdfSource(v.video_id) ? "Document" : "Unknown channel")} · {new Date(v.created_at).toLocaleDateString()}
-                      {v.question_count === 0 && " · Captured, awaiting quiz"}
+                      {v.question_count === 0 && " · Added, awaiting quiz"}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -132,11 +134,11 @@ function Library() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label="Delete video"
+                      aria-label="Delete source"
                       onClick={async (e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        if (!confirm(`Delete "${v.title ?? "this video"}" and all its questions?`)) return;
+                        if (!confirm(`Delete "${v.title ?? "this source"}" and all its questions?`)) return;
                         try {
                           await removeVideo({ data: { video_id: v.id } });
                           toast.success("Video deleted");

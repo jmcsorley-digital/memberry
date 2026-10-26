@@ -1,12 +1,12 @@
-# YouTube University
+# Memberry
 
-> YouTube University turns any YouTube video into an active-recall quiz with spaced repetition, so viewers actually retain what they watch instead of forgetting it within a day.
+> Memberry turns any YouTube video into an active-recall quiz with spaced repetition, so viewers actually retain what they watch instead of forgetting it within a day.
 
 Live app: https://youtube-recall.lovable.app
 
 ## What it is
 
-YouTube University is a web application that converts educational YouTube videos into personalized multiple-choice quizzes and schedules review sessions using the SM-2 spaced-repetition algorithm (the same algorithm behind Anki and SuperMemo). Users paste a YouTube URL (or capture videos via the companion Chrome extension), and the app pulls the transcript, uses AI to generate 5-8 high-quality multiple-choice questions covering the main talking points, auto-tags the video by theme (business, health, spirituality, technology, etc.), and turns questions the user chooses to "remember" into review cards that resurface on the optimal day for long-term retention.
+Memberry is a web application that converts educational YouTube videos into personalized multiple-choice quizzes and schedules review sessions using the SM-2 spaced-repetition algorithm (the same algorithm behind Anki and SuperMemo). Users paste a YouTube URL (or capture videos via the companion Chrome extension), and the app pulls the transcript, uses AI to generate 5-8 high-quality multiple-choice questions covering the main talking points, auto-tags the video by theme (business, health, spirituality, technology, etc.), and turns questions the user chooses to "remember" into review cards that resurface on the optimal day for long-term retention.
 
 ## What it does
 
@@ -28,7 +28,7 @@ YouTube University is a web application that converts educational YouTube videos
 - Creators of educational content who want their audience to actually retain the material. Benefit: a way to reinforce their teaching outside the platform.
 - Coaches and knowledge workers who consume interviews, sales training, or industry content. Benefit: filter reviews by topic (business, leadership, health) for focused refreshers.
 
-The core benefit across audiences: stop the forgetting curve. Watching a video once and moving on results in near-total loss within days. YouTube University makes the effort to test, correct, and re-test the material trivial, converting passive watch time into durable knowledge.
+The core benefit across audiences: stop the forgetting curve. Watching a video once and moving on results in near-total loss within days. Memberry makes the effort to test, correct, and re-test the material trivial, converting passive watch time into durable knowledge.
 
 ## How it works (in order)
 
@@ -49,7 +49,7 @@ Web app built on TanStack Start (React 19, Vite) with Supabase for auth, databas
 
 ## Key differentiators
 
-- Unlike passive "watch later" or note-taking apps, YouTube University actively tests recall - the only research-backed way to build durable memory.
+- Unlike passive "watch later" or note-taking apps, Memberry actively tests recall - the only research-backed way to build durable memory.
 - Unlike generic flashcard apps (Anki, Quizlet), the cards are generated for you from the video you actually watched, in seconds, not hours of manual authoring.
 - Unlike AI summarizers, the goal is not to replace watching - it's to make what you watched stick.
 - Users choose what enters the review queue, so the schedule stays personally meaningful instead of bloated with auto-generated cards.

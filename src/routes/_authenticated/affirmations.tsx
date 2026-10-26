@@ -16,9 +16,9 @@ import { generateAffirmationsFromVideo } from "@/lib/affirmations.functions";
 export const Route = createFileRoute("/_authenticated/affirmations")({
   head: () => ({
     meta: [
-      { title: "Affirmations — YouTube University" },
+      { title: "Affirmations — Memberry" },
       { name: "description", content: "Daily affirmations grounded in what you learn." },
-      { property: "og:title", content: "Affirmations — YouTube University" },
+      { property: "og:title", content: "Affirmations — Memberry" },
       { property: "og:description", content: "Daily affirmations grounded in what you learn." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -156,11 +156,11 @@ function AffirmationsPage() {
           </div>
         </Card>
         <Card className="space-y-3 p-5">
-          <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-primary" /> From a video you learned</h2>
+          <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-primary" /> From something you learned</h2>
           <p className="text-sm text-muted-foreground">Turn a lesson into 3 personal affirmations.</p>
           <div className="flex gap-2">
             <Select value={videoId} onValueChange={setVideoId}>
-              <SelectTrigger className="flex-1"><SelectValue placeholder="Pick a video" /></SelectTrigger>
+              <SelectTrigger className="flex-1"><SelectValue placeholder="Pick a source" /></SelectTrigger>
               <SelectContent>
                 {videos.map((v) => <SelectItem key={v.id} value={v.id}>{v.title ?? "Untitled"}</SelectItem>)}
               </SelectContent>
@@ -185,7 +185,7 @@ function AffirmationsPage() {
               <div className="flex items-center justify-between">
                 <div className="flex gap-1">
                   <Badge variant="secondary" className="capitalize">{a.category}</Badge>
-                  {a.source === "ai" && <Badge variant="outline">From video</Badge>}
+                  {a.source === "ai" && <Badge variant="outline">From your library</Badge>}
                 </div>
                 <div className="flex">
                   <Button size="icon" variant="ghost" onClick={() => toggleFav(a)} aria-label="Favorite">

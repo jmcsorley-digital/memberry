@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 - The `videos` table is the generic learning-source table (`kind` = youtube | pdf; PDFs use `video_id` = `pdf:<uuid>` and a file in the private `sources` bucket) — keeps every child table's existing foreign keys working.
 - Review scheduling uses FSRS (`src/lib/fsrs.ts`, ts-fsrs); SM-2 columns on `cards` are deprecated but kept in sync (`next_review_date`, `interval`) because other features still read them.
+- User-facing text is content-neutral ("source"/"content"); internal identifiers (videos table, /videos/$id routes) keep legacy video names to avoid breaking links and foreign keys.

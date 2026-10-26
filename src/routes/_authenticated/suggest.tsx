@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { submitFeedback } from "@/lib/feedback.functions";
 
 export const Route = createFileRoute("/_authenticated/suggest")({
-  head: () => ({ meta: [{ title: "Leave feedback — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Leave feedback — Memberry" }] }),
   component: FeedbackPage,
 });
 

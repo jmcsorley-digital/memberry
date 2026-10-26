@@ -9,7 +9,7 @@ import { isPdfSource, youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/s
 import { pickDaily } from "@/lib/mindset";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — Memberry" }] }),
   component: Dashboard,
 });
 
@@ -122,9 +122,9 @@ function Dashboard() {
             className={
               "h-10 w-10 " +
               (currentStreak >= 7
-                ? "fill-orange-500 text-orange-500"
+                ? "fill-streak text-streak"
                 : currentStreak > 0
-                  ? "text-orange-500"
+                  ? "text-streak"
                   : "text-muted-foreground")
             }
           />
@@ -135,7 +135,7 @@ function Dashboard() {
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <LibraryIcon className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-lg font-semibold">Recent videos</h2>
+            <h2 className="text-lg font-semibold">Recent content</h2>
           </div>
           <Link to="/library" className="text-sm text-primary hover:underline">
             Open library <ArrowRight className="ml-0.5 inline h-3.5 w-3.5" />
@@ -144,7 +144,7 @@ function Dashboard() {
         {videos.length === 0 ? (
           <Card className="p-8 text-center">
             <p className="text-sm text-muted-foreground">
-              No videos yet. Use <span className="font-medium">Add source</span> in the top bar.
+              Nothing here yet. Use <span className="font-medium">Add source</span> to bring in a video or PDF.
             </p>
           </Card>
         ) : (
@@ -171,9 +171,10 @@ function Dashboard() {
                         }}
                       />
                     )}
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                      {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-white/90 drop-shadow" />}
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-overlay">
+                      {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-on-media drop-shadow" />}
                     </div>
+                    {" "}<Badge variant="outline" className="absolute left-2 top-2 bg-background/90">{isPdfSource(v.video_id) ? "PDF" : "Video"}</Badge>
                     {v.question_count === 0 && (
                       <Badge variant="secondary" className="absolute right-2 top-2">
                         Awaiting quiz

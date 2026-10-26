@@ -13,12 +13,12 @@ import { generateWorkbook, saveWorkbookResponse, type WorkbookField } from "@/li
 export const Route = createFileRoute("/_authenticated/workbook/$videoId")({
   head: () => ({
     meta: [
-      { title: "Action workbook — YouTube University" },
+      { title: "Action workbook — Memberry" },
       {
         name: "description",
         content: "Turn what you watched into concrete action steps and reflections you can fill in.",
       },
-      { property: "og:title", content: "Action workbook — YouTube University" },
+      { property: "og:title", content: "Action workbook — Memberry" },
       {
         property: "og:description",
         content: "Turn what you watched into concrete action steps and reflections you can fill in.",

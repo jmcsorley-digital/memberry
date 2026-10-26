@@ -14,9 +14,9 @@ import { clipEmbedUrl, detectPlatform } from "@/lib/mindset";
 export const Route = createFileRoute("/_authenticated/motivation")({
   head: () => ({
     meta: [
-      { title: "Motivation — YouTube University" },
+      { title: "Motivation — Memberry" },
       { name: "description", content: "Save the clips and reels that fire you up." },
-      { property: "og:title", content: "Motivation — YouTube University" },
+      { property: "og:title", content: "Motivation — Memberry" },
       { property: "og:description", content: "Save the clips and reels that fire you up." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

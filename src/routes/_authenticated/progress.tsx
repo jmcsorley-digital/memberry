@@ -8,7 +8,7 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/_authenticated/progress")({
   head: () => ({
     meta: [
-      { title: "Progress — YouTube University" },
+      { title: "Progress — Memberry" },
       { name: "description", content: "Your review activity, retention rate and upcoming workload." },
     ],
   }),

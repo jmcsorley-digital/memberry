@@ -32,7 +32,7 @@ function useHeader(): Header {
   if (pathname.startsWith("/dashboard"))
     return { title: "Dashboard", subtitle: "Turn what you watch into what you remember" };
   if (pathname.startsWith("/library"))
-    return { title: "Library", subtitle: "Every video you've captured" };
+    return { title: "Library", subtitle: "Everything you've added to learn from" };
   if (pathname.startsWith("/map"))
     return { title: "Learning Map", subtitle: "How your viewing adds up to real skills" };
   if (pathname.startsWith("/review"))
@@ -44,12 +44,12 @@ function useHeader(): Header {
   if (pathname.startsWith("/suggest"))
     return { title: "Leave feedback", subtitle: "Bugs, ideas, missing questions — goes straight to Josh" };
   if (pathname.startsWith("/extension"))
-    return { title: "Chrome extension", subtitle: "Capture videos from YouTube in one click" };
+    return { title: "Chrome extension", subtitle: "Capture YouTube videos in one click" };
   if (pathname.startsWith("/settings"))
     return { title: "Settings", subtitle: "Account, reminders, and cadence" };
   if (pathname.startsWith("/videos/"))
-    return { title: "Video", subtitle: "Quiz, tags, and details" };
-  return { title: "YouTube University" };
+    return { title: "Source", subtitle: "Quiz, tags, and details" };
+  return { title: "Memberry" };
 }
 
 type Profile = {

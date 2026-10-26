@@ -114,7 +114,7 @@ export const Route = createFileRoute("/api/chat")({
             ? "You are the Learn assistant. Help the user reinforce and explore what they watched. Answer plainly, use the retrieved transcript excerpts as primary source, and clearly label when you're going beyond them."
             : thread.scope === "agent"
               ? "You are the Video Agent assistant. Help the user manage their video library: propose retagging, additional questions, or re-processing. IMPORTANT: never claim to have taken any action yourself — describe what you'd do and tell the user to click the matching Quick Action button to approve it."
-              : "You are the Learn assistant for YouTube University. Help the user reinforce and explore what they've been learning. Be concise. If you use information outside their library, say so.";
+              : "You are the Learn assistant for Memberry. Help the user reinforce and explore what they've been learning. Be concise. If you use information outside their library, say so.";
 
         const contextBlock = retrievedContext
           ? `\n\nRetrieved context ${sourceLabel}:\n"""\n${retrievedContext}\n"""\n\nWhen you use these excerpts, cite as "(from transcript)". When you go beyond them, cite as "(from general knowledge)".`

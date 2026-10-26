@@ -28,13 +28,13 @@ import {
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({
     meta: [
-      { title: "Learning Map — YouTube University" },
+      { title: "Learning Map — Memberry" },
       {
         name: "description",
         content:
           "See the topics and skills your YouTube viewing has built, what you've mastered, and what to study next.",
       },
-      { property: "og:title", content: "Learning Map — YouTube University" },
+      { property: "og:title", content: "Learning Map — Memberry" },
       {
         property: "og:description",
         content: "A personalized map of everything you're learning on YouTube.",
@@ -293,7 +293,7 @@ function LearningMapPage() {
                 <dd className="font-medium">{stats.reviews}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Videos</dt>
+                <dt className="text-xs text-muted-foreground">Sources</dt>
                 <dd className="font-medium">{stats.videos}</dd>
               </div>
               <div>
@@ -334,7 +334,7 @@ function LearningMapPage() {
                     params={{ id: v.id }}
                     className="block truncate text-sm text-primary hover:underline"
                   >
-                    {v.title ?? "Untitled video"}
+                    {v.title ?? "Untitled"}
                   </Link>
                 ))}
               </div>

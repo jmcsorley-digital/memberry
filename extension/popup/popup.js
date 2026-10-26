@@ -147,7 +147,7 @@ $('capture-btn').addEventListener('click', async () => {
 
     // The extension's job is done here. The quiz gets built by the web app, so
     // the copy promises a hand-off, not a finished quiz.
-    setStatus(status, 'Transcript sent to YouTube University.', 'ok');
+    setStatus(status, 'Transcript sent to Memberry.', 'ok');
     $('result-title').textContent = data.title;
     $('result-meta').textContent = `${data.channel} — ${detail}`;
     $('app-link').href = data.appUrl;

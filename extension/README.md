@@ -1,4 +1,4 @@
-# YouTube University — Chrome Extension
+# Memberry — Chrome Extension
 
 Captures a YouTube video's transcript by scraping the page DOM and sends it to your
 Supabase backend to generate a study quiz.

@@ -20,7 +20,7 @@ import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/review")({
-  head: () => ({ meta: [{ title: "Review — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Review — Memberry" }] }),
   component: Review,
 });
 

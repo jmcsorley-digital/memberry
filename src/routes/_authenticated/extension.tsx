@@ -5,7 +5,7 @@ import { Puzzle, Download } from "lucide-react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/extension")({
-  head: () => ({ meta: [{ title: "Chrome extension — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Chrome extension — Memberry" }] }),
   component: ExtensionPage,
 });
 

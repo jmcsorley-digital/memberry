@@ -46,7 +46,7 @@ export function AddVideoFlow({ onComplete, compact }: Props) {
     () => [
       { key: "fetch", label: "Fetching transcript from YouTube", status: "pending" },
       { key: "questions", label: "Generating multiple-choice questions", status: "pending" },
-      { key: "tags", label: "Auto-tagging the video", status: "pending" },
+      { key: "tags", label: "Auto-tagging your source", status: "pending" },
     ],
     [],
   );

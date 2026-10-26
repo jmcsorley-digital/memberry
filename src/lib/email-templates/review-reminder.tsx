@@ -27,7 +27,7 @@ const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = 'https://youtube-recall
         <Heading style={h1}>Time to review 🧠</Heading>
         <Text style={text}>
           You have <strong>{dueCount} card{dueCount === 1 ? '' : 's'}</strong> due today on
-          YouTube University. A few minutes of active recall now locks in what you learned.
+          Memberry. A few minutes of active recall now locks in what you learned.
         </Text>
         <Section style={{ textAlign: 'center', margin: '28px 0' }}>
           <Button href={reviewUrl} style={button}>
