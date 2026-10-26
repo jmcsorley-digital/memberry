@@ -164,12 +164,11 @@ export const Route = createFileRoute("/api/chat")({
         });
 
         const messages: ModelMessage[] = [
-          { role: "system", content: system },
           ...boundedHistory,
           { role: "user", content: body.message },
         ];
 
-        const result = streamText({ model, messages, abortSignal: request.signal });
+        const result = streamText({ model, instructions: system, messages, abortSignal: request.signal });
 
         // Persist the assistant reply on finish (background, using admin client
         // scoped to this thread to avoid token/refresh races)
