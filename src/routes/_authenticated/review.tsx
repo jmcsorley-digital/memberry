@@ -1,10 +1,20 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { sm2, addDaysISO, todayISO } from "@/lib/sm2";
+import { todayISO } from "@/lib/sm2";
+import { toFsrsCard, scheduler, previewIntervals, toRowPatch, GRADES, type CardRow } from "@/lib/fsrs";
+import type { Grade } from "ts-fsrs";
+
+function toRow(c: any): CardRow {
+  return {
+    ease_factor: Number(c.ease_factor), interval: c.interval, next_review_date: c.next_review_date,
+    stability: c.stability, difficulty: c.difficulty, reps: c.reps ?? 0, lapses: c.lapses ?? 0,
+    fsrs_state: c.fsrs_state ?? 0, last_review: c.last_review, due_at: c.due_at,
+  };
+}
 import { toast } from "sonner";
 import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -18,6 +28,7 @@ type DueCard = {
   id: string;
   ease_factor: number;
   interval: number;
+  row: CardRow;
   kind: "quiz" | "flashcard";
   question: {
     id: string;
@@ -39,6 +50,31 @@ function Review() {
   const [loading, setLoading] = useState(true);
   const [tagOptions, setTagOptions] = useState<TagOpt[]>([]);
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
+  const [retention, setRetention] = useState(0.9);
+  const lastRef = useRef<{ card: DueCard; reviewId: string | null } | null>(null);
+
+  useEffect(() => {
+    supabase.from("profiles").select("target_retention").maybeSingle().then(({ data }) => {
+      if (data?.target_retention) setRetention(Number(data.target_retention));
+    });
+  }, []);
+
+  const undo = async () => {
+    const last = lastRef.current;
+    if (!last) return;
+    lastRef.current = null;
+    const r = last.card.row;
+    await supabase.from("cards").update({
+      stability: r.stability, difficulty: r.difficulty, reps: r.reps, lapses: r.lapses,
+      fsrs_state: r.fsrs_state, last_review: r.last_review, due_at: r.due_at,
+      next_review_date: r.next_review_date, interval: r.interval,
+    }).eq("id", last.card.id);
+    if (last.reviewId) await supabase.from("reviews").delete().eq("id", last.reviewId);
+    setQueue((q) => [last.card, ...q]);
+    setPicked(null);
+    setFlipped(false);
+    toast("Last grade undone");
+  };
 
   const load = useCallback(async (tagId: string | null) => {
     setLoading(true);
@@ -66,7 +102,7 @@ function Review() {
     let query = supabase
       .from("cards")
       .select(
-        "id, ease_factor, interval, questions!inner(id, question_text, answer, talking_point, choices, correct_index, video_id)",
+        "id, ease_factor, interval, next_review_date, stability, difficulty, reps, lapses, fsrs_state, last_review, due_at, questions!inner(id, question_text, answer, talking_point, choices, correct_index, video_id)",
       )
       .lte("next_review_date", today)
       .order("next_review_date", { ascending: true });
@@ -79,19 +115,21 @@ function Review() {
       id: c.id,
       ease_factor: Number(c.ease_factor),
       interval: c.interval,
+      row: toRow(c),
       kind: "quiz",
       question: c.questions,
     }));
 
     const { data: fData } = await supabase
       .from("cards")
-      .select("id, ease_factor, interval, flashcards!inner(id, front, back, deck_id)")
+      .select("id, ease_factor, interval, next_review_date, stability, difficulty, reps, lapses, fsrs_state, last_review, due_at, flashcards!inner(id, front, back, deck_id)")
       .lte("next_review_date", today)
       .order("next_review_date", { ascending: true });
     const flashMapped: DueCard[] = (fData ?? []).map((c: any) => ({
       id: c.id,
       ease_factor: Number(c.ease_factor),
       interval: c.interval,
+      row: toRow(c),
       kind: "flashcard" as const,
       question: {
         id: c.flashcards.id,
@@ -111,21 +149,23 @@ function Review() {
 
   useEffect(() => { load(selectedTagId); }, [load, selectedTagId]);
 
-  const grade = async (result: "got_it" | "missed_it") => {
+  const grade = async (rating: Grade) => {
     const current = queue[0];
     if (!current) return;
-    const next = sm2({ easeFactor: current.ease_factor, interval: current.interval, result });
+    const now = new Date();
+    const next = scheduler(retention).next(toFsrsCard(current.row, now), now, rating).card;
+    const result = rating === 1 ? "missed_it" : "got_it";
     const { error: uErr } = await supabase
       .from("cards")
-      .update({
-        ease_factor: next.easeFactor,
-        interval: next.interval,
-        next_review_date: addDaysISO(next.interval),
-        status: next.status,
-      })
+      .update(toRowPatch(next))
       .eq("id", current.id);
     if (uErr) { toast.error(uErr.message); return; }
-    await supabase.from("reviews").insert({ card_id: current.id, result });
+    const { data: rev } = await supabase
+      .from("reviews")
+      .insert({ card_id: current.id, result, rating, scheduled_days: next.scheduled_days })
+      .select("id")
+      .single();
+    lastRef.current = { card: current, reviewId: rev?.id ?? null };
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       const wasLast = queue.length === 1;
@@ -203,6 +243,8 @@ function Review() {
   const correct = current.question.correct_index ?? -1;
   const isFlashcard = current.kind === "flashcard";
   const revealed = isFlashcard ? flipped : picked !== null;
+  const previews = previewIntervals(toFsrsCard(current.row), retention);
+  const suggested: Grade = isFlashcard ? 3 : picked === correct ? 3 : 1;
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
@@ -257,18 +299,23 @@ function Review() {
         )}
       </Card>
       {revealed && (
-        <div className="flex gap-2">
-          <Button variant="outline" className="flex-1" onClick={() => grade("missed_it")}>
-            Missed it
-          </Button>
-          <Button
-            className="flex-1"
-            onClick={() => grade(isFlashcard || picked === correct ? "got_it" : "missed_it")}
-          >
-            Got it
-          </Button>
+        <div className="grid grid-cols-4 gap-2">
+          {GRADES.map((g) => (
+            <Button
+              key={g.grade}
+              variant={g.grade === suggested ? "default" : "outline"}
+              className="flex h-auto flex-col py-2"
+              onClick={() => grade(g.grade)}
+            >
+              <span>{g.label}</span>
+              <span className="text-xs opacity-70">{previews[g.grade]} · {g.key}</span>
+            </Button>
+          ))}
         </div>
       )}
+      <p className="text-center text-xs text-muted-foreground">
+        Space to reveal · 1–4 to grade · Z to undo
+      </p>
     </div>
   );
 }
