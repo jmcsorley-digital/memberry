@@ -14,6 +14,7 @@ import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil, Clipboa
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
 import { youtubeEmbedUrl } from "@/lib/sm2";
+import { PdfViewer } from "@/components/pdf-viewer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { slugify } from "@/lib/onboarding-tags";
 import { ChatWindow } from "@/components/chat-window";
@@ -35,7 +36,7 @@ type Q = {
   choices: string[] | null;
   correct_index: number | null;
 };
-type V = { id: string; title: string | null; channel: string | null; youtube_url: string; video_id: string; transcript: string | null; notes: string | null };
+type V = { id: string; title: string | null; channel: string | null; youtube_url: string; video_id: string; transcript: string | null; notes: string | null; storage_path: string | null };
 type Tag = { id: string; slug: string; label: string };
 
 type SuggestedQ = {
@@ -76,7 +77,7 @@ function VideoPage() {
   const load = useCallback(async () => {
     const { data: v } = await supabase
       .from("videos")
-      .select("id, title, channel, youtube_url, video_id, transcript, notes")
+      .select("id, title, channel, youtube_url, video_id, transcript, notes, storage_path")
       .eq("id", id)
       .maybeSingle();
     setVideo(v);
@@ -393,7 +394,10 @@ function VideoPage() {
         </Button>
       </div>
 
-      {video?.video_id && (
+      {video?.storage_path && (
+        <PdfViewer storagePath={video.storage_path} title={video.title ?? "Document"} />
+      )}
+      {video?.video_id && !video.storage_path && (
         <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
           <iframe
             src={youtubeEmbedUrl(video.video_id)}

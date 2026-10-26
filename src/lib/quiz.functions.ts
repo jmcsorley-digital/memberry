@@ -165,10 +165,11 @@ export const submitManualTranscript = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: video } = await supabase
       .from("videos")
-      .select("id, user_id")
+      .select("id, user_id, storage_path")
       .eq("id", data.video_id)
       .maybeSingle();
     if (!video || video.user_id !== userId) throw new Error("Video not found");
+    if (video.storage_path) await supabase.storage.from("sources").remove([video.storage_path]);
     const { error } = await supabase
       .from("videos")
       .update({ transcript: data.transcript.trim() })
