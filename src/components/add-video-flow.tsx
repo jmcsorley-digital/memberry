@@ -3,7 +3,11 @@ import { FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ingestPdf } from "@/lib/sources.functions";
 import { useServerFn } from "@tanstack/react-start";
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
+import { generateFlashcards } from "@/lib/flashcards.functions";
+import { generateWorkbook } from "@/lib/workbook.functions";
+import { summarizeTranscript } from "@/lib/summary.functions";
+import { runPackTasks } from "@/lib/study-pack";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,14 +24,21 @@ import { rebuildLearningMap } from "@/lib/learning-map.functions";
 import { GenerationProgress, type ProgressStep } from "@/components/generation-progress";
 
 type Props = {
+  /** Called once the quiz is ready (other pieces may still be preparing). */
   onComplete?: (videoId: string) => void;
+  /** Called when the user clicks a launch button (e.g. to close a surrounding dialog). */
+  onLaunch?: () => void;
   compact?: boolean;
   initialUrl?: string;
   initialMode?: "youtube" | "pdf";
 };
 
-export function AddVideoFlow({ onComplete, compact, initialUrl, initialMode }: Props) {
-  const navigate = useNavigate();
+export function AddVideoFlow({ onComplete, onLaunch, compact, initialUrl, initialMode }: Props) {
+  const genF = useServerFn(generateFlashcards);
+  const genW = useServerFn(generateWorkbook);
+  const genS = useServerFn(summarizeTranscript);
+  const [summaryText, setSummaryText] = useState<string | null>(null);
+  const [showSummary, setShowSummary] = useState(false);
   const start = useServerFn(startGeneration);
   const genQ = useServerFn(generateQuestions);
   const genT = useServerFn(generateTags);
@@ -43,12 +54,16 @@ export function AddVideoFlow({ onComplete, compact, initialUrl, initialMode }: P
   const [pendingVideoId, setPendingVideoId] = useState<string | null>(null);
   const [needManualTranscript, setNeedManualTranscript] = useState(false);
   const [manualTranscript, setManualTranscript] = useState("");
+  const [readyId, setReadyId] = useState<string | null>(null);
 
   const initialSteps: ProgressStep[] = useMemo(
     () => [
-      { key: "fetch", label: "Fetching transcript from YouTube", status: "pending" },
-      { key: "questions", label: "Generating multiple-choice questions", status: "pending" },
-      { key: "tags", label: "Auto-tagging your source", status: "pending" },
+      { key: "fetch", label: "Reading content", status: "pending" },
+      { key: "questions", label: "Writing quiz", status: "pending" },
+      { key: "tags", label: "Tagging", status: "pending" },
+      { key: "summary", label: "Summarizing", status: "pending" },
+      { key: "flashcards", label: "Making flashcards", status: "pending" },
+      { key: "workbook", label: "Building workbook", status: "pending" },
     ],
     [],
   );
@@ -57,25 +72,86 @@ export function AddVideoFlow({ onComplete, compact, initialUrl, initialMode }: P
     setSteps((prev) => prev.map((s) => (s.key === key ? { ...s, ...patch } : s)));
   };
 
-  const finish = (videoId: string) => {
-    if (onComplete) onComplete(videoId);
-    else setTimeout(() => navigate({ to: "/videos/$id", params: { id: videoId } }), 600);
+  const launch = (to: string, params: Record<string, string>, label: string) => (
+    <Button asChild size="sm" variant="outline" onClick={() => onLaunch?.()}>
+      <Link to={to as never} params={params as never}>{label}</Link>
+    </Button>
+  );
+
+  const runSummary = async (videoId: string) => {
+    updateStep("summary", { status: "running", error: undefined });
+    try {
+      const r = await genS({ data: { video_id: videoId, if_missing: true } });
+      setSummaryText(r.summary);
+      updateStep("summary", {
+        status: "done",
+        detail: undefined,
+        action: (
+          <Button size="sm" variant="outline" onClick={() => setShowSummary((v) => !v)}>
+            Read summary
+          </Button>
+        ),
+      });
+    } catch (e) {
+      updateStep("summary", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => runSummary(videoId) });
+    }
+  };
+  const runFlashcards = async (videoId: string) => {
+    updateStep("flashcards", { status: "running", error: undefined });
+    try {
+      const r = await genF({ data: { video_id: videoId, if_missing: true } });
+      updateStep("flashcards", {
+        status: "done",
+        detail: `${r.count} cards`,
+        action: launch("/flashcards/$deckId", { deckId: r.deck_id }, "Open flashcards"),
+      });
+    } catch (e) {
+      updateStep("flashcards", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => runFlashcards(videoId) });
+    }
+  };
+  const runWorkbook = async (videoId: string) => {
+    updateStep("workbook", { status: "running", error: undefined });
+    try {
+      await genW({ data: { video_id: videoId, if_missing: true } });
+      updateStep("workbook", {
+        status: "done",
+        action: launch("/workbook/$videoId", { videoId }, "Open workbook"),
+      });
+    } catch (e) {
+      updateStep("workbook", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => runWorkbook(videoId) });
+    }
   };
 
   const runQuestionsAndTags = async (videoId: string) => {
+    setReadyId(videoId);
+    // Extras only need the content, so start them alongside the quiz.
+    const extras = runPackTasks([
+      { key: "summary", run: () => runSummary(videoId) },
+      { key: "flashcards", run: () => runFlashcards(videoId) },
+      { key: "workbook", run: () => runWorkbook(videoId) },
+    ]);
     updateStep("questions", { status: "running" });
     const s2 = await genQ({ data: { video_id: videoId } });
-    updateStep("questions", { status: "done", detail: `${s2.count} questions ready` });
-    updateStep("tags", { status: "running" });
-    const s3 = await genT({ data: { video_id: videoId } });
-    updateStep("tags", {
+    updateStep("questions", {
       status: "done",
-      detail: s3.tags.length ? `Tagged: ${s3.tags.map((t) => t.label).join(", ")}` : "No tags detected",
+      detail: `${s2.count} questions ready`,
+      action: launch("/videos/$id", { id: videoId }, "Start quiz"),
     });
+    onComplete?.(videoId);
+    updateStep("tags", { status: "running" });
+    try {
+      const s3 = await genT({ data: { video_id: videoId } });
+      updateStep("tags", {
+        status: "done",
+        detail: s3.tags.length ? s3.tags.map((t) => t.label).join(", ") : "No tags detected",
+      });
+    } catch (e) {
+      updateStep("tags", { status: "error", error: e instanceof Error ? e.message : "Failed" });
+    }
     void idx({ data: { video_id: videoId } }).catch(() => {});
     void rebuildMap({ data: undefined }).catch(() => {});
-    toast.success(`Generated ${s2.count} questions.`);
-    finish(videoId);
+    await extras;
+    toast.success("Your study pack is ready.");
   };
 
   const run = async (fromUrl: string) => {
@@ -165,8 +241,11 @@ export function AddVideoFlow({ onComplete, compact, initialUrl, initialMode }: P
     if (file.size > 20 * 1024 * 1024) return toast.error("PDFs must be 20 MB or smaller.");
     setSteps([
       { key: "fetch", label: "Reading document", status: "running" },
-      { key: "questions", label: "Generating multiple-choice questions", status: "pending" },
-      { key: "tags", label: "Auto-tagging the document", status: "pending" },
+      { key: "questions", label: "Writing quiz", status: "pending" },
+      { key: "tags", label: "Tagging", status: "pending" },
+      { key: "summary", label: "Summarizing", status: "pending" },
+      { key: "flashcards", label: "Making flashcards", status: "pending" },
+      { key: "workbook", label: "Building workbook", status: "pending" },
     ]);
     setRunning(true);
     try {
@@ -246,7 +325,27 @@ export function AddVideoFlow({ onComplete, compact, initialUrl, initialMode }: P
 
   return (
     <div className="space-y-4">
-      <GenerationProgress steps={steps} onRetry={() => run(url.trim())} onCancel={onCancel} />
+      <GenerationProgress
+        title="Building your study pack"
+        subtitle="Quiz, tags, summary, flashcards and workbook. Open anything as soon as it's ready."
+        steps={steps}
+        onRetry={() => run(url.trim())}
+        onCancel={onCancel}
+        footer={
+          <>
+            {showSummary && summaryText && (
+              <p className="mt-4 max-h-64 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-sm">{summaryText}</p>
+            )}
+            {readyId && (
+              <div className="mt-4 flex justify-end">
+                <Button asChild size="sm" onClick={() => onLaunch?.()}>
+                  <Link to="/videos/$id" params={{ id: readyId }}>Go to source page</Link>
+                </Button>
+              </div>
+            )}
+          </>
+        }
+      />
       {needManualTranscript && (
         <Card className="p-4">
           <h3 className="text-sm font-semibold">Paste the transcript manually</h3>

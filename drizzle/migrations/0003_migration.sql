@@ -1,0 +1,1 @@
+ALTER TABLE public.videos ADD COLUMN IF NOT EXISTS summary text, ADD COLUMN IF NOT EXISTS summary_generated_at timestamptz;

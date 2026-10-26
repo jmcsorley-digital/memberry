@@ -67,6 +67,7 @@ function VideoPage() {
   const [makingCards, setMakingCards] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
+  const [deckId, setDeckId] = useState<string | null>(null);
   const [video, setVideo] = useState<V | null>(null);
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
@@ -80,10 +81,13 @@ function VideoPage() {
   const load = useCallback(async () => {
     const { data: v } = await supabase
       .from("videos")
-      .select("id, title, channel, youtube_url, video_id, transcript, notes, storage_path")
+      .select("id, title, channel, youtube_url, video_id, transcript, notes, storage_path, summary")
       .eq("id", id)
       .maybeSingle();
     setVideo(v);
+    if (v?.summary) setSummary(v.summary);
+    const { data: deck } = await supabase.from("flashcard_decks").select("id").eq("video_id", id).maybeSingle();
+    setDeckId(deck?.id ?? null);
     const { data: q } = await supabase
       .from("questions")
       .select("id, question_text, answer, talking_point, choices, correct_index")
@@ -437,10 +441,12 @@ function VideoPage() {
             variant="outline"
             size="sm"
             className="gap-1.5"
-            onClick={makeFlashcards}
+            onClick={() =>
+              deckId ? navigate({ to: "/flashcards/$deckId", params: { deckId } }) : makeFlashcards()
+            }
             disabled={makingCards}
           >
-            <Layers className="h-4 w-4" /> {makingCards ? "Building…" : "Make flashcards"}
+            <Layers className="h-4 w-4" /> {makingCards ? "Building…" : deckId ? "Open flashcards" : "Make flashcards"}
           </Button>
           <Button
             variant="outline"
@@ -472,7 +478,7 @@ function VideoPage() {
             onClick={runSummarize}
             disabled={summarizing}
           >
-            <FileText className="h-4 w-4" /> {summarizing ? "Summarizing…" : "Summarize transcript"}
+            <FileText className="h-4 w-4" /> {summarizing ? "Summarizing…" : summary ? "Regenerate summary" : "Summarize"}
           </Button>
           {summary && (
             <div className="mt-3 w-full border-t pt-3">

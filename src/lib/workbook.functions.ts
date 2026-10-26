@@ -57,9 +57,16 @@ function buildFields(raw: z.infer<typeof workbookSchema>): WorkbookField[] {
 
 export const generateWorkbook = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ video_id: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ video_id: z.string().uuid(), if_missing: z.boolean().optional() }).parse(input),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    if (data.if_missing) {
+      const { data: w } = await supabase
+        .from("workbooks").select("id, fields").eq("user_id", userId).eq("video_id", data.video_id).maybeSingle();
+      if (w) return { workbook_id: w.id as string, field_count: Array.isArray(w.fields) ? w.fields.length : 0 };
+    }
     const { data: video } = await supabase
       .from("videos")
       .select("id, user_id, transcript, title, channel")

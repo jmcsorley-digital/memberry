@@ -7,15 +7,16 @@ import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 // Summarize a video's transcript into a short, readable brief.
 export const summarizeTranscript = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ video_id: z.string().uuid() }).parse(input))
+  .inputValidator((input: unknown) => z.object({ video_id: z.string().uuid(), if_missing: z.boolean().optional() }).parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: video } = await supabase
       .from("videos")
-      .select("id, user_id, transcript, title, channel")
+      .select("id, user_id, transcript, title, channel, summary")
       .eq("id", data.video_id)
       .maybeSingle();
     if (!video || video.user_id !== userId) throw new Error("Video not found");
+    if (data.if_missing && video.summary) return { summary: video.summary };
     if (!video.transcript) throw new Error("No transcript on file for this video.");
 
     const apiKey = process.env["LOVABLE_API_KEY"];
@@ -45,5 +46,9 @@ ${video.transcript.slice(0, 60000)}
     const summary = (result.text ?? "").trim();
     if (!summary) throw new Error("Couldn't summarize this video. Try again.");
 
+    await supabase
+      .from("videos")
+      .update({ summary, summary_generated_at: new Date().toISOString() })
+      .eq("id", video.id);
     return { summary };
   });

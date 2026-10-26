@@ -750,6 +750,8 @@ export type Database = {
           notes: string | null
           page_count: number | null
           storage_path: string | null
+          summary: string | null
+          summary_generated_at: string | null
           title: string | null
           transcript: string | null
           user_id: string
@@ -764,6 +766,8 @@ export type Database = {
           notes?: string | null
           page_count?: number | null
           storage_path?: string | null
+          summary?: string | null
+          summary_generated_at?: string | null
           title?: string | null
           transcript?: string | null
           user_id: string
@@ -778,6 +782,8 @@ export type Database = {
           notes?: string | null
           page_count?: number | null
           storage_path?: string | null
+          summary?: string | null
+          summary_generated_at?: string | null
           title?: string | null
           transcript?: string | null
           user_id?: string
