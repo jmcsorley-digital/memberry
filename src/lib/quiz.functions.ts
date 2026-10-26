@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generateText, Output, NoObjectGeneratedError } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-import { extractYouTubeId, estimateQuestionTarget, estimatePdfQuestionTarget } from "@/lib/sm2";
+import { extractYouTubeId, estimateQuestionTarget, estimatePdfQuestionTarget, MIN_QUESTIONS } from "@/lib/sm2";
 import { fetchYouTubeMeta } from "@/lib/youtube-transcript.server";
 
 // Structured-output schemas stay flat + constraint-free per AI SDK rules.
