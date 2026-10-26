@@ -29,9 +29,10 @@ import { cn } from "@/lib/utils";
 import { useTheme, type ThemePreference } from "@/components/theme-provider";
 import { PERSONAL_TAGS, PROFESSIONAL_TAGS, slugify } from "@/lib/onboarding-tags";
 import markAsset from "@/assets/memberry-mark.png.asset.json";
-import flashcardAsset from "@/assets/memberry-flashcard.png.asset.json";
+import calendarAsset from "@/assets/memberry-rhythm-calendar.png.asset.json";
 import envelopeAsset from "@/assets/memberry-envelope.png.asset.json";
-import readingAsset from "@/assets/memberry-reading.png.asset.json";
+import sunMoonAsset from "@/assets/memberry-reading-sun-moon.png.asset.json";
+import topicsAsset from "@/assets/memberry-reading-topics.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   staticData: { sitemap: false },
@@ -48,10 +49,10 @@ const CADENCE = [
 const STEPS = ["Your rhythm", "Reminders", "Appearance", "Interests"] as const;
 
 const ART = [
-  { src: flashcardAsset.url, caption: "A little practice adds up." },
+  { src: calendarAsset.url, caption: "A little practice adds up." },
   { src: envelopeAsset.url, caption: "Encouragement, on your terms." },
-  { src: readingAsset.url, caption: "Your space. Your style." },
-  { src: readingAsset.url, caption: "Follow your curiosity." },
+  { src: sunMoonAsset.url, caption: "Your space. Your style." },
+  { src: topicsAsset.url, caption: "Follow your curiosity." },
 ];
 
 function formatHour(h: number) {
