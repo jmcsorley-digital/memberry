@@ -13,7 +13,7 @@ const SITE_NAME = "Memberry"
 const SENDER_DOMAIN = "notify.mail.joshuamcsorley.com"
 const ROOT_DOMAIN = "mail.joshuamcsorley.com"
 const FROM_DOMAIN = "notify.mail.joshuamcsorley.com"
-const SITE_URL = `https://${ROOT_DOMAIN}`
+const SITE_URL = "https://memberry.co"
 
 // The SDK handler owns verification, dispatch, and retry semantics; this file
 // owns only the email decisions: subjects, templates, and per-type props.
