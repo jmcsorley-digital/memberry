@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { HomeNav, Hero, HowItWorks, ReviewSpotlight, Features, Habit, Faq, FinalCta, HomeFooter } from "@/components/home/sections";
+import { HomeNav, Hero, HowItWorks, ReviewSpotlight, AskSpotlight, Features, Habit, Faq, FinalCta, HomeFooter } from "@/components/home/sections";
 
 const TITLE = "Memberry — Remember what you learn";
 const DESC =
@@ -40,6 +40,7 @@ function Landing() {
         <Hero />
         <HowItWorks />
         <ReviewSpotlight />
+        <AskSpotlight />
         <Features />
         <Habit />
         <Faq />
