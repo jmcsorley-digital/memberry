@@ -32,11 +32,11 @@ type Header = { title: string; subtitle?: string };
 function useHeader(): Header {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   if (pathname.startsWith("/dashboard"))
-    return { title: "Your study space" };
+    return { title: "Your study space", subtitle: "Turn what you’re learning into what you remember." };
   if (pathname.startsWith("/library"))
     return { title: "Library", subtitle: "Everything you've added to learn from" };
   if (pathname.startsWith("/map"))
-    return { title: "Learning Map", subtitle: "How your viewing adds up to real skills" };
+    return { title: "Learning Map", subtitle: "How your learning adds up to real skills" };
   if (pathname.startsWith("/review"))
     return { title: "Review", subtitle: "Bring today's cards back to mind" };
   if (pathname.startsWith("/progress"))
@@ -68,12 +68,12 @@ export function AppTopbar() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [dueCount, setDueCount] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
-  const [addInit, setAddInit] = useState<{ url?: string; mode?: "youtube" | "pdf"; key: number }>({ key: 0 });
+  const [addInit, setAddInit] = useState<{ url?: string; mode?: "youtube" | "pdf" | "file" | "text"; key: number }>({ key: 0 });
   const [q, setQ] = useState("");
 
   useEffect(() => {
     const h = (e: Event) => {
-      const d = (e as CustomEvent<{ url?: string; mode?: "youtube" | "pdf" }>).detail ?? {};
+      const d = (e as CustomEvent<{ url?: string; mode?: "youtube" | "pdf" | "file" | "text" }>).detail ?? {};
       setAddInit({ url: d.url, mode: d.mode, key: Date.now() });
       setAddOpen(true);
     };
@@ -158,7 +158,7 @@ export function AppTopbar() {
                 <DialogHeader>
                   <DialogTitle>Add source</DialogTitle>
                   <DialogDescription>
-                    Paste a YouTube link or upload a PDF. We'll build a quiz, summary, flashcards and workbook for you.
+                    Add a YouTube link, a PDF, Markdown or TXT file, or paste text. We'll build a quiz, summary, flashcards and workbook for you.
                   </DialogDescription>
                 </DialogHeader>
                 <AddVideoFlow
