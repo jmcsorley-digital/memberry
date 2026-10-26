@@ -230,10 +230,9 @@ function Review() {
     if (!cur) return;
     const flash = cur.kind === "flashcard";
     const rev = flash ? flipped : picked !== null;
-    if (e.key === " " && !rev) {
+    if (e.key === " " && !rev && flash) {
       e.preventDefault();
-      if (flash) setFlipped(true);
-      else setPicked(cur.question.correct_index ?? 0);
+      setFlipped(true);
       return;
     }
     if (rev && ["1", "2", "3", "4"].includes(e.key)) void grade(Number(e.key) as Grade);
@@ -338,7 +337,7 @@ function Review() {
         </div>
       )}
       <p className="text-center text-xs text-muted-foreground">
-        Space to reveal · 1–4 to grade · Z to undo
+        Space to flip · 1–4 to pick or grade · Z to undo
       </p>
     </div>
   );
