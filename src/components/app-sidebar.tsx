@@ -8,7 +8,7 @@ import {
   Map as MapIcon,
   Lightbulb,
   Puzzle,
-  Brain,
+
   PanelLeft,
   Moon,
   Sun,
@@ -34,6 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
+import { BrandMark } from "@/components/brand-mark";
 
 const learn = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
@@ -91,8 +92,8 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1.5 font-semibold">
-          <Brain className="h-5 w-5 text-primary" />
-          {!collapsed && <span>Memberry</span>}
+          <BrandMark />
+          {!collapsed && <span className="font-display text-lg">Memberry</span>}
         </Link>
       </SidebarHeader>
       <SidebarContent>
