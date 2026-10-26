@@ -37,6 +37,8 @@ function useHeader(): Header {
     return { title: "Learning Map", subtitle: "How your viewing adds up to real skills" };
   if (pathname.startsWith("/review"))
     return { title: "Review", subtitle: "Bring today's cards back to mind" };
+  if (pathname.startsWith("/progress"))
+    return { title: "Progress", subtitle: "Activity, retention, and what's coming up" };
   if (pathname.startsWith("/tags"))
     return { title: "Tags", subtitle: "Browse what you're learning by topic" };
   if (pathname.startsWith("/suggest"))
