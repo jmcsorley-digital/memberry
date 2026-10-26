@@ -15,7 +15,7 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/auth")({
   validateSearch: searchSchema,
-  head: () => ({ meta: [{ title: "Sign in — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Sign in — Memberry" }] }),
   component: AuthPage,
 });
 
@@ -68,7 +68,7 @@ function AuthPage() {
       <div className="w-full max-w-sm">
         <Link to="/" className="mb-6 flex items-center justify-center gap-2 font-semibold">
           <Brain className="h-5 w-5 text-primary" />
-          YouTube University
+          Memberry
         </Link>
         <Card className="p-6">
           <h1 className="text-xl font-semibold">

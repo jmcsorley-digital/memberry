@@ -16,9 +16,9 @@ import { generateAffirmationsFromVideo } from "@/lib/affirmations.functions";
 export const Route = createFileRoute("/_authenticated/affirmations")({
   head: () => ({
     meta: [
-      { title: "Affirmations — YouTube University" },
+      { title: "Affirmations — Memberry" },
       { name: "description", content: "Daily affirmations grounded in what you learn." },
-      { property: "og:title", content: "Affirmations — YouTube University" },
+      { property: "og:title", content: "Affirmations — Memberry" },
       { property: "og:description", content: "Daily affirmations grounded in what you learn." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

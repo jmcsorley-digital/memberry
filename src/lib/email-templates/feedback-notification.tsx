@@ -43,7 +43,7 @@ const FeedbackNotificationEmail = ({
 export const template = {
   component: FeedbackNotificationEmail,
   subject: (data: Record<string, any>) =>
-    `[YouTube University] Feedback from ${data?.userEmail ?? 'user'}`,
+    `[Memberry] Feedback from ${data?.userEmail ?? 'user'}`,
   displayName: 'Feedback notification',
   to: 'josh@mymaverickmarketer.com',
   previewData: {

@@ -8,7 +8,7 @@ import { Brain, Repeat, Youtube, Chrome, ArrowRight } from "lucide-react";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "YouTube University — Remember what you watch" },
+      { title: "Memberry — Remember what you watch" },
       {
         name: "description",
         content:
@@ -36,7 +36,7 @@ function Landing() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <div className="flex items-center gap-2 font-semibold">
           <Brain className="h-5 w-5 text-primary" />
-          YouTube University
+          Memberry
         </div>
         <div className="flex items-center gap-2">
           <Link to="/auth" search={{ mode: "login" }}>

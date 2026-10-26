@@ -4,7 +4,7 @@ import { ChatThreadList } from "@/components/chat-thread-list";
 export const Route = createFileRoute("/_authenticated/agent")({
   head: () => ({
     meta: [
-      { title: "Video Agent — YouTube University" },
+      { title: "Video Agent — Memberry" },
       { name: "description", content: "An AI agent that helps you manage tags, regenerate questions, and re-process videos." },
     ],
   }),

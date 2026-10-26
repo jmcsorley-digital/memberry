@@ -19,7 +19,7 @@ import { nextReviewDate } from "@/lib/sm2";
 import { useTheme, type ThemePreference } from "@/components/theme-provider";
 
 export const Route = createFileRoute("/_authenticated/settings")({
-  head: () => ({ meta: [{ title: "Settings — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Settings — Memberry" }] }),
   component: SettingsPage,
 });
 

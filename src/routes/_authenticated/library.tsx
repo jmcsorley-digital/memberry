@@ -15,7 +15,7 @@ import {
 } from "@/lib/quiz.functions";
 
 export const Route = createFileRoute("/_authenticated/library")({
-  head: () => ({ meta: [{ title: "Library — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Library — Memberry" }] }),
   component: Library,
 });
 

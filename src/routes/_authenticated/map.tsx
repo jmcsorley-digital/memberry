@@ -28,13 +28,13 @@ import {
 export const Route = createFileRoute("/_authenticated/map")({
   head: () => ({
     meta: [
-      { title: "Learning Map — YouTube University" },
+      { title: "Learning Map — Memberry" },
       {
         name: "description",
         content:
           "See the topics and skills your YouTube viewing has built, what you've mastered, and what to study next.",
       },
-      { property: "og:title", content: "Learning Map — YouTube University" },
+      { property: "og:title", content: "Learning Map — Memberry" },
       {
         property: "og:description",
         content: "A personalized map of everything you're learning on YouTube.",

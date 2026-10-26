@@ -8,7 +8,7 @@ import { createThread, listThreads } from "@/lib/chat.functions";
 export const Route = createFileRoute("/_authenticated/learn")({
   head: () => ({
     meta: [
-      { title: "Learn — YouTube University" },
+      { title: "Learn — Memberry" },
       { name: "description", content: "Chat with an AI assistant that helps reinforce what you've been learning." },
     ],
   }),

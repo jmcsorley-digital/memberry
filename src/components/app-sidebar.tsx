@@ -92,7 +92,7 @@ export function AppSidebar() {
       <SidebarHeader>
         <Link to="/dashboard" className="flex items-center gap-2 px-2 py-1.5 font-semibold">
           <Brain className="h-5 w-5 text-primary" />
-          {!collapsed && <span>YouTube University</span>}
+          {!collapsed && <span>Memberry</span>}
         </Link>
       </SidebarHeader>
       <SidebarContent>

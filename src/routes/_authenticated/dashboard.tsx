@@ -9,7 +9,7 @@ import { isPdfSource, youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/s
 import { pickDaily } from "@/lib/mindset";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — Memberry" }] }),
   component: Dashboard,
 });
 

@@ -19,9 +19,9 @@ import {
 export const Route = createFileRoute("/_authenticated/flashcards/$deckId")({
   head: () => ({
     meta: [
-      { title: "Study flashcards — YouTube University" },
+      { title: "Study flashcards — Memberry" },
       { name: "description", content: "Flip through your cue cards and send the tricky ones to spaced repetition." },
-      { property: "og:title", content: "Study flashcards — YouTube University" },
+      { property: "og:title", content: "Study flashcards — Memberry" },
       { property: "og:description", content: "Flip through your cue cards and send the tricky ones to spaced repetition." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

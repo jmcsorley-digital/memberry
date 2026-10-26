@@ -21,7 +21,7 @@ import { useTheme, type ThemePreference } from "@/components/theme-provider";
 import { PERSONAL_TAGS, PROFESSIONAL_TAGS, slugify } from "@/lib/onboarding-tags";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
-  head: () => ({ meta: [{ title: "Welcome — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Welcome — Memberry" }] }),
   component: OnboardingPage,
 });
 
@@ -116,7 +116,7 @@ function OnboardingPage() {
     <div className="flex min-h-screen items-center justify-center px-4 py-10">
       <div className="w-full max-w-lg">
         <div className="mb-6 flex items-center justify-center gap-2 font-semibold">
-          <Brain className="h-5 w-5 text-primary" /> YouTube University
+          <Brain className="h-5 w-5 text-primary" /> Memberry
         </div>
 
         <div className="mb-4 flex items-center justify-between text-xs text-muted-foreground">

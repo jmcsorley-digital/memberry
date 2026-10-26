@@ -49,7 +49,7 @@ function useHeader(): Header {
     return { title: "Settings", subtitle: "Account, reminders, and cadence" };
   if (pathname.startsWith("/videos/"))
     return { title: "Video", subtitle: "Quiz, tags, and details" };
-  return { title: "YouTube University" };
+  return { title: "Memberry" };
 }
 
 type Profile = {

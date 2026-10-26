@@ -7,9 +7,9 @@ import { Layers } from "lucide-react";
 export const Route = createFileRoute("/_authenticated/flashcards/")({
   head: () => ({
     meta: [
-      { title: "Flashcards — YouTube University" },
+      { title: "Flashcards — Memberry" },
       { name: "description", content: "Study two-sided cue cards built from the videos you've watched." },
-      { property: "og:title", content: "Flashcards — YouTube University" },
+      { property: "og:title", content: "Flashcards — Memberry" },
       { property: "og:description", content: "Study two-sided cue cards built from the videos you've watched." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

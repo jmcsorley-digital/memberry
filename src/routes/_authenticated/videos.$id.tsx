@@ -24,7 +24,7 @@ import { generateFlashcards } from "@/lib/flashcards.functions";
 import { summarizeTranscript } from "@/lib/summary.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
-  head: () => ({ meta: [{ title: "Video — YouTube University" }] }),
+  head: () => ({ meta: [{ title: "Video — Memberry" }] }),
   component: VideoPage,
 });
 
