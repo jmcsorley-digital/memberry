@@ -75,6 +75,21 @@ export function estimateQuestionTarget(transcript: string): {
   };
 }
 
+// Documents: roughly one question per ~600 words of real content (10% discount
+// for headers, references, boilerplate), clamped to 4–25.
+const PDF_WORDS_PER_QUESTION = 600;
+export function estimatePdfQuestionTarget(text: string) {
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const effective = words * 0.9;
+  const target = Math.max(4, Math.min(25, Math.round(effective / PDF_WORDS_PER_QUESTION)));
+  const minutes = Math.round(words / 230); // reading time
+  return { words, spokenMinutes: minutes, effectiveMinutes: minutes, target };
+}
+
+export function isPdfSource(videoId: string | null | undefined): boolean {
+  return !!videoId && videoId.startsWith("pdf:");
+}
+
 // Given the last review date (YYYY-MM-DD) and a cadence in days, return
 // the next date the user should be nudged to review. If they've never
 // reviewed, the answer is today.

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generateText, Output, NoObjectGeneratedError } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-import { extractYouTubeId, estimateQuestionTarget } from "@/lib/sm2";
+import { extractYouTubeId, estimateQuestionTarget, estimatePdfQuestionTarget } from "@/lib/sm2";
 import { fetchYouTubeMeta } from "@/lib/youtube-transcript.server";
 
 // Structured-output schemas stay flat + constraint-free per AI SDK rules.
@@ -165,10 +165,11 @@ export const submitManualTranscript = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: video } = await supabase
       .from("videos")
-      .select("id, user_id")
+      .select("id, user_id, storage_path")
       .eq("id", data.video_id)
       .maybeSingle();
     if (!video || video.user_id !== userId) throw new Error("Video not found");
+    if (video.storage_path) await supabase.storage.from("sources").remove([video.storage_path]);
     const { error } = await supabase
       .from("videos")
       .update({ transcript: data.transcript.trim() })
@@ -271,7 +272,7 @@ export const generateQuestions = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: video } = await supabase
       .from("videos")
-      .select("id, user_id, transcript, channel, title")
+      .select("id, user_id, transcript, channel, title, kind")
       .eq("id", data.video_id)
       .maybeSingle();
     if (!video || video.user_id !== userId) throw new Error("Video not found");
@@ -283,8 +284,9 @@ export const generateQuestions = createServerFn({ method: "POST" })
     const gateway = createLovableAiGatewayProvider(apiKey);
     const model = gateway("google/gemini-3.5-flash");
 
-    const speaker = video.channel?.trim() || "the host";
-    const sizing = estimateQuestionTarget(video.transcript);
+    const isPdf = (video as { kind?: string }).kind === "pdf";
+    const speaker = video.channel?.trim() || (isPdf ? `the author of "${video.title ?? "this document"}"` : "the host");
+    const sizing = isPdf ? estimatePdfQuestionTarget(video.transcript) : estimateQuestionTarget(video.transcript);
     // Give longer videos more of their transcript, not just the first 20k chars.
     const transcriptSlice = video.transcript.slice(0, 60000);
     const questionsPrompt = `You are a rigorous quiz author for a spaced-repetition learning app.

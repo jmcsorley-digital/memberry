@@ -16,6 +16,7 @@ import {
   Bot,
   Flame,
   Quote,
+  BarChart3,
 } from "lucide-react";
 import {
   Sidebar,
@@ -39,6 +40,7 @@ const learn = [
   { title: "Learning Map", url: "/map", icon: MapIcon },
   { title: "Library", url: "/library", icon: Library },
   { title: "Review", url: "/review", icon: PlayCircle },
+  { title: "Progress", url: "/progress", icon: BarChart3 },
   { title: "Flashcards", url: "/flashcards", icon: Layers },
   { title: "Learn", url: "/learn", icon: MessageSquare },
   { title: "Tags", url: "/tags", icon: Tag },

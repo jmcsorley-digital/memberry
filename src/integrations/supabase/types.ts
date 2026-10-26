@@ -58,34 +58,55 @@ export type Database = {
       cards: {
         Row: {
           created_at: string
+          difficulty: number | null
+          due_at: string | null
           ease_factor: number
           flashcard_id: string | null
+          fsrs_state: number
           id: string
           interval: number
+          lapses: number
+          last_review: string | null
           next_review_date: string
           question_id: string | null
+          reps: number
+          stability: number | null
           status: string
           user_id: string
         }
         Insert: {
           created_at?: string
+          difficulty?: number | null
+          due_at?: string | null
           ease_factor?: number
           flashcard_id?: string | null
+          fsrs_state?: number
           id?: string
           interval?: number
+          lapses?: number
+          last_review?: string | null
           next_review_date?: string
           question_id?: string | null
+          reps?: number
+          stability?: number | null
           status?: string
           user_id: string
         }
         Update: {
           created_at?: string
+          difficulty?: number | null
+          due_at?: string | null
           ease_factor?: number
           flashcard_id?: string | null
+          fsrs_state?: number
           id?: string
           interval?: number
+          lapses?: number
+          last_review?: string | null
           next_review_date?: string
           question_id?: string | null
+          reps?: number
+          stability?: number | null
           status?: string
           user_id?: string
         }
@@ -493,6 +514,7 @@ export type Database = {
           reminder_hour: number
           review_cadence_days: number
           streak_last_day: string | null
+          target_retention: number
           theme_preference: string
           timezone: string
           updated_at: string
@@ -510,6 +532,7 @@ export type Database = {
           reminder_hour?: number
           review_cadence_days?: number
           streak_last_day?: string | null
+          target_retention?: number
           theme_preference?: string
           timezone?: string
           updated_at?: string
@@ -527,6 +550,7 @@ export type Database = {
           reminder_hour?: number
           review_cadence_days?: number
           streak_last_day?: string | null
+          target_retention?: number
           theme_preference?: string
           timezone?: string
           updated_at?: string
@@ -582,20 +606,26 @@ export type Database = {
         Row: {
           card_id: string
           id: string
+          rating: number | null
           result: string
           reviewed_at: string
+          scheduled_days: number | null
         }
         Insert: {
           card_id: string
           id?: string
+          rating?: number | null
           result: string
           reviewed_at?: string
+          scheduled_days?: number | null
         }
         Update: {
           card_id?: string
           id?: string
+          rating?: number | null
           result?: string
           reviewed_at?: string
+          scheduled_days?: number | null
         }
         Relationships: [
           {
@@ -710,7 +740,10 @@ export type Database = {
           channel: string | null
           created_at: string
           id: string
+          kind: string
           notes: string | null
+          page_count: number | null
+          storage_path: string | null
           title: string | null
           transcript: string | null
           user_id: string
@@ -721,7 +754,10 @@ export type Database = {
           channel?: string | null
           created_at?: string
           id?: string
+          kind?: string
           notes?: string | null
+          page_count?: number | null
+          storage_path?: string | null
           title?: string | null
           transcript?: string | null
           user_id: string
@@ -732,7 +768,10 @@ export type Database = {
           channel?: string | null
           created_at?: string
           id?: string
+          kind?: string
           notes?: string | null
+          page_count?: number | null
+          storage_path?: string | null
           title?: string | null
           transcript?: string | null
           user_id?: string

@@ -5,8 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { PlayCircle, Sparkles, Trash2 } from "lucide-react";
-import { youtubeThumbnail } from "@/lib/sm2";
+import { PlayCircle, FileText, Sparkles, Trash2 } from "lucide-react";
+import { isPdfSource, youtubeThumbnail } from "@/lib/sm2";
 import {
   deleteVideo,
   prepareExistingVideo,
@@ -75,7 +75,7 @@ function Library() {
     <div className="space-y-3">
       {videos.length === 0 ? (
         <Card className="p-8 text-center">
-          <p className="text-sm text-muted-foreground">No videos yet. Use "Add YouTube video" up top.</p>
+          <p className="text-sm text-muted-foreground">No videos yet. Use "Add source" up top.</p>
         </Card>
       ) : (
         videos.map((v) => (
@@ -83,7 +83,10 @@ function Library() {
             <Card className="overflow-hidden p-0 transition-colors hover:bg-accent">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
                 <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-muted sm:w-56">
-                  {v.video_id && (
+                  {isPdfSource(v.video_id) && (
+<div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground"><FileText className="h-10 w-10" /><span className="text-xs font-medium uppercase">PDF</span></div>
+)}
+{v.video_id && !isPdfSource(v.video_id) && (
                     <img
                       src={youtubeThumbnail(v.video_id, "hq")}
                       alt={v.title ?? "Video thumbnail"}
@@ -99,14 +102,14 @@ function Library() {
                     />
                   )}
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                    <PlayCircle className="h-10 w-10 text-white/90 drop-shadow" />
+                    {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-white/90 drop-shadow" />}
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{v.title ?? "Untitled"}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {v.channel ?? "Unknown channel"} · {new Date(v.created_at).toLocaleDateString()}
+                      {v.channel ?? (isPdfSource(v.video_id) ? "Document" : "Unknown channel")} · {new Date(v.created_at).toLocaleDateString()}
                       {v.question_count === 0 && " · Captured, awaiting quiz"}
                     </p>
                   </div>

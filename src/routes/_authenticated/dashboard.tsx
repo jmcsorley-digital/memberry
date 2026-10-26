@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { PlayCircle, Flame, Library as LibraryIcon, ArrowRight, Quote } from "lucide-react";
-import { youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/sm2";
+import { PlayCircle, FileText, Flame, Library as LibraryIcon, ArrowRight, Quote } from "lucide-react";
+import { isPdfSource, youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/sm2";
 import { pickDaily } from "@/lib/mindset";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -144,7 +144,7 @@ function Dashboard() {
         {videos.length === 0 ? (
           <Card className="p-8 text-center">
             <p className="text-sm text-muted-foreground">
-              No videos yet. Use <span className="font-medium">Add YouTube video</span> in the top bar.
+              No videos yet. Use <span className="font-medium">Add source</span> in the top bar.
             </p>
           </Card>
         ) : (
@@ -153,7 +153,10 @@ function Dashboard() {
               <Link key={v.id} to="/videos/$id" params={{ id: v.id }} className="block">
                 <Card className="overflow-hidden p-0 transition-colors hover:bg-accent">
                   <div className="relative aspect-video w-full overflow-hidden bg-muted">
-                    {v.video_id && (
+                    {isPdfSource(v.video_id) && (
+<div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground"><FileText className="h-10 w-10" /><span className="text-xs font-medium uppercase">PDF</span></div>
+)}
+{v.video_id && !isPdfSource(v.video_id) && (
                       <img
                         src={youtubeThumbnail(v.video_id, "hq")}
                         alt={v.title ?? "Video thumbnail"}
@@ -169,7 +172,7 @@ function Dashboard() {
                       />
                     )}
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                      <PlayCircle className="h-10 w-10 text-white/90 drop-shadow" />
+                      {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-white/90 drop-shadow" />}
                     </div>
                     {v.question_count === 0 && (
                       <Badge variant="secondary" className="absolute right-2 top-2">
@@ -180,7 +183,7 @@ function Dashboard() {
                   <div className="p-3">
                     <p className="truncate text-sm font-medium">{v.title ?? "Untitled"}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {v.channel ?? "Unknown channel"}
+                      {v.channel ?? (isPdfSource(v.video_id) ? "Document" : "Unknown channel")}
                     </p>
                   </div>
                 </Card>

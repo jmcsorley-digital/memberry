@@ -37,6 +37,8 @@ function useHeader(): Header {
     return { title: "Learning Map", subtitle: "How your viewing adds up to real skills" };
   if (pathname.startsWith("/review"))
     return { title: "Review", subtitle: "Bring today's cards back to mind" };
+  if (pathname.startsWith("/progress"))
+    return { title: "Progress", subtitle: "Activity, retention, and what's coming up" };
   if (pathname.startsWith("/tags"))
     return { title: "Tags", subtitle: "Browse what you're learning by topic" };
   if (pathname.startsWith("/suggest"))
@@ -117,12 +119,12 @@ export function AppTopbar() {
             <Dialog open={addOpen} onOpenChange={setAddOpen}>
               <DialogTrigger asChild>
                 <Button size="sm" className="gap-1.5">
-                  <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add YouTube video</span>
+                  <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add source</span>
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-w-lg">
                 <DialogHeader>
-                  <DialogTitle>Add YouTube video</DialogTitle>
+                  <DialogTitle>Add source</DialogTitle>
                   <DialogDescription>
                     Paste a URL. We'll pull the transcript, write questions, and auto-tag it.
                   </DialogDescription>
