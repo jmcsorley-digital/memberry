@@ -88,7 +88,7 @@ function Dashboard() {
           </Card>
         </Link>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Card className="flex items-center justify-between p-5">
           <div>
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
