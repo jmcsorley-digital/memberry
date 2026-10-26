@@ -5,7 +5,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowRight, FileText, Link2, Plus, Quote, Upload, CheckCircle2 } from "lucide-react";
-import { isPdfSource, youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/sm2";
+import { sourceType, SOURCE_TYPE_LABEL } from "@/lib/text-source";
+import { youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/sm2";
 import { pickDaily } from "@/lib/mindset";
 import { cn } from "@/lib/utils";
 import heroAsset from "@/assets/memberry-study-hero.png.asset.json";
@@ -36,7 +37,7 @@ function startOfWeek(d = new Date()) {
   return s;
 }
 
-function openAdd(detail: { url?: string; mode?: "youtube" | "pdf" } = {}) {
+function openAdd(detail: { url?: string; mode?: "youtube" | "pdf" | "file" | "text" } = {}) {
   window.dispatchEvent(new CustomEvent("yu:add-source", { detail }));
 }
 
@@ -219,7 +220,8 @@ function Dashboard() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {videos.map((v) => {
-              const pdf = isPdfSource(v.video_id);
+              const st = sourceType(v.video_id);
+              const pdf = st !== "video";
               return (
                 <Card key={v.id} className="flex flex-col overflow-hidden rounded-[20px] p-2">
                   <Link to="/videos/$id" params={{ id: v.id }} className="block overflow-hidden rounded-[14px]" tabIndex={-1} aria-hidden="true">
@@ -227,7 +229,7 @@ function Dashboard() {
                       {pdf ? (
                         <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
                           <FileText className="h-10 w-10" />
-                          <span className="text-xs font-semibold uppercase">PDF</span>
+                          <span className="text-xs font-semibold uppercase">{SOURCE_TYPE_LABEL[st]}</span>
                         </div>
                       ) : (
                         <img
@@ -245,7 +247,7 @@ function Dashboard() {
                         />
                       )}
                       <span className="absolute left-2 top-2 rounded-full bg-card/90 px-2.5 py-0.5 text-xs font-semibold">
-                        {pdf ? "PDF" : "Video"}
+                        {SOURCE_TYPE_LABEL[st]}
                       </span>
                     </div>
                   </Link>
@@ -298,8 +300,8 @@ function Dashboard() {
             />
           </div>
           <Button type="submit" className="h-11 rounded-xl px-5">Add source</Button>
-          <Button type="button" variant="outline" className="h-11 gap-2 rounded-xl" onClick={() => openAdd({ mode: "pdf" })}>
-            <Upload className="h-4 w-4" /> Upload PDF
+          <Button type="button" variant="outline" className="h-11 gap-2 rounded-xl" onClick={() => openAdd({ mode: "file" })}>
+            <Upload className="h-4 w-4" /> Upload file
           </Button>
         </form>
       </Card>

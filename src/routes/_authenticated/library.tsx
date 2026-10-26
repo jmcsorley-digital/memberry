@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { PlayCircle, FileText, Sparkles, Trash2 } from "lucide-react";
-import { isPdfSource, youtubeThumbnail } from "@/lib/sm2";
+import { sourceType, SOURCE_TYPE_LABEL } from "@/lib/text-source";
+import { youtubeThumbnail } from "@/lib/sm2";
 import {
   deleteVideo,
   prepareExistingVideo,
@@ -92,7 +93,7 @@ function Library() {
         <Card className="p-8 text-center"><p className="text-sm text-muted-foreground">No sources match that search.</p></Card>
       ) : videos.length === 0 ? (
         <Card className="p-8 text-center">
-          <p className="text-sm text-muted-foreground">Nothing here yet. Use Add source to bring in a video or PDF.</p>
+          <p className="text-sm text-muted-foreground">Nothing here yet. Use Add source to bring in a video, PDF, Markdown or text.</p>
         </Card>
       ) : (
         shown.map((v) => (
@@ -100,10 +101,10 @@ function Library() {
             <Card className="overflow-hidden p-0 transition-colors hover:bg-accent">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
                 <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-muted sm:w-56">
-                  {isPdfSource(v.video_id) && (
-<div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground"><FileText className="h-10 w-10" /><span className="text-xs font-medium uppercase">PDF</span></div>
+                  {(sourceType(v.video_id) !== "video") && (
+<div className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground"><FileText className="h-10 w-10" /><span className="text-xs font-medium uppercase">{SOURCE_TYPE_LABEL[sourceType(v.video_id)]}</span></div>
 )}
-{v.video_id && !isPdfSource(v.video_id) && (
+{v.video_id && !(sourceType(v.video_id) !== "video") && (
                     <img
                       src={youtubeThumbnail(v.video_id, "hq")}
                       alt={v.title ?? "Video thumbnail"}
@@ -119,15 +120,15 @@ function Library() {
                     />
                   )}
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-overlay">
-                    {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-on-media drop-shadow" />}
+                    {!(sourceType(v.video_id) !== "video") && <PlayCircle className="h-10 w-10 text-on-media drop-shadow" />}
                   </div>
-                  {" "}<Badge variant="outline" className="absolute left-2 top-2 bg-background/90">{isPdfSource(v.video_id) ? "PDF" : "Video"}</Badge>
+                  {" "}<Badge variant="outline" className="absolute left-2 top-2 bg-background/90">{SOURCE_TYPE_LABEL[sourceType(v.video_id)]}</Badge>
                 </div>
                 <div className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{v.title ?? "Untitled"}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {v.channel ?? (isPdfSource(v.video_id) ? "Document" : "Unknown channel")} · {new Date(v.created_at).toLocaleDateString()}
+                      {v.channel ?? ((sourceType(v.video_id) !== "video") ? "Document" : "Unknown channel")} · {new Date(v.created_at).toLocaleDateString()}
                       {v.question_count === 0 && " · Added, awaiting quiz"}
                     </p>
                   </div>

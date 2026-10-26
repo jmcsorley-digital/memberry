@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
 import { youtubeEmbedUrl } from "@/lib/sm2";
 import { PdfViewer } from "@/components/pdf-viewer";
+import { TextSourceView } from "@/components/text-source-view";
+import { sourceType } from "@/lib/text-source";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { slugify } from "@/lib/onboarding-tags";
 import { ChatWindow } from "@/components/chat-window";
@@ -37,7 +39,7 @@ type Q = {
   choices: string[] | null;
   correct_index: number | null;
 };
-type V = { id: string; title: string | null; channel: string | null; youtube_url: string; video_id: string; transcript: string | null; notes: string | null; storage_path: string | null };
+type V = { id: string; title: string | null; channel: string | null; youtube_url: string; video_id: string; transcript: string | null; notes: string | null; storage_path: string | null; source_url?: string | null };
 type Tag = { id: string; slug: string; label: string };
 
 type SuggestedQ = {
@@ -81,7 +83,7 @@ function VideoPage() {
   const load = useCallback(async () => {
     const { data: v } = await supabase
       .from("videos")
-      .select("id, title, channel, youtube_url, video_id, transcript, notes, storage_path, summary")
+      .select("id, title, channel, youtube_url, video_id, transcript, notes, storage_path, summary, source_url")
       .eq("id", id)
       .maybeSingle();
     setVideo(v);
@@ -294,6 +296,11 @@ function VideoPage() {
               Open on YouTube
             </a>
           )}
+          {video?.source_url && (
+            <a href={video.source_url} target="_blank" rel="noopener noreferrer nofollow" className="text-sm text-primary underline">
+              Original: {(() => { try { return new URL(video.source_url).hostname; } catch { return video.source_url; } })()}
+            </a>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             {tags.map((t) => (
               <Badge key={t.id} variant="secondary" className="gap-1 pr-1">
@@ -406,7 +413,10 @@ function VideoPage() {
       {video?.storage_path && (
         <PdfViewer storagePath={video.storage_path} title={video.title ?? "Document"} />
       )}
-      {video?.video_id && !video.storage_path && (
+      {video && ["text", "markdown"].includes(sourceType(video.video_id)) && video.transcript && (
+        <TextSourceView content={video.transcript} markdown={sourceType(video.video_id) === "markdown"} />
+      )}
+      {video?.video_id && !video.storage_path && sourceType(video.video_id) === "video" && (
         <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
           <iframe
             src={youtubeEmbedUrl(video.video_id)}
