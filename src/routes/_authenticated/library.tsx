@@ -17,6 +17,9 @@ import {
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({ meta: [{ title: "Library — Memberry" }] }),
+  validateSearch: (s: Record<string, unknown>): { q?: string } => ({
+    q: typeof s.q === "string" && s.q ? s.q : undefined,
+  }),
   component: Library,
 });
 
@@ -37,6 +40,11 @@ function Library() {
   const genT = useServerFn(generateTags);
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const { q } = Route.useSearch();
+  const needle = (q ?? "").toLowerCase();
+  const shown = needle
+    ? videos.filter((v) => `${v.title ?? ""} ${v.channel ?? ""}`.toLowerCase().includes(needle))
+    : videos;
 
   const refresh = async () => {
     const { data } = await supabase
@@ -74,12 +82,20 @@ function Library() {
 
   return (
     <div className="space-y-3">
-      {videos.length === 0 ? (
+      {q && (
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <span>{shown.length} result{shown.length === 1 ? "" : "s"} for "{q}"</span>
+          <Link to="/library" search={{}} className="text-primary hover:underline">Clear search</Link>
+        </div>
+      )}
+      {shown.length === 0 && q ? (
+        <Card className="p-8 text-center"><p className="text-sm text-muted-foreground">No sources match that search.</p></Card>
+      ) : videos.length === 0 ? (
         <Card className="p-8 text-center">
           <p className="text-sm text-muted-foreground">Nothing here yet. Use Add source to bring in a video or PDF.</p>
         </Card>
       ) : (
-        videos.map((v) => (
+        shown.map((v) => (
           <Link key={v.id} to="/videos/$id" params={{ id: v.id }} className="block">
             <Card className="overflow-hidden p-0 transition-colors hover:bg-accent">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">

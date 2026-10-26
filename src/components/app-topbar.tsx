@@ -21,7 +21,9 @@ import {
   DialogTrigger,
   DialogDescription,
 } from "@/components/ui/dialog";
-import { Bell, LogOut, Plus, Settings as SettingsIcon, Tag, Clock } from "lucide-react";
+import { Bell, LogOut, Plus, Settings as SettingsIcon, Tag, Clock, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 import { AddVideoFlow } from "@/components/add-video-flow";
 import { todayISO, nextReviewDate } from "@/lib/sm2";
 
@@ -30,7 +32,7 @@ type Header = { title: string; subtitle?: string };
 function useHeader(): Header {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   if (pathname.startsWith("/dashboard"))
-    return { title: "Dashboard", subtitle: "Turn what you watch into what you remember" };
+    return { title: "Your study space" };
   if (pathname.startsWith("/library"))
     return { title: "Library", subtitle: "Everything you've added to learn from" };
   if (pathname.startsWith("/map"))
@@ -66,6 +68,18 @@ export function AppTopbar() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [dueCount, setDueCount] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
+  const [addInit, setAddInit] = useState<{ url?: string; mode?: "youtube" | "pdf"; key: number }>({ key: 0 });
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ url?: string; mode?: "youtube" | "pdf" }>).detail ?? {};
+      setAddInit({ url: d.url, mode: d.mode, key: Date.now() });
+      setAddOpen(true);
+    };
+    window.addEventListener("yu:add-source", h);
+    return () => window.removeEventListener("yu:add-source", h);
+  }, []);
 
   const refresh = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -107,18 +121,36 @@ export function AppTopbar() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <header className="border-b bg-background">
-        <div className="flex items-start gap-4 px-6 py-4">
+      <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
+        <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+          <SidebarTrigger className="h-10 w-10 md:hidden" />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-semibold sm:text-2xl">{header.title}</h1>
+            <p className="truncate font-display text-base font-bold">{header.title}</p>
             {header.subtitle && (
-              <p className="mt-0.5 truncate text-sm text-muted-foreground">{header.subtitle}</p>
+              <p className="hidden truncate text-xs text-muted-foreground lg:block">{header.subtitle}</p>
             )}
           </div>
+          <form
+            role="search"
+            className="relative hidden md:block"
+            onSubmit={(e) => {
+              e.preventDefault();
+              navigate({ to: "/library", search: { q: q.trim() || undefined } });
+            }}
+          >
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search your content…"
+              aria-label="Search your content"
+              className="h-10 w-56 rounded-xl bg-card pl-9 lg:w-72"
+            />
+          </form>
           <div className="flex items-center gap-2">
             <Dialog open={addOpen} onOpenChange={setAddOpen}>
               <DialogTrigger asChild>
-                <Button size="sm" className="gap-1.5">
+                <Button className="h-10 gap-1.5 rounded-xl px-4" onClick={() => setAddInit({ key: Date.now() })}>
                   <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add source</span>
                 </Button>
               </DialogTrigger>
@@ -126,10 +158,13 @@ export function AppTopbar() {
                 <DialogHeader>
                   <DialogTitle>Add source</DialogTitle>
                   <DialogDescription>
-                    Paste a URL. We'll pull the transcript, write questions, and auto-tag it.
+                    Paste a YouTube link or upload a PDF. We'll write questions and auto-tag it.
                   </DialogDescription>
                 </DialogHeader>
                 <AddVideoFlow
+                  key={addInit.key}
+                  initialUrl={addInit.url}
+                  initialMode={addInit.mode}
                   onComplete={(id) => {
                     setAddOpen(false);
                     window.dispatchEvent(new CustomEvent("yu:refresh"));
