@@ -427,7 +427,7 @@ export const generateTags = createServerFn({ method: "POST" })
         .map((t) => `- ${t.label} (${t.slug})`)
         .join("\n") || "(none yet)";
 
-    const tagsPrompt = `Categorize this video's transcript into 1 to 4 short topic tags.
+    const tagsPrompt = `Categorize this source's content into 1 to 4 short topic tags.
 
 The user's existing tags:
 ${existingList}
