@@ -122,9 +122,9 @@ function Dashboard() {
             className={
               "h-10 w-10 " +
               (currentStreak >= 7
-                ? "fill-orange-500 text-orange-500"
+                ? "fill-streak text-streak"
                 : currentStreak > 0
-                  ? "text-orange-500"
+                  ? "text-streak"
                   : "text-muted-foreground")
             }
           />
@@ -171,8 +171,8 @@ function Dashboard() {
                         }}
                       />
                     )}
-                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/10">
-                      {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-white/90 drop-shadow" />}
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-overlay">
+                      {!isPdfSource(v.video_id) && <PlayCircle className="h-10 w-10 text-on-media drop-shadow" />}
                     </div>
                     {v.question_count === 0 && (
                       <Badge variant="secondary" className="absolute right-2 top-2">
