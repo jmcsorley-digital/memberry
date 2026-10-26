@@ -32,7 +32,7 @@ describe("FSRS", () => {
 });
 
 describe("PDF question count", () => {
-  it("~1 question per 600 words, clamped 4–25", () => {
+  it("~1 question per 600 words, clamped 5–25", () => {
     expect(estimatePdfQuestionTarget("word ".repeat(6000)).target).toBe(9);
     expect(estimatePdfQuestionTarget("word ".repeat(100)).target).toBe(5);
     expect(estimatePdfQuestionTarget("word ".repeat(100000)).target).toBe(25);
