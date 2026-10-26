@@ -221,6 +221,30 @@ function Review() {
     </div>
   );
 
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyRef.current = (e: KeyboardEvent) => {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+    const cur = queue[0];
+    if (e.key === "z" || e.key === "Z") { void undo(); return; }
+    if (!cur) return;
+    const flash = cur.kind === "flashcard";
+    const rev = flash ? flipped : picked !== null;
+    if (e.key === " " && !rev) {
+      e.preventDefault();
+      if (flash) setFlipped(true);
+      else setPicked(cur.question.correct_index ?? 0);
+      return;
+    }
+    if (rev && ["1", "2", "3", "4"].includes(e.key)) void grade(Number(e.key) as Grade);
+    else if (!rev && !flash && ["1", "2", "3", "4"].includes(e.key)) setPicked(Number(e.key) - 1);
+  };
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
+
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
   if (queue.length === 0) {
