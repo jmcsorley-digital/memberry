@@ -507,8 +507,10 @@ export type Database = {
           current_streak: number
           first_name: string | null
           last_name: string | null
+          last_nudge_at: string | null
           last_reviewed_on: string | null
           longest_streak: number
+          new_cards_per_day: number
           onboarded_at: string | null
           reminder_enabled: boolean
           reminder_hour: number
@@ -525,8 +527,10 @@ export type Database = {
           current_streak?: number
           first_name?: string | null
           last_name?: string | null
+          last_nudge_at?: string | null
           last_reviewed_on?: string | null
           longest_streak?: number
+          new_cards_per_day?: number
           onboarded_at?: string | null
           reminder_enabled?: boolean
           reminder_hour?: number
@@ -543,8 +547,10 @@ export type Database = {
           current_streak?: number
           first_name?: string | null
           last_name?: string | null
+          last_nudge_at?: string | null
           last_reviewed_on?: string | null
           longest_streak?: number
+          new_cards_per_day?: number
           onboarded_at?: string | null
           reminder_enabled?: boolean
           reminder_hour?: number
