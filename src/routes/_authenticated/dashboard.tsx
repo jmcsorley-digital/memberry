@@ -172,7 +172,7 @@ function Dashboard() {
             src={heroAsset.url}
             alt=""
             aria-hidden="true"
-            className="w-56 max-w-full shrink-0 object-contain sm:w-72 md:w-[42%] md:max-w-[460px]"
+            className="w-56 max-w-full shrink-0 object-contain sm:w-64 md:-my-4 md:w-[34%] md:max-w-[360px]"
           />
         </div>
       </section>
