@@ -66,7 +66,7 @@ export function estimateQuestionTarget(transcript: string): {
   const spokenMinutes = words / WORDS_PER_MINUTE;
   const effectiveMinutes = spokenMinutes * FILLER_DISCOUNT;
   const raw = Math.round(effectiveMinutes / MINUTES_PER_QUESTION);
-  const target = Math.max(4, Math.min(25, raw));
+  const target = Math.max(MIN_QUESTIONS, Math.min(25, raw));
   return {
     words,
     spokenMinutes: Math.round(spokenMinutes),
@@ -77,11 +77,12 @@ export function estimateQuestionTarget(transcript: string): {
 
 // Documents: roughly one question per ~600 words of real content (10% discount
 // for headers, references, boilerplate), clamped to 4–25.
+export const MIN_QUESTIONS = 5;
 const PDF_WORDS_PER_QUESTION = 600;
 export function estimatePdfQuestionTarget(text: string) {
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   const effective = words * 0.9;
-  const target = Math.max(4, Math.min(25, Math.round(effective / PDF_WORDS_PER_QUESTION)));
+  const target = Math.max(MIN_QUESTIONS, Math.min(25, Math.round(effective / PDF_WORDS_PER_QUESTION)));
   const minutes = Math.round(words / 230); // reading time
   return { words, spokenMinutes: minutes, effectiveMinutes: minutes, target };
 }
