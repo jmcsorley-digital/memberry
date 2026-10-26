@@ -6,6 +6,7 @@ import { chunkTranscript, embedQuery } from "@/lib/embeddings.server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { parseWireContext, buildTutorContextBlock, TUTOR_SYSTEM } from "@/lib/tutor-context";
+import { ACTIONS_PROMPT, type CitedSource } from "@/lib/tutor-actions";
 
 type Body = {
   thread_id: string;
@@ -168,7 +169,10 @@ export const Route = createFileRoute("/api/chat")({
           : "";
 
         const system = isTutor
-          ? TUTOR_SYSTEM + buildTutorContextBlock(tutorCtx, tutorSource, excerpts)
+          ? TUTOR_SYSTEM.replace("you cannot take actions in the app (no tagging, regenerating, scheduling, or saving). Never claim to have done anything.", "you cannot take actions yourself; you may only propose them (see Actions). Never claim to have done anything.") +
+            buildTutorContextBlock(tutorCtx, tutorSource, excerpts) +
+            ACTIONS_PROMPT +
+            `\n\nYour library (id: title):\n${library.map((s) => `${s.id}: ${s.title ?? "Untitled"}`).join("\n") || "(empty)"}`
           : scopeSystem + contextBlock;
 
         const gateway = createLovableAiGatewayProvider(apiKey);
@@ -198,7 +202,7 @@ export const Route = createFileRoute("/api/chat")({
               thread_id: thread.id,
               user_id: user.id,
               role: "assistant",
-              parts: { text } as unknown as never,
+              parts: (isTutor ? { text, sources: cited } : { text }) as unknown as never,
             });
             await supabaseAdmin
               .from("chat_threads")
@@ -214,7 +218,9 @@ export const Route = createFileRoute("/api/chat")({
           }
         })();
 
-        return result.toTextStreamResponse();
+        const headers: Record<string, string> = {};
+        if (isTutor && cited.length) headers["X-Memberry-Sources"] = encodeURIComponent(JSON.stringify(cited));
+        return result.toTextStreamResponse({ headers });
       },
     },
   },
