@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { FileText } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { ingestPdf } from "@/lib/sources.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -29,7 +32,9 @@ export function AddVideoFlow({ onComplete, compact }: Props) {
   const submitTranscript = useServerFn(submitManualTranscript);
   const idx = useServerFn(indexVideo);
   const rebuildMap = useServerFn(rebuildLearningMap);
+  const ingest = useServerFn(ingestPdf);
 
+  const [mode, setMode] = useState<"youtube" | "pdf">("youtube");
   const [url, setUrl] = useState("");
   const [running, setRunning] = useState(false);
   const [steps, setSteps] = useState<ProgressStep[]>([]);
@@ -152,27 +157,87 @@ export function AddVideoFlow({ onComplete, compact }: Props) {
     setManualTranscript("");
   };
 
-  useEffect(() => {
-    return () => {
-      // no-op cleanup
-    };
-  }, []);
+  const runPdf = async (file: File) => {
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf"))
+      return toast.error("Please choose a PDF file.");
+    if (file.size > 20 * 1024 * 1024) return toast.error("PDFs must be 20 MB or smaller.");
+    setSteps([
+      { key: "fetch", label: "Reading document", status: "running" },
+      { key: "questions", label: "Generating multiple-choice questions", status: "pending" },
+      { key: "tags", label: "Auto-tagging the document", status: "pending" },
+    ]);
+    setRunning(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Please sign in again.");
+      const path = `${user.id}/${crypto.randomUUID()}.pdf`;
+      const { error: upErr } = await supabase.storage
+        .from("sources")
+        .upload(path, file, { contentType: "application/pdf" });
+      if (upErr) throw new Error(upErr.message);
+      const res = await ingest({ data: { storage_path: path, filename: file.name } });
+      updateStep("fetch", { status: "done", detail: `${res.title} · ${res.pages} pages` });
+      await runQuestionsAndTags(res.video_id);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong";
+      setSteps((prev) => prev.map((s) => (s.status === "running" ? { ...s, status: "error", error: message } : s)));
+      toast.error(message);
+    } finally {
+      setRunning(false);
+    }
+  };
 
   if (steps.length === 0) {
     return (
       <Card className={compact ? "p-3" : "p-4"}>
-        <form onSubmit={onSubmit} className="space-y-3">
-          <Input
-            placeholder="https://www.youtube.com/watch?v=…"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            required
-            autoFocus
-          />
-          <Button type="submit" disabled={running}>
-            {running ? "Generating…" : "Generate quiz"}
-          </Button>
-        </form>
+        <div className="mb-3 flex gap-1 rounded-md bg-muted p-1 text-sm">
+          {(["youtube", "pdf"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              className={`flex-1 rounded px-3 py-1.5 ${mode === m ? "bg-background font-medium shadow-sm" : "text-muted-foreground"}`}
+            >
+              {m === "youtube" ? "YouTube link" : "PDF"}
+            </button>
+          ))}
+        </div>
+        {mode === "youtube" ? (
+          <form onSubmit={onSubmit} className="space-y-3">
+            <Input
+              placeholder="https://www.youtube.com/watch?v=…"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              required
+              autoFocus
+            />
+            <Button type="submit" disabled={running}>
+              {running ? "Generating…" : "Generate quiz"}
+            </Button>
+          </form>
+        ) : (
+          <label
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const f = e.dataTransfer.files?.[0];
+              if (f) runPdf(f);
+            }}
+            className="flex cursor-pointer flex-col items-center gap-2 rounded-md border-2 border-dashed p-6 text-center text-sm text-muted-foreground hover:bg-accent"
+          >
+            <FileText className="h-8 w-8" />
+            <span>Drop a PDF here or click to choose (up to 20 MB)</span>
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) runPdf(f);
+              }}
+            />
+          </label>
+        )}
       </Card>
     );
   }
