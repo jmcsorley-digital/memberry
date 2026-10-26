@@ -158,18 +158,15 @@ export function AppTopbar() {
                 <DialogHeader>
                   <DialogTitle>Add source</DialogTitle>
                   <DialogDescription>
-                    Paste a YouTube link or upload a PDF. We'll write questions and auto-tag it.
+                    Paste a YouTube link or upload a PDF. We'll build a quiz, summary, flashcards and workbook for you.
                   </DialogDescription>
                 </DialogHeader>
                 <AddVideoFlow
                   key={addInit.key}
                   initialUrl={addInit.url}
                   initialMode={addInit.mode}
-                  onComplete={(id) => {
-                    setAddOpen(false);
-                    window.dispatchEvent(new CustomEvent("yu:refresh"));
-                    navigate({ to: "/videos/$id", params: { id } });
-                  }}
+                  onComplete={() => window.dispatchEvent(new CustomEvent("yu:refresh"))}
+                  onLaunch={() => setAddOpen(false)}
                 />
               </DialogContent>
             </Dialog>
