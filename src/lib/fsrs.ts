@@ -1,0 +1,94 @@
+import { createEmptyCard, fsrs, Rating, State, type Card, type Grade } from "ts-fsrs";
+
+export type CardRow = {
+  ease_factor: number;
+  interval: number;
+  next_review_date: string;
+  stability: number | null;
+  difficulty: number | null;
+  reps: number;
+  lapses: number;
+  fsrs_state: number;
+  last_review: string | null;
+  due_at: string | null;
+};
+
+// Convert a stored row into an FSRS card. Cards that were only ever scheduled
+// by SM-2 are seeded as "Review" cards whose stability equals their old interval.
+export function toFsrsCard(row: CardRow, now = new Date()): Card {
+  if (row.stability != null && row.difficulty != null) {
+    return {
+      ...createEmptyCard(now),
+      due: new Date(row.due_at ?? row.next_review_date),
+      stability: row.stability,
+      difficulty: row.difficulty,
+      reps: row.reps,
+      lapses: row.lapses,
+      state: row.fsrs_state as State,
+      last_review: row.last_review ? new Date(row.last_review) : undefined,
+    };
+  }
+  if (row.interval > 0) {
+    const due = new Date(row.next_review_date + "T00:00:00Z");
+    const last = new Date(due.getTime() - row.interval * 86400000);
+    // Easier SM-2 cards (higher ease) start with lower difficulty (1–10 scale).
+    const difficulty = Math.min(10, Math.max(1, 11 - (row.ease_factor - 1.3) * 5));
+    return {
+      ...createEmptyCard(now),
+      due,
+      stability: row.interval,
+      difficulty,
+      reps: 1,
+      state: State.Review,
+      last_review: last,
+    };
+  }
+  return createEmptyCard(now);
+}
+
+export function scheduler(targetRetention = 0.9) {
+  return fsrs({ request_retention: Math.min(0.97, Math.max(0.7, targetRetention)), enable_fuzz: false });
+}
+
+export const GRADES: { grade: Grade; label: string; key: string }[] = [
+  { grade: Rating.Again, label: "Again", key: "1" },
+  { grade: Rating.Hard, label: "Hard", key: "2" },
+  { grade: Rating.Good, label: "Good", key: "3" },
+  { grade: Rating.Easy, label: "Easy", key: "4" },
+];
+
+export function previewIntervals(card: Card, targetRetention: number, now = new Date()) {
+  const f = scheduler(targetRetention);
+  const out: Record<number, string> = {};
+  for (const g of GRADES) out[g.grade] = formatInterval(f.next(card, now, g.grade).card.due.getTime() - now.getTime());
+  return out;
+}
+
+export function formatInterval(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60000));
+  if (min < 60) return `${min}m`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h}h`;
+  const d = Math.round(h / 24);
+  if (d < 31) return `${d}d`;
+  const mo = Math.round(d / 30);
+  if (mo < 12) return `${mo}mo`;
+  return `${(d / 365).toFixed(1)}y`;
+}
+
+// Fields to write back to the cards table after a review.
+export function toRowPatch(card: Card) {
+  const dueIso = card.due.toISOString();
+  return {
+    stability: card.stability,
+    difficulty: card.difficulty,
+    reps: card.reps,
+    lapses: card.lapses,
+    fsrs_state: card.state,
+    last_review: card.last_review ? card.last_review.toISOString() : new Date().toISOString(),
+    due_at: dueIso,
+    next_review_date: dueIso.slice(0, 10),
+    interval: card.scheduled_days,
+    status: card.state === State.Review ? "review" : "learning",
+  };
+}
