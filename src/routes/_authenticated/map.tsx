@@ -293,7 +293,7 @@ function LearningMapPage() {
                 <dd className="font-medium">{stats.reviews}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Videos</dt>
+                <dt className="text-xs text-muted-foreground">Sources</dt>
                 <dd className="font-medium">{stats.videos}</dd>
               </div>
               <div>
@@ -334,7 +334,7 @@ function LearningMapPage() {
                     params={{ id: v.id }}
                     className="block truncate text-sm text-primary hover:underline"
                   >
-                    {v.title ?? "Untitled video"}
+                    {v.title ?? "Untitled"}
                   </Link>
                 ))}
               </div>

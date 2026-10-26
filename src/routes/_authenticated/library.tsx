@@ -75,7 +75,7 @@ function Library() {
     <div className="space-y-3">
       {videos.length === 0 ? (
         <Card className="p-8 text-center">
-          <p className="text-sm text-muted-foreground">No videos yet. Use "Add source" up top.</p>
+          <p className="text-sm text-muted-foreground">Nothing here yet. Use Add source to bring in a video or PDF.</p>
         </Card>
       ) : (
         videos.map((v) => (
@@ -110,7 +110,7 @@ function Library() {
                     <p className="truncate font-medium">{v.title ?? "Untitled"}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {v.channel ?? (isPdfSource(v.video_id) ? "Document" : "Unknown channel")} · {new Date(v.created_at).toLocaleDateString()}
-                      {v.question_count === 0 && " · Captured, awaiting quiz"}
+                      {v.question_count === 0 && " · Added, awaiting quiz"}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -132,11 +132,11 @@ function Library() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label="Delete video"
+                      aria-label="Delete source"
                       onClick={async (e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        if (!confirm(`Delete "${v.title ?? "this video"}" and all its questions?`)) return;
+                        if (!confirm(`Delete "${v.title ?? "this source"}" and all its questions?`)) return;
                         try {
                           await removeVideo({ data: { video_id: v.id } });
                           toast.success("Video deleted");

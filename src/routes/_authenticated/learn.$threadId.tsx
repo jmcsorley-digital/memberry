@@ -12,7 +12,7 @@ function LearnThread() {
       key={threadId}
       threadId={threadId}
       placeholder="Ask about what you've been learning…"
-      emptyHint="Ask about a video, a concept, or how ideas across your library connect."
+      emptyHint="Ask about a source, a concept, or how ideas across your library connect."
     />
   );
 }

@@ -135,7 +135,7 @@ function Dashboard() {
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <LibraryIcon className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-lg font-semibold">Recent videos</h2>
+            <h2 className="text-lg font-semibold">Recent content</h2>
           </div>
           <Link to="/library" className="text-sm text-primary hover:underline">
             Open library <ArrowRight className="ml-0.5 inline h-3.5 w-3.5" />

@@ -32,7 +32,7 @@ function useHeader(): Header {
   if (pathname.startsWith("/dashboard"))
     return { title: "Dashboard", subtitle: "Turn what you watch into what you remember" };
   if (pathname.startsWith("/library"))
-    return { title: "Library", subtitle: "Every video you've captured" };
+    return { title: "Library", subtitle: "Everything you've added to learn from" };
   if (pathname.startsWith("/map"))
     return { title: "Learning Map", subtitle: "How your viewing adds up to real skills" };
   if (pathname.startsWith("/review"))

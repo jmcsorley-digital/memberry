@@ -58,7 +58,7 @@ function AgentThread() {
           key={threadId}
           threadId={threadId}
           placeholder="Ask the agent to help manage your library…"
-          emptyHint="Ask about a video, then approve any action from the Quick Actions panel."
+          emptyHint="Ask about a source, then approve any action from the Quick Actions panel."
         />
       </div>
       <div className="space-y-3 min-w-0">
@@ -98,7 +98,7 @@ function AgentThread() {
               onClick={() => run("tags", "Re-tagged", () => genT({ data: { video_id: target } }))}
             >
               <TagIcon className="h-4 w-4" />
-              {busy === "tags" ? "Re-tagging…" : "Re-tag video"}
+              {busy === "tags" ? "Re-tagging…" : "Re-tag source"}
             </Button>
             <Button
               size="sm"
