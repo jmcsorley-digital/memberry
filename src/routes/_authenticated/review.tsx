@@ -15,6 +15,9 @@ import type { Grade } from "ts-fsrs";
 import { toast } from "sonner";
 import { Check, X, Sparkles, Plus, Shuffle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTutorPageContext, useTutor } from "@/components/tutor/tutor-provider";
+import { AskMemberryButton } from "@/components/tutor/tutor-panel";
+import type { TutorContext } from "@/lib/tutor-context";
 import celebratingMascot from "@/assets/memberry-celebrating.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/review")({
@@ -41,6 +44,7 @@ function toRow(c: any): CardRow {
 
 type DueCard = {
   id: string;
+  sourceId: string | null;
   row: CardRow;
   kind: "quiz" | "flashcard";
   format: ReviewFormat;
@@ -72,7 +76,7 @@ function build(c: any): DueCard | null {
   } else return null;
   const hasChoices = (question.choices?.length ?? 0) >= 2 && question.correct_index != null;
   const format = pickFormat({ kind, stability: row.stability, reps: row.reps, hasChoices, answer: question.answer });
-  const card: DueCard = { id: c.id, row, kind, format, question, mastered: isMastered(row.fsrs_state, row.interval) };
+  const card: DueCard = { id: c.id, sourceId: c.questions?.video_id ?? c.flashcards?.flashcard_decks?.video_id ?? null, row, kind, format, question, mastered: isMastered(row.fsrs_state, row.interval) };
   if (format === "truefalse") card.tf = buildTrueFalse(question.choices!, question.correct_index!);
   if (format === "blank") card.blank = blankWord(question.answer) ?? undefined;
   return card;
@@ -157,8 +161,8 @@ function Review() {
   const startBonus = async () => {
     setLoading(true);
     const [qr, fr] = await Promise.all([
-      supabase.from("cards").select(`${CARD_COLS}, questions!inner(question_text, answer, talking_point, choices, correct_index)`).limit(200),
-      supabase.from("cards").select(`${CARD_COLS}, flashcards!inner(front, back)`).limit(200),
+      supabase.from("cards").select(`${CARD_COLS}, questions!inner(question_text, answer, talking_point, choices, correct_index, video_id)`).limit(200),
+      supabase.from("cards").select(`${CARD_COLS}, flashcards!inner(front, back, flashcard_decks!inner(video_id))`).limit(200),
     ]);
     const all = [...(qr.data ?? []), ...(fr.data ?? [])].map(build).filter(Boolean) as DueCard[];
     // Mix formats on purpose in a bonus round.
@@ -252,6 +256,20 @@ function Review() {
   };
 
   const current = queue[0];
+  const tutor = useTutor();
+  const tutorCtx: TutorContext | null = current
+    ? {
+        key: `review:${current.id}`,
+        kind: "review",
+        sourceId: current.sourceId,
+        questionLabel: "Review card",
+        questionText: current.format === "truefalse" ? `${current.question.question_text}\nStatement: ${current.tf?.statement}` : current.question.question_text,
+        correctAnswer: current.question.answer,
+        studentAnswer: typed.trim() || null,
+        revealed,
+      }
+    : null;
+  useTutorPageContext(tutorCtx);
 
   const submitTyped = () => {
     if (!current || !typed.trim()) return;
@@ -356,6 +374,7 @@ function Review() {
         <div className="mb-3 flex items-center gap-2">
           <Badge variant="secondary">{FORMAT_LABEL[current.format]}</Badge>
           {current.mastered && <Badge variant="outline">Mastered</Badge>}
+          {tutorCtx && <AskMemberryButton className="ml-auto h-7 gap-1.5 text-xs" onClick={() => tutor.openWith(tutorCtx)} />}
         </div>
 
         {current.format === "truefalse" ? (
