@@ -214,7 +214,7 @@ function ActivityPanel({ reviews, now, tz }: { reviews: ReviewRow[]; now: Date; 
       <div className="mt-4 overflow-x-auto pb-2">
         <div className="inline-grid gap-1" style={{ gridTemplateColumns: `auto repeat(${cols.length}, max-content)` }} aria-hidden="true">
           <span />
-          {months.map((m, i) => <span key={i} className="h-4 text-xs text-muted-foreground">{m}</span>)}
+          {months.map((m, i) => <span key={i} className={`${cell} overflow-visible whitespace-nowrap text-xs leading-4 text-muted-foreground`}>{m}</span>)}
           {[0, 1, 2, 3, 4, 5, 6].map((r) => (
             <div key={r} className="contents">
               <span className="pr-2 text-xs leading-4 text-muted-foreground">{r % 2 === 0 ? ["Mon", "", "Wed", "", "Fri", "", "Sun"][r] : ""}</span>
@@ -361,11 +361,11 @@ function GroupList({ rows, kind }: { rows: GroupRow[]; kind: "category" | "tag" 
           const inner = (
             <>
               <span className={`h-3 w-3 shrink-0 rounded-full ${DOT[i % DOT.length]}`} aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate font-medium">{r.label}</span>
+              <span className="min-w-[8rem] flex-1 truncate font-medium" title={r.label}>{r.label}</span>
               <span className="hidden w-28 shrink-0 text-sm text-muted-foreground sm:block">{r.practiced ? `${r.mastered} of ${r.total} cards` : `${r.total} cards`}</span>
-              <span className="hidden h-2 w-36 shrink-0 overflow-hidden rounded-full bg-muted md:block" aria-hidden="true"><span className="block h-full rounded-full bg-primary" style={{ width: `${r.pct}%` }} /></span>
+              <span className="hidden h-2 w-28 shrink-0 overflow-hidden rounded-full bg-muted md:block" aria-hidden="true"><span className="block h-full rounded-full bg-primary" style={{ width: `${r.pct}%` }} /></span>
               <span className="w-10 shrink-0 text-right text-sm text-muted-foreground">{r.practiced ? `${r.pct}%` : ""}</span>
-              <span className={`w-36 shrink-0 rounded-full px-3 py-1 text-center text-xs ${r.state === "not_practiced" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}>{STATE_LABEL[r.state]}</span>
+              <span className={`w-32 shrink-0 rounded-full px-2 py-1 text-center text-xs ${r.state === "not_practiced" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}>{STATE_LABEL[r.state]}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </>
           );
