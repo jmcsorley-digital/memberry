@@ -35,7 +35,7 @@ const sections: LegalSection[] = [
   { id: "collect", title: "1. Information we collect", body: <>
     <p><strong>Account information.</strong> Your email address, name if provided, sign-in records, and account preferences. Password authentication is handled through our authentication provider; passwords are stored in hashed form rather than as readable passwords.</p>
     <p><strong>Learning material and activity.</strong> Source links, files you upload, pasted text, extracted transcripts and document text, generated summaries, questions, flashcards, workbooks, workbook responses, notes, categories, tags, review history, and learning progress. We also store Ask Memberry conversations and AI replies.</p>
-    <p><strong>Preferences and communications.</strong> Your interests, theme and reminder preferences, timezone, feedback, and communications with us. When you create an account we also record which version of our Terms and Privacy Policy you accepted and when.</p>
+    <p><strong>Preferences and communications.</strong> Your interests, theme and reminder preferences, timezone, feedback, and communications with us. When you create an account we also record which version of our Terms and Privacy Policy you accepted, when, and that you confirmed you are at least 18 and located in the United States. We do not collect identity documents to verify this.</p>
     <p><strong>Technical information.</strong> Hosting and service providers may process IP addresses, browser/device information, request timestamps, usage metadata, and diagnostic or security logs when delivering and protecting the service. AI gateway logs may include request and response content.</p>
   </> },
   { id: "use", title: "2. How we use information", body: <>
@@ -100,11 +100,14 @@ const sections: LegalSection[] = [
     <p>Depending on your location and applicable law, you may request access, correction, deletion, a portable copy, or restrictions on certain processing, or object to certain uses. Where processing relies on consent, you may withdraw it without affecting earlier lawful processing. You may also have the right to appeal a decision or complain to a privacy regulator.</p>
     <p>Contact <Mail to={PRIVACY_EMAIL} />. We may verify your identity and will respond as applicable law requires. If we decline a request, you may ask us to reconsider through the same address.</p>
   </> },
-  { id: "security", title: "9. International processing and security", body: <>
+  { id: "eligibility", title: "9. Eligibility and children", body: <>
+    <p>During initial early access, Memberry is offered only to adults aged 18 or older located in the United States. It is not directed to children, and we do not knowingly collect personal information from anyone under 18. If you believe a minor has created an account, contact <Mail to={PRIVACY_EMAIL} /> and we will delete it. This launch restriction does not limit obligations that applicable law imposes on us regarding information we hold.</p>
+  </> },
+  { id: "security", title: "10. International processing and security", body: <>
     <p>Memberry is operated from the United States and uses providers that may process information in other countries. Do not assume your information stays in your country.</p>
     <p>We use access controls and other safeguards intended to protect information. No online service can guarantee complete security.</p>
   </> },
-  { id: "contact", title: "10. Changes and contact", body: <>
+  { id: "contact", title: "11. Changes and contact", body: <>
     <p>We may revise this policy as the service changes. We will update the effective date and provide additional notice of material changes where required.</p>
     <p>{OPERATOR}<br />{OPERATOR_LOCATION}<br />Privacy and deletion: <Mail to={PRIVACY_EMAIL} /><br />Support: <Mail to={SUPPORT_EMAIL} /></p>
   </> },
@@ -114,7 +117,7 @@ function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      intro={<p>Memberry is operated by {OPERATOR}, based in Southington, Connecticut, United States (“Memberry,” “we,” “us,” or “our”). This policy explains how we handle information when you use memberry.co and its study features. Privacy requests: <Mail to={PRIVACY_EMAIL} />. Support: <Mail to={SUPPORT_EMAIL} />.</p>}
+      intro={<p>Memberry is operated by {OPERATOR}, based in Southington, Connecticut, United States (“Memberry,” “we,” “us,” or “our”). During initial early access, Memberry is offered to adults 18 or older located in the United States. This policy explains how we handle information when you use memberry.co and its study features. Privacy requests: <Mail to={PRIVACY_EMAIL} />. Support: <Mail to={SUPPORT_EMAIL} />.</p>}
       sections={sections}
     />
   );

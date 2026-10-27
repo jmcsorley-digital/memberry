@@ -57,6 +57,13 @@
       "when": 1793116667064,
       "tag": "0007_policy_acceptance",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1793117829617,
+      "tag": "0008_policy_eligibility",
+      "breakpoints": true
     }
   ]
 }
