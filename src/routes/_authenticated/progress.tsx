@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { toast } from "sonner";
 import { isMastered, MASTERED_DAYS } from "@/lib/review-formats";
 import {
-  browserTimezone, buildCalendar, dayKeyInTz, dueSplit, filterByRange, forecast, groupMastery, pickNextStep, recallStats,
+  browserTimezone, buildCalendar, dueSplit, filterByRange, forecast, groupMastery, pickNextStep, recallStats,
   type GroupRow, type ProgressCard, type RangeKey, type ReviewRow,
 } from "@/lib/progress-stats";
 
@@ -448,5 +448,3 @@ function RetentionPanel({ initial }: { initial: number }) {
   );
 }
 
-// keep import used for consumers that need day keys
-void dayKeyInTz;
