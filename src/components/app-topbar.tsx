@@ -61,6 +61,11 @@ function useHeader(): Header {
     return { title: "Settings", subtitle: "Account, reminders, and cadence" };
   if (pathname.startsWith("/videos/"))
     return { title: "Source", subtitle: "Quiz, tags, and details" };
+  if (pathname === "/quizzes") return { title: "Quizzes" };
+  if (pathname.startsWith("/flashcards")) return { title: "Flashcards" };
+  if (pathname.startsWith("/workbook")) return { title: "Workbooks" };
+  if (pathname.startsWith("/motivation")) return { title: "Motivation", subtitle: "A little spark, when you need it." };
+  if (pathname.startsWith("/affirmations")) return { title: "Affirmations" };
   return { title: "Memberry" };
 }
 
@@ -82,6 +87,8 @@ export function AppTopbar() {
   const [confirmClose, setConfirmClose] = useState(false);
   const [addInit, setAddInit] = useState<{ url?: string; mode?: "youtube" | "pdf" | "file" | "text"; key: number }>({ key: 0 });
   const [q, setQ] = useState("");
+  const topPath = useRouterState({ select: (r) => r.location.pathname });
+  const collection = topPath === "/quizzes" ? "/quizzes" : topPath === "/flashcards" || topPath === "/flashcards/" ? "/flashcards" : topPath === "/workbooks" ? "/workbooks" : null;
 
   useEffect(() => {
     const h = (e: Event) => {
@@ -147,14 +154,15 @@ export function AppTopbar() {
             className="relative hidden md:block"
             onSubmit={(e) => {
               e.preventDefault();
-              navigate({ to: "/library", search: { q: q.trim() || undefined } });
+              if (collection) navigate({ to: collection, search: { q: q.trim() || undefined } });
+              else navigate({ to: "/library", search: { q: q.trim() || undefined } });
             }}
           >
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search your content…"
+              placeholder={collection ? `Search ${collection.slice(1)}…` : "Search your content…"}
               aria-label="Search your content"
               className="h-10 w-56 rounded-xl bg-card pl-9 lg:w-72"
             />
