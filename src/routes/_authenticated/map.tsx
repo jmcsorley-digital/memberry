@@ -65,6 +65,8 @@ function LearningMapPage() {
   const [category, setCategory] = useState<string>("all");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState<Set<string>>(new Set());
+  const showMore = (id: string) => setShowAll((s) => new Set(s).add(id));
 
   const refresh = useCallback(async () => {
     try {
@@ -130,41 +132,24 @@ function LearningMapPage() {
   const detail = selected && <NodeDetails node={selected} onClose={() => setSelectedId(null)} />;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold">Learning Map</h1>
           <p className="text-sm text-muted-foreground">Categories, topics and concepts from your Library, left to right.</p>
         </div>
-        <Button variant="outline" onClick={() => void onRebuild()} disabled={building}>
-          {building ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Refresh concepts
-        </Button>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label="Sources" value={stats.sources} />
-        <Stat label="Topics · concepts" value={`${stats.topics} · ${stats.concepts}`} />
-        <Stat label="Strongest area" value={stats.strongest ?? "Not practiced yet"} />
-        <Stat label="Streak" value={<span className="inline-flex items-center gap-1"><Flame className="h-4 w-4 text-streak" />{stats.streak} days</span>} />
-      </div>
-
-      {(rec.review || rec.practice || stats.uncategorized > 0) && (
-        <div className="flex flex-wrap gap-2">
-          {rec.review && (
-            <Button asChild size="sm"><Link to="/review" search={{ tag: rec.review.tagId }}>Review {rec.review.label} · {rec.review.due} due<ArrowRight className="h-4 w-4" /></Link></Button>
-          )}
-          {rec.practice && (
-            <Button asChild size="sm" variant="secondary"><Link to="/videos/$id" params={{ id: rec.practice.videoId }} search={{ tab: "quiz" }}>Start practicing {rec.practice.label}<ArrowRight className="h-4 w-4" /></Link></Button>
-          )}
-          {stats.uncategorized > 0 && (
-            <Button asChild size="sm" variant="outline"><Link to="/library" search={{ category: "none" }}><Sparkles className="h-4 w-4" />Organize {stats.uncategorized} uncategorized</Link></Button>
-          )}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="rounded-full border bg-card px-3 py-1.5">{stats.sources} sources</span>
+          <span className="rounded-full border bg-card px-3 py-1.5">{stats.topics} topics · {stats.concepts} concepts</span>
+          <Button variant="outline" size="sm" onClick={() => void onRebuild()} disabled={building}>
+            {building ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Refresh concepts
+          </Button>
         </div>
-      )}
+      </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-56" aria-label="Category"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-52" aria-label="Category"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All categories</SelectItem>
             {CATEGORIES.filter((c) => present.has(c)).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
@@ -173,12 +158,12 @@ function LearningMapPage() {
         </Select>
         <div className="flex flex-wrap gap-1" role="group" aria-label="Status">
           {FILTERS.map((f) => (
-            <Button key={f.key} size="sm" variant={status === f.key ? "default" : "ghost"} aria-pressed={status === f.key} onClick={() => setStatus(f.key)}>{f.label}</Button>
+            <Button key={f.key} size="sm" className="rounded-full" variant={status === f.key ? "default" : "ghost"} aria-pressed={status === f.key} onClick={() => setStatus(f.key)}>{f.label}</Button>
           ))}
         </div>
         <div className="ml-auto flex gap-1">
-          <Button size="sm" variant={view === "map" ? "secondary" : "ghost"} onClick={() => setView("map")}><MapIcon className="h-4 w-4" />Map</Button>
-          <Button size="sm" variant={view === "list" ? "secondary" : "ghost"} onClick={() => setView("list")}><List className="h-4 w-4" />List</Button>
+          <Button size="sm" variant={view === "map" ? "secondary" : "ghost"} aria-pressed={view === "map"} onClick={() => setView("map")}><MapIcon className="h-4 w-4" />Map</Button>
+          <Button size="sm" variant={view === "list" ? "secondary" : "ghost"} aria-pressed={view === "list"} onClick={() => setView("list")}><List className="h-4 w-4" />List</Button>
         </div>
       </div>
 
@@ -188,16 +173,29 @@ function LearningMapPage() {
 
       {roots.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">Nothing matches these filters.</Card>
+      ) : view === "map" ? (
+        <LearningMapCanvas roots={roots} expanded={expanded} onToggle={toggle} showAll={showAll} onShowMore={showMore}
+          selectedId={selectedId} onSelect={setSelectedId} fitKey={category} />
       ) : (
-        <div className={cn("grid gap-4", selected && !isMobile && "lg:grid-cols-[1fr_340px]")}>
-          {view === "map" ? (
-            <LearningMapCanvas roots={roots} expanded={expanded} onToggle={toggle} selectedId={selectedId} onSelect={setSelectedId} />
-          ) : (
-            <Card className="p-4"><TreeList nodes={roots} expanded={expanded} onToggle={toggle} selectedId={selectedId} onSelect={setSelectedId} /></Card>
-          )}
-          {selected && !isMobile && <Card className="h-fit p-4">{detail}</Card>}
-        </div>
+        <Card className="p-4"><TreeList nodes={roots} expanded={expanded} onToggle={toggle} selectedId={selectedId} onSelect={setSelectedId} /></Card>
       )}
+
+      {selected && !isMobile && <Card className="p-4">{detail}</Card>}
+
+      <div className="flex flex-wrap items-center gap-2 pt-1 text-sm">
+        <span className="text-muted-foreground">Strongest area: <span className="font-medium text-foreground">{stats.strongest ?? "Not practiced yet"}</span></span>
+        <span className="inline-flex items-center gap-1 text-muted-foreground"><Flame className="h-4 w-4 text-streak" />{stats.streak}-day streak</span>
+        <span className="flex-1" />
+        {rec.review && (
+          <Button asChild size="sm"><Link to="/review" search={{ tag: rec.review.tagId }}>Review {rec.review.label} · {rec.review.due} due<ArrowRight className="h-4 w-4" /></Link></Button>
+        )}
+        {rec.practice && (
+          <Button asChild size="sm" variant="secondary"><Link to="/videos/$id" params={{ id: rec.practice.videoId }} search={{ tab: "quiz" }}>Start practicing {rec.practice.label}<ArrowRight className="h-4 w-4" /></Link></Button>
+        )}
+        {stats.uncategorized > 0 && (
+          <Button asChild size="sm" variant="outline"><Link to="/library" search={{ category: "none" }}><Sparkles className="h-4 w-4" />Organize {stats.uncategorized} uncategorized</Link></Button>
+        )}
+      </div>
 
       {isMobile && (
         <Sheet open={!!selected} onOpenChange={(o) => !o && setSelectedId(null)}>
