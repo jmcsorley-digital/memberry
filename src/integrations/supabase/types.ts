@@ -711,16 +711,19 @@ export type Database = {
       video_tags: {
         Row: {
           created_at: string
+          source: string
           tag_id: string
           video_id: string
         }
         Insert: {
           created_at?: string
+          source?: string
           tag_id: string
           video_id: string
         }
         Update: {
           created_at?: string
+          source?: string
           tag_id?: string
           video_id?: string
         }
@@ -743,7 +746,11 @@ export type Database = {
       }
       videos: {
         Row: {
+          category: string | null
+          category_source: string
           channel: string | null
+          classification_error: string | null
+          classified_at: string | null
           created_at: string
           id: string
           kind: string
@@ -760,7 +767,11 @@ export type Database = {
           youtube_url: string
         }
         Insert: {
+          category?: string | null
+          category_source?: string
           channel?: string | null
+          classification_error?: string | null
+          classified_at?: string | null
           created_at?: string
           id?: string
           kind?: string
@@ -777,7 +788,11 @@ export type Database = {
           youtube_url: string
         }
         Update: {
+          category?: string | null
+          category_source?: string
           channel?: string | null
+          classification_error?: string | null
+          classified_at?: string | null
           created_at?: string
           id?: string
           kind?: string

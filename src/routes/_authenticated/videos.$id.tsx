@@ -1,3 +1,4 @@
+import { SourceCategory } from "@/components/source-category";
 import { SaveStatus } from "@/components/save-status";
 import type { SaveState } from "@/hooks/use-autosave";
 import { useTutor, useTutorPageContext } from "@/components/tutor/tutor-provider";
@@ -281,7 +282,7 @@ function VideoPage() {
     try {
       await prep({ data: { video_id: video.id } });
       const q = await genQ({ data: { video_id: video.id } });
-      await genT({ data: { video_id: video.id } });
+      await genT({ data: { video_id: video.id } }).catch(() => {}); // organizing has its own retry
       toast.success(`Generated ${q.count} questions.`);
       await load();
     } catch (err) {
@@ -419,7 +420,8 @@ function VideoPage() {
               Original: {(() => { try { return new URL(video.source_url).hostname; } catch { return video.source_url; } })()}
             </a>
           )}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <SourceCategory sourceId={id} onChanged={() => void load()} />
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {tags.map((t) => (
               <Badge key={t.id} variant="secondary" className="gap-1 pr-1">
                 {t.label}
