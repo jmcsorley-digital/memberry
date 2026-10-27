@@ -1,3 +1,4 @@
+import { SoundSettingsCard } from "@/components/sound-settings-card";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -149,6 +150,8 @@ function SettingsPage() {
           Manage your account and control how often you review what you've learned.
         </p>
       </div>
+
+      <SoundSettingsCard />
 
       <Card className="space-y-5 p-6">
         <div>

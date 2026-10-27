@@ -1,3 +1,4 @@
+import { playSound } from "@/lib/sound";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -98,7 +99,8 @@ function AffirmationsPage() {
     const to = !a.is_favorite;
     patch(a.id, { is_favorite: to });
     const { error } = await supabase.from("affirmations").update({ is_favorite: to }).eq("id", a.id);
-    if (error) { patch(a.id, { is_favorite: !to }); toast.error("Couldn't update favorites. Try again."); }
+    if (error) { patch(a.id, { is_favorite: !to }); toast.error("Couldn't update favorites. Try again."); return; }
+    if (to) playSound("favorite", `favorite:${a.id}:${Date.now()}`);
   };
   const editText = async (a: Affirmation, text: string) => {
     const { error } = await supabase.from("affirmations").update({ text }).eq("id", a.id);
