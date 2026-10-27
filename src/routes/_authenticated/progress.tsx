@@ -200,7 +200,10 @@ function ActivityPanel({ reviews, now, tz }: { reviews: ReviewRow[]; now: Date; 
     const m = c[0].key.slice(0, 7);
     return i === 0 || cols[i - 1][0].key.slice(0, 7) !== m ? fmtDay(c[0].key, { month: "short" }) : "";
   });
-  const cell = full ? "h-3 w-3" : "h-4 w-4";
+  const cell = full ? "h-3 w-3" : "h-7 w-full rounded-md";
+  const gridCols = full
+    ? `auto repeat(${cols.length}, max-content)`
+    : `auto repeat(${cols.length}, minmax(0, 1fr))`;
   return (
     <Card className="rounded-2xl p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -212,12 +215,12 @@ function ActivityPanel({ reviews, now, tz }: { reviews: ReviewRow[]; now: Date; 
           options={[{ v: "12w", l: "12 weeks" }, { v: "year", l: "Full year" }]} />
       </div>
       <div className="mt-4 overflow-x-auto pb-2">
-        <div className="inline-grid gap-1" style={{ gridTemplateColumns: `auto repeat(${cols.length}, max-content)` }} aria-hidden="true">
+        <div className="grid w-full gap-1" style={{ gridTemplateColumns: gridCols }} aria-hidden="true">
           <span />
           {months.map((m, i) => <span key={i} className={`${cell} overflow-visible whitespace-nowrap text-xs leading-4 text-muted-foreground`}>{m}</span>)}
           {[0, 1, 2, 3, 4, 5, 6].map((r) => (
             <div key={r} className="contents">
-              <span className="pr-2 text-xs leading-4 text-muted-foreground">{r % 2 === 0 ? ["Mon", "", "Wed", "", "Fri", "", "Sun"][r] : ""}</span>
+              <span className={`flex pr-2 text-xs leading-4 text-muted-foreground ${full ? "items-center" : "self-center"}`}>{r % 2 === 0 ? ["Mon", "", "Wed", "", "Fri", "", "Sun"][r] : ""}</span>
               {cols.map((c) => {
                 const d = c[r];
                 if (d.future) return <span key={d.key} className={cell} />;
