@@ -28,10 +28,10 @@ describe("learning map layout", () => {
     const { nodes } = layoutMap(tree, all, new Set(["c2"]));
     for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) expect(overlaps(nodes[i], nodes[j])).toBe(false);
   });
-  it("wraps long labels to two lines", () => {
+  it("wraps long labels onto extra lines", () => {
     const k2 = layoutMap(tree, all).byId.get("k2")!;
-    expect(k2.lines).toBe(2);
-    expect(k2.h).toBe(LAYOUT.height.two);
+    expect(k2.lines).toBe(3);
+    expect(k2.h).toBe(LAYOUT.height.three);
   });
   it("collapses large branches behind a show-more node", () => {
     const l = layoutMap(tree, all);
