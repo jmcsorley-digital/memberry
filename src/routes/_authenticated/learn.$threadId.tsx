@@ -3,6 +3,11 @@ import { ChatWindow } from "@/components/chat-window";
 
 export const Route = createFileRoute("/_authenticated/learn/$threadId")({
   staticData: { sitemap: false },
+  head: () => ({ meta: [
+    { title: "Saved Learn chat — Memberry" }, { name: "description", content: "Read and continue your earlier Learn conversation." },
+    { property: "og:title", content: "Saved Learn chat — Memberry" }, { property: "og:description", content: "Your earlier Learn conversation, preserved in Memberry." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   component: LearnThread,
 });
 

@@ -58,7 +58,7 @@ export function ChatThreadList({ scope, activeId, routeBase, onCreated }: Props)
   };
 
   return (
-    <div className="w-64 shrink-0 border-r pr-3 flex flex-col gap-2">
+    <div className="flex max-h-44 w-full shrink-0 flex-col gap-2 border-b pb-3 sm:max-h-none sm:w-64 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3">
       <Button size="sm" className="gap-1.5" onClick={newChat} disabled={busy}>
         <Plus className="h-4 w-4" /> New chat
       </Button>
@@ -77,18 +77,21 @@ export function ChatThreadList({ scope, activeId, routeBase, onCreated }: Props)
             <Link
               to={`${routeBase}/$threadId`}
               params={{ threadId: t.id }}
+              activeProps={{ className: "bg-accent font-semibold" }}
               className="flex-1 min-w-0 px-2 py-1.5 text-sm truncate"
             >
               {t.title || "Untitled"}
             </Link>
-            <button
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
               onClick={() => void remove(t.id)}
-              className="opacity-0 group-hover:opacity-100 p-1 mr-1 text-muted-foreground hover:text-foreground"
+              className="mr-1 h-7 w-7 text-muted-foreground hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
               aria-label="Delete conversation"
             >
               <Trash2 className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
         ))}
       </div>

@@ -95,8 +95,9 @@ function AuthedLayout() {
 
 function TutorAwareInset({ children }: { children: React.ReactNode }) {
   const { open } = useTutor();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   return (
-    <SidebarInset className={"flex min-w-0 flex-1 flex-col" + (open ? " md:pr-[400px]" : "")}>
+    <SidebarInset className={"flex min-w-0 flex-1 flex-col" + (open && !pathname.startsWith("/agent") ? " md:pr-[400px]" : "")}>
       {children}
     </SidebarInset>
   );

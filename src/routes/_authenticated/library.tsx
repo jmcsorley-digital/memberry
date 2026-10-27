@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { PlayCircle, FileText, Sparkles, Trash2 } from "lucide-react";
+import { PlayCircle, FileText, Sparkles, Trash2, Tag } from "lucide-react";
 import { sourceType, SOURCE_TYPE_LABEL } from "@/lib/text-source";
 import { youtubeThumbnail } from "@/lib/sm2";
 import {
@@ -18,9 +18,17 @@ import {
 
 export const Route = createFileRoute("/_authenticated/library")({
   staticData: { sitemap: false },
-  head: () => ({ meta: [{ title: "Library — Memberry" }] }),
-  validateSearch: (s: Record<string, unknown>): { q?: string } => ({
+  head: () => ({ meta: [
+    { title: "Library — Memberry" },
+    { name: "description", content: "Browse your learning sources, filter by topic, and manage your tags in Memberry." },
+    { property: "og:title", content: "Library — Memberry" },
+    { property: "og:description", content: "Your saved sources and study topics, together in Memberry." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+  validateSearch: (s: Record<string, unknown>): { q?: string; tag?: string } => ({
     q: typeof s.q === "string" && s.q ? s.q : undefined,
+    tag: typeof s.tag === "string" && s.tag ? s.tag : undefined,
   }),
   component: Library,
 });
@@ -42,11 +50,14 @@ function Library() {
   const genT = useServerFn(generateTags);
   const [videos, setVideos] = useState<VideoRow[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const { q } = Route.useSearch();
+  const [tags, setTags] = useState<{ id: string; label: string }[]>([]);
+  const [tagLinks, setTagLinks] = useState<{ tag_id: string; video_id: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const { q, tag } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const needle = (q ?? "").toLowerCase();
-  const shown = needle
-    ? videos.filter((v) => `${v.title ?? ""} ${v.channel ?? ""}`.toLowerCase().includes(needle))
-    : videos;
+  const taggedIds = tag ? new Set(tagLinks.filter((link) => link.tag_id === tag).map((link) => link.video_id)) : null;
+  const shown = videos.filter((v) => (!needle || `${v.title ?? ""} ${v.channel ?? ""}`.toLowerCase().includes(needle)) && (!taggedIds || taggedIds.has(v.id)));
 
   const refresh = async () => {
     const { data } = await supabase
@@ -65,7 +76,13 @@ function Library() {
     setVideos(rows);
   };
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    void Promise.all([
+      refresh(),
+      supabase.from("tags").select("id, label").order("label").then(({ data }) => setTags(data ?? [])),
+      supabase.from("video_tags").select("tag_id, video_id").then(({ data }) => setTagLinks(data ?? [])),
+    ]).finally(() => setLoading(false));
+  }, []);
 
   const generateFor = async (id: string) => {
     setBusyId(id);
@@ -84,14 +101,24 @@ function Library() {
 
   return (
     <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <label htmlFor="library-topic" className="text-sm text-muted-foreground">Topic</label>
+          <select id="library-topic" value={tag ?? ""} onChange={(e) => void navigate({ search: (prev) => ({ ...prev, tag: e.target.value || undefined }) })} className="h-9 min-w-0 max-w-56 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <option value="">All topics</option>
+            {tags.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          </select>
+        </div>
+        <Button asChild variant="outline" size="sm"><Link to="/tags"><Tag className="h-4 w-4" />Manage tags</Link></Button>
+      </div>
       {q && (
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>{shown.length} result{shown.length === 1 ? "" : "s"} for "{q}"</span>
-          <Link to="/library" search={{}} className="text-primary hover:underline">Clear search</Link>
+          <Link to="/library" search={(prev) => ({ ...prev, q: undefined })} className="text-primary hover:underline">Clear search</Link>
         </div>
       )}
-      {shown.length === 0 && q ? (
-        <Card className="p-8 text-center"><p className="text-sm text-muted-foreground">No sources match that search.</p></Card>
+      {loading ? <p className="text-sm text-muted-foreground">Loading sources…</p> : shown.length === 0 && (q || tag) ? (
+        <Card className="p-8 text-center"><p className="text-sm text-muted-foreground">No sources match these filters.</p><Button asChild variant="link"><Link to="/library" search={{}}>Clear filters</Link></Button></Card>
       ) : videos.length === 0 ? (
         <Card className="p-8 text-center">
           <p className="text-sm text-muted-foreground">Nothing here yet. Use Add source to bring in a video, PDF, Markdown or text.</p>

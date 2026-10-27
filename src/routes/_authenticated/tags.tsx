@@ -12,7 +12,11 @@ import { PERSONAL_TAGS, PROFESSIONAL_TAGS, slugify } from "@/lib/onboarding-tags
 
 export const Route = createFileRoute("/_authenticated/tags")({
   staticData: { sitemap: false },
-  head: () => ({ meta: [{ title: "Tags — Memberry" }] }),
+  head: () => ({ meta: [
+    { title: "Manage tags — Memberry" }, { name: "description", content: "Organize your Memberry library with study topic tags." },
+    { property: "og:title", content: "Manage tags — Memberry" }, { property: "og:description", content: "Manage the topic tags for your learning sources." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   component: TagsPage,
 });
 
@@ -102,6 +106,7 @@ function TagsPage() {
 
   return (
     <div className="space-y-6">
+      <Button asChild variant="link" className="px-0"><Link to="/library">← Back to Library</Link></Button>
       <Card className="space-y-4 p-5">
         <div>
           <h2 className="text-base font-semibold">Add a tag</h2>

@@ -151,6 +151,7 @@ function Review() {
     if (qr.error) toast.error(qr.error.message);
     const cards = [...(qr.data ?? []), ...(fr.data ?? [])].map(build).filter(Boolean) as DueCard[];
     setQueue(cards);
+    window.dispatchEvent(new CustomEvent("yu:refresh"));
     setBonus(false);
     resetCard();
     if (cards.length === 0) await loadEmptyInfo(user.id);
@@ -211,6 +212,7 @@ function Review() {
     setSession((s) => ({ done: Math.max(0, s.done - 1), correct: s.correct }));
     resetCard();
     toast("Last grade undone");
+    window.dispatchEvent(new CustomEvent("yu:refresh"));
   };
 
   const reveal = (isCorrect: boolean | null) => { setCorrect(isCorrect); setRevealed(true); };
