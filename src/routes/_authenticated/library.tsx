@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -52,11 +53,14 @@ function Library() {
   const prep = useServerFn(prepareExistingVideo);
   const genQ = useServerFn(generateQuestions);
   const genT = useServerFn(generateTags);
-  const [videos, setVideos] = useState<VideoRow[]>([]);
+  const queryClient = useQueryClient();
+  const sourcesQ = useQuery({ queryKey: ["library", "sources"], queryFn: loadLibrarySources });
+  const tagsQ = useQuery({ queryKey: ["library", "tags"], queryFn: loadLibraryTags });
+  const videos = sourcesQ.data ?? [];
+  const tags = tagsQ.data?.tags ?? [];
+  const tagLinks = tagsQ.data?.links ?? [];
+  const loading = sourcesQ.isPending || tagsQ.isPending;
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [tags, setTags] = useState<{ id: string; label: string }[]>([]);
-  const [tagLinks, setTagLinks] = useState<{ tag_id: string; video_id: string }[]>([]);
-  const [loading, setLoading] = useState(true);
   const { q, tag, category } = Route.useSearch();
   const navigate = Route.useNavigate();
   const needle = (q ?? "").toLowerCase();
@@ -74,10 +78,7 @@ function Library() {
   const [organizing, setOrganizing] = useState<{ done: number; total: number; failed: string[] } | null>(null);
   const [organizeResult, setOrganizeResult] = useState<string | null>(null);
 
-  const reloadTags = () => Promise.all([
-    supabase.from("tags").select("id, label").order("label").then(({ data }) => setTags(data ?? [])),
-    supabase.from("video_tags").select("tag_id, video_id").then(({ data }) => setTagLinks(data ?? [])),
-  ]);
+  const reloadTags = () => queryClient.invalidateQueries({ queryKey: ["library", "tags"] });
 
   const organizeExisting = async (ids?: string[]) => {
     const queue = ids ?? unorganized.map((v) => v.id);
@@ -100,31 +101,7 @@ function Library() {
     setOrganizing(failed.length ? { done: queue.length, total: queue.length, failed } : null);
   };
 
-  const refresh = async () => {
-    const { data } = await supabase
-      .from("videos")
-      .select("id, title, channel, youtube_url, video_id, created_at, category, classified_at, questions(count)")
-      .order("created_at", { ascending: false });
-    const rows: VideoRow[] = (data ?? []).map((row: any) => ({
-      id: row.id,
-      title: row.title,
-      channel: row.channel,
-      youtube_url: row.youtube_url,
-      video_id: row.video_id,
-      created_at: row.created_at,
-      question_count: Array.isArray(row.questions) ? Number(row.questions[0]?.count ?? 0) : 0,
-      category: row.category ?? null,
-      classified_at: row.classified_at ?? null,
-    }));
-    setVideos(rows);
-  };
-
-  useEffect(() => {
-    void Promise.all([refresh(), reloadTags()]).finally(() => setLoading(false));
-    const onChange = () => void Promise.all([refresh(), reloadTags()]);
-    window.addEventListener("memberry:library-changed", onChange);
-    return () => window.removeEventListener("memberry:library-changed", onChange);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["library", "sources"] });
 
   const generateFor = async (id: string) => {
     setBusyId(id);
