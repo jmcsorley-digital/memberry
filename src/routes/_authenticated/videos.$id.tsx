@@ -346,6 +346,7 @@ function VideoPage() {
     if (!video) return;
     try {
       await removeVideo({ data: { video_id: video.id } });
+      window.dispatchEvent(new Event("memberry:library-changed"));
       toast.success("Source deleted");
       navigate({ to: from === "library" ? "/library" : "/dashboard" });
     } catch (err) {
