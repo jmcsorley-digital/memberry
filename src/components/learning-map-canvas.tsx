@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Maximize, ZoomIn, ZoomOut } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { CalendarClock, Check, ChevronLeft, ChevronRight, Lightbulb, Maximize, Minus, Plus, Tag, Folder, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { MapNode, MapStatus } from "@/lib/learning-map-tree";
+import { branchOf, fitView, layoutMap, type LaidNode } from "@/lib/learning-map-layout";
 
 export const STATUS_LABEL: Record<MapStatus, string> = {
   mastered: "Mastered",
@@ -12,78 +13,51 @@ export const STATUS_LABEL: Record<MapStatus, string> = {
   new: "No study items yet",
 };
 
-const COL = 260;
-const NODE_W = 200;
-const NODE_H = 44;
-const ROW = 58;
-const LANE_GAP = 28;
-const PAD = 24;
-const MIN_Z = 0.5;
+const MIN_Z = 0.4;
 const MAX_Z = 2;
 
-type Placed = { node: MapNode; x: number; y: number; depth: number; parent: Placed | null; hasKids: boolean; open: boolean };
-
-/** Leaves take consecutive rows; parents sit at the middle of their children. */
-export function layoutTree(roots: MapNode[], expanded: Set<string>) {
-  const placed: Placed[] = [];
-  let cursor = PAD;
-  const lanes: { y: number; h: number; label: string }[] = [];
-  const place = (n: MapNode, depth: number, parent: Placed | null): Placed => {
-    const open = expanded.has(n.id);
-    const me: Placed = { node: n, x: PAD + depth * COL, y: 0, depth, parent, hasKids: n.children.length > 0, open };
-    placed.push(me);
-    if (open && n.children.length) {
-      const kids = n.children.map((c) => place(c, depth + 1, me));
-      me.y = (kids[0].y + kids[kids.length - 1].y) / 2;
-    } else {
-      me.y = cursor;
-      cursor += ROW;
-    }
-    return me;
-  };
-  for (const r of roots) {
-    const start = cursor;
-    place(r, 0, null);
-    lanes.push({ y: start - LANE_GAP / 2 + 6, h: cursor - start + LANE_GAP / 2 - 6, label: r.label });
-    cursor += LANE_GAP;
-  }
-  const maxDepth = Math.max(0, ...placed.map((p) => p.depth));
-  return { placed, lanes, width: PAD * 2 + maxDepth * COL + NODE_W, height: Math.max(cursor, 200) };
-}
-
-const statusTone: Record<MapStatus, string> = {
-  mastered: "fill-chart-2",
-  progress: "fill-chart-1",
-  review: "fill-primary",
-  recommended: "fill-muted-foreground",
-  new: "fill-muted-foreground",
-};
+/** Soft per-category tones from theme tokens (works in dark mode). */
+const TONES = [
+  { stroke: "stroke-primary/60", pill: "bg-primary/10 border-primary/30", badge: "bg-primary text-primary-foreground", ring: "border-primary/40" },
+  { stroke: "stroke-chart-2/70", pill: "bg-chart-2/10 border-chart-2/30", badge: "bg-chart-2 text-primary-foreground", ring: "border-chart-2/50" },
+  { stroke: "stroke-chart-3/60", pill: "bg-chart-3/10 border-chart-3/30", badge: "bg-chart-3 text-primary-foreground", ring: "border-chart-3/50" },
+  { stroke: "stroke-chart-1/60", pill: "bg-chart-1/10 border-chart-1/30", badge: "bg-chart-1 text-primary-foreground", ring: "border-chart-1/50" },
+  { stroke: "stroke-chart-5/70", pill: "bg-chart-5/15 border-chart-5/40", badge: "bg-chart-5 text-foreground", ring: "border-chart-5/50" },
+];
 
 type Props = {
   roots: MapNode[];
   expanded: Set<string>;
   onToggle: (id: string) => void;
+  showAll: Set<string>;
+  onShowMore: (parentId: string) => void;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** Changing this value refits the view (initial load, category change). */
+  fitKey: string;
 };
 
-export function LearningMapCanvas({ roots, expanded, onToggle, selectedId, onSelect }: Props) {
-  const { placed, lanes, width, height } = useMemo(() => layoutTree(roots, expanded), [roots, expanded]);
+export function LearningMapCanvas({ roots, expanded, onToggle, showAll, onShowMore, selectedId, onSelect, fitKey }: Props) {
+  const layout = useMemo(() => layoutMap(roots, expanded, showAll), [roots, expanded, showAll]);
+  const { nodes, edges, bounds } = layout;
+  const width = bounds.x + bounds.w + 64;
+  const height = bounds.y + bounds.h + 64;
+  const branch = useMemo(() => branchOf(layout, selectedId), [layout, selectedId]);
   const wrap = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ x: 0, y: 0, z: 1 });
   const viewRef = useRef(view);
   viewRef.current = view;
   const drag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
+  const btnRefs = useRef(new Map<string, HTMLButtonElement>());
 
   const fit = useCallback(() => {
     const el = wrap.current;
     if (!el) return;
-    // Never shrink below a readable size; pan to see the rest.
-    const z = Math.min(1.1, Math.max(0.85, Math.min(el.clientWidth / width, el.clientHeight / height)));
-    setView({ x: Math.max(8, (el.clientWidth - width * z) / 2), y: 8, z });
-  }, [width, height]);
+    setView(fitView(layout.bounds, el.clientWidth, el.clientHeight));
+  }, [layout.bounds]);
 
-  useEffect(() => { fit(); }, [roots.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Fit only on mount and explicit scope changes — never after ordinary clicks.
+  useLayoutEffect(() => { fit(); }, [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const zoomAt = (next: number, px: number, py: number) => {
     const v = viewRef.current;
@@ -114,11 +88,47 @@ export function LearningMapCanvas({ roots, expanded, onToggle, selectedId, onSel
     return [el.clientWidth / 2, el.clientHeight / 2] as const;
   };
 
+  /** Keep a keyboard-focused node inside the viewport. */
+  const reveal = (n: LaidNode) => {
+    const el = wrap.current;
+    if (!el) return;
+    const v = viewRef.current;
+    const sx = n.x * v.z + v.x, sy = n.y * v.z + v.y, sw = n.w * v.z, sh = n.h * v.z;
+    let dx = 0, dy = 0;
+    if (sx < 16) dx = 16 - sx; else if (sx + sw > el.clientWidth - 16) dx = el.clientWidth - 16 - sx - sw;
+    if (sy < 16) dy = 16 - sy; else if (sy + sh > el.clientHeight - 16) dy = el.clientHeight - 16 - sy - sh;
+    if (dx || dy) setView({ ...v, x: v.x + dx, y: v.y + dy });
+  };
+
+  const focusNode = (id: string | undefined | null) => {
+    if (id) btnRefs.current.get(id)?.focus();
+  };
+
+  const onKey = (e: React.KeyboardEvent, n: LaidNode) => {
+    const siblings = nodes.filter((s) => s.parentId === n.parentId && s.depth === n.depth);
+    const i = siblings.findIndex((s) => s.id === n.id);
+    if (e.key === "ArrowDown") { e.preventDefault(); focusNode(siblings[i + 1]?.id); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); focusNode(siblings[i - 1]?.id); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); if (n.open) onToggle(n.id); else focusNode(n.parentId); }
+    else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      if (n.hasKids && !n.open) onToggle(n.id);
+      else focusNode(nodes.find((c) => c.parentId === n.id)?.id);
+    }
+  };
+
   return (
-    <div className="relative overflow-hidden rounded-xl border bg-card">
+    <div className="relative overflow-hidden rounded-2xl border bg-background">
       <div
         ref={wrap}
-        className="h-[min(70vh,720px)] min-h-[420px] w-full cursor-grab touch-none select-none active:cursor-grabbing"
+        role="tree"
+        aria-label="Learning map"
+        className="h-[60vh] min-h-[420px] w-full cursor-grab touch-none select-none active:cursor-grabbing md:h-[calc(100vh-17rem)] md:min-h-[520px]"
+        style={{
+          backgroundImage: "radial-gradient(circle, var(--border) 1px, transparent 1.2px)",
+          backgroundSize: `${22 * view.z}px ${22 * view.z}px`,
+          backgroundPosition: `${view.x}px ${view.y}px`,
+        }}
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest("button")) return;
           drag.current = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false };
@@ -134,63 +144,119 @@ export function LearningMapCanvas({ roots, expanded, onToggle, selectedId, onSel
         onPointerUp={() => { drag.current = null; }}
       >
         <div className="relative origin-top-left" style={{ width, height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
-          <svg width={width} height={height} className="absolute inset-0" aria-hidden>
-            {lanes.length > 1 && lanes.map((l, i) => (
-              <rect key={i} x={4} y={l.y} width={width - 8} height={l.h} rx={14} className={i % 2 ? "fill-muted/40" : "fill-accent/30"} />
-            ))}
-            {placed.filter((p) => p.parent).map((p) => {
-              const a = p.parent!;
-              const x1 = a.x + NODE_W, y1 = a.y + NODE_H / 2, x2 = p.x, y2 = p.y + NODE_H / 2;
-              const mx = (x1 + x2) / 2;
+          <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
+            {edges.map((e) => {
+              const on = !branch || (branch.has(e.from) && branch.has(e.to));
               return (
-                <g key={`e-${p.node.id}`}>
-                  <path d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 6},${y2}`} fill="none" strokeWidth={1.5} className="stroke-border" />
-                  <path d={`M${x2 - 8},${y2 - 4} L${x2 - 2},${y2} L${x2 - 8},${y2 + 4}`} fill="none" strokeWidth={1.5} className="stroke-muted-foreground/60" />
-                </g>
+                <path key={e.id} d={e.d} fill="none" strokeWidth={on && branch ? 2.5 : 2} strokeLinecap="round"
+                  className={cn(TONES[e.band % TONES.length].stroke, "transition-opacity", on ? "opacity-100" : "opacity-25")} />
               );
             })}
           </svg>
-          {placed.map((p) => {
-            const n = p.node;
-            const sel = n.id === selectedId;
-            return (
-              <div key={n.id} className="absolute flex items-center" style={{ left: p.x, top: p.y, width: NODE_W + 28, height: NODE_H }}>
-                <button
-                  type="button"
-                  onClick={() => { if (!drag.current?.moved) onSelect(n.id); }}
-                  aria-pressed={sel}
-                  title={n.label}
-                  className={cn(
-                    "flex h-full items-center gap-2 rounded-full border px-3 text-left text-sm shadow-sm transition-colors",
-                    n.level === "category" ? "bg-primary/10 font-semibold" : n.level === "topic" ? "bg-card font-medium" : "bg-secondary/60",
-                    sel ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-primary/50",
-                  )}
-                  style={{ width: NODE_W }}
-                >
-                  <svg width="8" height="8" aria-hidden><circle cx="4" cy="4" r="4" className={statusTone[n.progress.status]} /></svg>
-                  <span className="min-w-0 flex-1 truncate">{n.label}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{n.sources.length}</span>
-                </button>
-                {p.hasKids && (
-                  <button
-                    type="button"
-                    onClick={() => onToggle(n.id)}
-                    aria-expanded={p.open}
-                    aria-label={`${p.open ? "Collapse" : "Expand"} ${n.label}`}
-                    className="ml-1 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-muted-foreground hover:text-foreground"
-                  >
-                    {p.open ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                  </button>
-                )}
-              </div>
-            );
-          })}
+          {nodes.map((p) => (
+            <NodeView
+              key={p.id}
+              p={p}
+              tone={TONES[p.band % TONES.length]}
+              selected={p.id === selectedId}
+              faded={!!branch && !branch.has(p.id)}
+              setRef={(el) => { if (el) btnRefs.current.set(p.id, el); else btnRefs.current.delete(p.id); }}
+              onActivate={() => {
+                if (drag.current?.moved) return;
+                if (p.kind === "more") onShowMore(p.parentId!);
+                else onSelect(p.id);
+              }}
+              onToggle={() => onToggle(p.id)}
+              onKeyDown={(e) => onKey(e, p)}
+              onFocus={() => reveal(p)}
+            />
+          ))}
         </div>
       </div>
-      <div className="absolute bottom-3 right-3 flex gap-1 rounded-lg border bg-card/90 p-1 shadow-sm">
-        <Button size="icon" variant="ghost" aria-label="Zoom in" onClick={() => zoomAt(view.z * 1.2, ...center())}><ZoomIn className="h-4 w-4" /></Button>
-        <Button size="icon" variant="ghost" aria-label="Zoom out" onClick={() => zoomAt(view.z / 1.2, ...center())}><ZoomOut className="h-4 w-4" /></Button>
-        <Button size="sm" variant="ghost" onClick={fit}><Maximize className="h-4 w-4" />Fit to view</Button>
+      <div className="pointer-events-none absolute bottom-3 left-3 hidden items-center gap-4 rounded-xl border bg-card/95 px-3 py-2 text-xs text-muted-foreground shadow-sm md:flex">
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-5 rounded bg-primary/60" />Topic branch</span>
+        <span className="flex items-center gap-1.5"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-chart-2 text-primary-foreground"><Check className="h-3 w-3" /></span>Practiced</span>
+        <span className="flex items-center gap-1.5"><CalendarClock className="h-3.5 w-3.5 text-primary" />Due for review</span>
+      </div>
+      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-xl border bg-card/95 p-1 shadow-sm md:left-auto md:right-3 md:translate-x-0">
+        <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Zoom out" onClick={() => zoomAt(view.z / 1.2, ...center())}><Minus className="h-4 w-4" /></Button>
+        <span className="w-12 text-center text-xs tabular-nums" aria-live="polite">{Math.round(view.z * 100)}%</span>
+        <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="Zoom in" onClick={() => zoomAt(view.z * 1.2, ...center())}><Plus className="h-4 w-4" /></Button>
+        <Button size="sm" variant="ghost" className="h-8" onClick={fit}><Maximize className="h-4 w-4" />Fit</Button>
+      </div>
+    </div>
+  );
+}
+
+function NodeView({ p, tone, selected, faded, setRef, onActivate, onToggle, onKeyDown, onFocus }: {
+  p: LaidNode; tone: (typeof TONES)[number]; selected: boolean; faded: boolean;
+  setRef: (el: HTMLButtonElement | null) => void; onActivate: () => void; onToggle: () => void;
+  onKeyDown: (e: React.KeyboardEvent) => void; onFocus: () => void;
+}) {
+  const n = p.node;
+  if (!n) {
+    return (
+      <div className="absolute" style={{ left: p.x, top: p.y, width: p.w, height: p.h }}>
+        <button ref={setRef} type="button" onClick={onActivate} onKeyDown={onKeyDown} onFocus={onFocus}
+          className="flex h-full w-full items-center justify-center gap-1.5 rounded-full border border-dashed bg-card/80 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <MoreHorizontal className="h-4 w-4" />Show {p.hidden} more
+        </button>
+      </div>
+    );
+  }
+  const isCat = n.level === "category";
+  const Icon = isCat ? Folder : n.level === "topic" ? Tag : Lightbulb;
+  const practiced = n.progress.started > 0;
+  const due = n.progress.due;
+  const status = STATUS_LABEL[n.progress.status];
+  return (
+    <div className={cn("absolute transition-opacity", faded && "opacity-40")} style={{ left: p.x, top: p.y, width: p.w + 30, height: p.h }}>
+      <div className="flex h-full items-center">
+        <button
+          ref={setRef}
+          type="button"
+          role="treeitem"
+          aria-selected={selected}
+          aria-expanded={p.hasKids ? p.open : undefined}
+          aria-label={`${n.label}, ${n.level}, ${status}${due ? `, ${due} due` : ""}`}
+          onClick={onActivate}
+          onKeyDown={onKeyDown}
+          onFocus={onFocus}
+          title={n.label}
+          style={{ width: p.w }}
+          className={cn(
+            "relative flex h-full items-center gap-2.5 rounded-full border pl-1.5 pr-3 text-left shadow-sm transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+            isCat ? cn(tone.pill, "font-semibold") : "border-border bg-card font-medium",
+            selected && "border-primary shadow-md ring-2 ring-primary/50",
+            !selected && "hover:shadow-md",
+          )}
+        >
+          <span className={cn("flex shrink-0 items-center justify-center rounded-full", isCat ? cn("h-10 w-10", tone.badge) : cn("h-8 w-8 border-2 bg-card", tone.ring))}>
+            <Icon className={isCat ? "h-5 w-5" : "h-4 w-4 text-foreground/70"} />
+          </span>
+          <span className={cn("min-w-0 flex-1 leading-tight", isCat ? "text-[15px]" : "text-sm", isCat ? "line-clamp-2" : "line-clamp-3")}>{n.label}</span>
+          {due > 0 && (
+            <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
+              <CalendarClock className="h-3 w-3" />{due}
+            </span>
+          )}
+          {practiced && (
+            <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-chart-2 text-primary-foreground" title="Practiced">
+              <Check className="h-3 w-3" />
+            </span>
+          )}
+        </button>
+        {p.hasKids && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={onToggle}
+            aria-label={`${p.open ? "Collapse" : "Expand"} ${n.label}`}
+            className="ml-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm hover:text-foreground"
+          >
+            {p.open ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+          </button>
+        )}
       </div>
     </div>
   );
