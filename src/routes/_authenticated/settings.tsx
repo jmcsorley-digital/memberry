@@ -321,7 +321,7 @@ function SettingsPage() {
                 value={String(profile.reminder_hour)}
                 onValueChange={(v) => setProfile({ ...profile, reminder_hour: Number(v) })}
               >
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Reminder send time"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Array.from({ length: 24 }, (_, h) => (
                     <SelectItem key={h} value={String(h)}>
