@@ -210,7 +210,7 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
     outcomesRef.current.questions = await runQuiz(videoId);
     outcomesRef.current.tags = await runTags(videoId);
     void idx({ data: { video_id: videoId } }).catch(() => {});
-    void rebuildMap({ data: undefined }).catch(() => {});
+    void rebuildMap({ data: { video_id: videoId } }).catch(() => {});
     await extras;
     settle();
     const final = packOutcomeMessage(Object.entries(outcomesRef.current).map(([k, ok]) => ({ name: PART_NAMES[k] ?? k, ok })));

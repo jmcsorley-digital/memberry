@@ -20,7 +20,6 @@ const conceptSchema = z.object({
   concepts: z.array(z.object({ tag_id: z.string(), label: z.string(), summary: z.string(), video_ids: z.array(z.string()) })),
 });
 
-type Sb = Parameters<Parameters<ReturnType<typeof createServerFn>["handler"]>[0]>[0] extends never ? never : any;
 
 // Refresh AI concepts under existing topics. Never changes categories or tags.
 // Pass a video_id to refresh only that source's category (used after imports).
