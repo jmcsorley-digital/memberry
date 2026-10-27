@@ -33,6 +33,8 @@ export type MapNode = {
 };
 
 export type TreeInput = {
+  /** The person's category labels in order; defaults to the starter list. */
+  categories?: readonly string[];
   videos: (MapSource & { category: string | null })[];
   videoTags: { video_id: string; tag_id: string }[];
   tags: { id: string; label: string }[];
