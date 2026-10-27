@@ -975,8 +975,22 @@ export type Database = {
           text: string
         }[]
       }
+      default_affirmations_more: {
+        Args: never
+        Returns: {
+          category: string
+          text: string
+        }[]
+      }
       default_category_labels: { Args: never; Returns: string[] }
       default_motivation: {
+        Args: never
+        Returns: {
+          takeaway: string
+          theme: string
+        }[]
+      }
+      default_motivation_more: {
         Args: never
         Returns: {
           takeaway: string
