@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { extractYouTubeId, estimateQuestionTarget, estimatePdfQuestionTarget, MIN_QUESTIONS } from "@/lib/sm2";
 import { fetchYouTubeMeta } from "@/lib/youtube-transcript.server";
-import { CATEGORIES, MIN_CLASSIFY_CHARS, isCategory, resolveTags } from "@/lib/classification";
+import { MIN_CLASSIFY_CHARS, loadCategoryLabels, resolveTags } from "@/lib/classification";
 
 // Structured-output schemas stay flat + constraint-free per AI SDK rules.
 // All limits are stated in the prompt and clamped in code.
@@ -458,12 +458,13 @@ export const generateTags = createServerFn({ method: "POST" })
 
     const { data: existing, error: tErr } = await supabase.from("tags").select("id, slug, label").eq("user_id", userId);
     if (tErr) throw new Error("Couldn't load your tags.");
+    const CATS = await loadCategoryLabels(supabase, userId);
     const existingList = (existing ?? []).map((t) => `- ${t.label}`).join("\n") || "(none yet)";
 
     const prompt = `Classify this study source.
 
 1. "category": pick exactly ONE broad subject area from this list, or "Uncertain" if the content is too thin or unclear:
-${CATEGORIES.join(", ")}
+${CATS.join(", ")}
 2. "tags": 2 to 5 SPECIFIC topics covered (fewer if the material is narrow). Short Title-case phrases, 1-3 words.
    - Specific, e.g. "Client acquisition", "Cellular respiration", "Active recall" — not the category itself.
    - Never use labels about the medium or vague words: Video, PDF, Content, Interesting, Tutorial, General.
@@ -490,7 +491,7 @@ ${text.slice(0, 12000)}
       return await markFailed("Memberry couldn't organize this source. Try again.");
     }
 
-    const uncertain = !out.confident || !isCategory(out.category);
+    const uncertain = !out.confident || !CATS.includes(out.category);
     const resolved = uncertain ? [] : resolveTags(out.tags ?? [], existing ?? []);
     if (uncertain || resolved.length === 0) {
       await supabase.from("videos").update({ classification_error: "uncertain", classified_at: new Date().toISOString() }).eq("id", video.id);

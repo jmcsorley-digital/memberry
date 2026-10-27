@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generateText } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
-import { CATEGORIES, isCategory, slugify } from "@/lib/classification";
+import { loadCategoryLabels, slugify } from "@/lib/classification";
 import { isMastered } from "@/lib/review-formats";
 import { buildTree, type ItemState, type MapNode } from "@/lib/learning-map-tree";
 
@@ -52,8 +52,9 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
       supabase.from("tags").select("id, label").eq("user_id", userId),
     ]);
     const vids = videos ?? [];
+    const CATS = await loadCategoryLabels(supabase, userId);
     const only = data?.video_id ? vids.find((v) => v.id === data.video_id)?.category ?? null : null;
-    const targets = (data?.video_id ? (isCategory(only) ? [only] : []) : CATEGORIES.filter((c) => vids.some((v) => v.category === c)));
+    const targets = (data?.video_id ? (only && CATS.includes(only) ? [only] : []) : CATS.filter((c) => vids.some((v) => v.category === c)));
     if (vids.length === 0) return { categories: 0, concepts: 0 };
 
     const ids = vids.map((v) => v.id);
@@ -77,7 +78,7 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
       for (const r of vt ?? []) if (catIds.has(r.video_id) && tagLabel.has(r.tag_id)) topicVids.set(r.tag_id, [...(topicVids.get(r.tag_id) ?? []), r.video_id]);
 
       const { data: domain } = await supabase.from("map_domains")
-        .upsert({ user_id: userId, label: cat, slug: slugify(cat), summary: null, color_key: (i % 6) + 1, sort_order: CATEGORIES.indexOf(cat) }, { onConflict: "user_id,slug" })
+        .upsert({ user_id: userId, label: cat, slug: slugify(cat), summary: null, color_key: (i % 6) + 1, sort_order: CATS.indexOf(cat) }, { onConflict: "user_id,slug" })
         .select("id").single();
       if (!domain) return;
 
@@ -124,7 +125,7 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
 
     // On a full refresh, retire old creator-grouped areas (map rows only; no study data).
     if (!data?.video_id) {
-      const valid = new Set(CATEGORIES.map((c) => slugify(c)));
+      const valid = new Set(CATS.map((c) => slugify(c)));
       const { data: doms } = await supabase.from("map_domains").select("id, slug").eq("user_id", userId);
       const old = (doms ?? []).filter((d) => !valid.has(d.slug)).map((d) => d.id);
       if (old.length) await supabase.from("map_domains").delete().in("id", old);
@@ -169,8 +170,9 @@ export const getLearningMap = createServerFn({ method: "POST" })
     const linkMap = new Map<string, string[]>();
     for (const l of links ?? []) linkMap.set(l.skill_id, [...(linkMap.get(l.skill_id) ?? []), l.video_id]);
 
+    const categories = await loadCategoryLabels(supabase, userId);
     const tree = buildTree({
-      videos: vids, videoTags: vt ?? [], tags: tags ?? [],
+      categories, videos: vids, videoTags: vt ?? [], tags: tags ?? [],
       concepts: (skills ?? []).map((s) => ({ id: s.id, tag_id: s.tag_id!, label: s.label, summary: s.summary, video_ids: linkMap.get(s.id) ?? [] })),
       itemsByVideo, itemState,
     });

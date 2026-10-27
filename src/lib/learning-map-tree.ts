@@ -1,6 +1,6 @@
 // Pure builder for the Learning Map tree: Category → Topic (Library tag) → Concept.
 // Categories and topics come straight from Library classification so both views always agree.
-import { CATEGORIES, isCategory } from "@/lib/classification";
+import { CATEGORIES } from "@/lib/classification";
 
 export const UNCATEGORIZED_ID = "uncategorized";
 
@@ -64,8 +64,8 @@ export function progressFor(videoIds: Iterable<string>, input: Pick<TreeInput, "
   return { status, items, started, mastered, due, percent: started === 0 ? null : Math.round((mastered / items) * 100) };
 }
 
-export function categoryOf(raw: string | null): string {
-  return isCategory(raw) ? raw : UNCATEGORIZED_ID;
+export function categoryOf(raw: string | null, list: readonly string[] = CATEGORIES): string {
+  return raw && list.includes(raw) ? raw : UNCATEGORIZED_ID;
 }
 
 export function buildTree(input: TreeInput): MapNode[] {
@@ -86,10 +86,11 @@ export function buildTree(input: TreeInput): MapNode[] {
   const videoById = new Map(input.videos.map((v) => [v.id, v] as const));
   const src = (v: MapSource): MapSource => ({ id: v.id, title: v.title, channel: v.channel, kind: v.kind });
 
-  const order = [...CATEGORIES, UNCATEGORIZED_ID];
+  const list = input.categories ?? CATEGORIES;
+  const order = [...list, UNCATEGORIZED_ID];
   const out: MapNode[] = [];
   for (const cat of order) {
-    const vids = input.videos.filter((v) => categoryOf(v.category) === cat);
+    const vids = input.videos.filter((v) => categoryOf(v.category, list) === cat);
     if (vids.length === 0) continue;
     const label = cat === UNCATEGORIZED_ID ? "Uncategorized" : cat;
     const topics: MapNode[] = [];
