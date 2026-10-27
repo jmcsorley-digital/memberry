@@ -8,16 +8,17 @@ export type FilterOption = { value: string; label: string; count: number };
 
 /** Multi-select popover with optional search, selected checks and counts. */
 export function FilterMenu({
-  label, options, selected, onChange, searchable,
+  label, plural, options, selected, onChange, searchable,
 }: {
   label: string;
+  plural: string;
   options: FilterOption[];
   selected: string[];
   onChange: (next: string[]) => void;
   searchable?: boolean;
 }) {
   const names = options.filter((o) => selected.includes(o.value)).map((o) => o.label);
-  const summary = names.length === 0 ? `All ${label.toLowerCase()}` : names.length === 1 ? names[0] : `${names.length} selected`;
+  const summary = names.length === 0 ? `All ${plural}` : names.length === 1 ? names[0] : `${names.length} selected`;
   const toggle = (v: string) => onChange(selected.includes(v) ? selected.filter((s) => s !== v) : [...selected, v]);
   return (
     <Popover>

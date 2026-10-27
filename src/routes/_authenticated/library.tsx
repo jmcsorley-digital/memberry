@@ -243,9 +243,9 @@ function Library() {
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <FilterMenu label="Category" options={catOptions} selected={cats} onChange={(n) => setFilter({ category: join(n) })} searchable />
-        <FilterMenu label="Topic" options={topOptions} selected={tops} onChange={(n) => setFilter({ tag: join(n) })} searchable />
-        <FilterMenu label="Format" options={fmtOptions} selected={fmts} onChange={(n) => setFilter({ format: join(n) })} />
+        <FilterMenu label="Category" plural="categories" options={catOptions} selected={cats} onChange={(n) => setFilter({ category: join(n) })} searchable />
+        <FilterMenu label="Topic" plural="topics" options={topOptions} selected={tops} onChange={(n) => setFilter({ tag: join(n) })} searchable />
+        <FilterMenu label="Format" plural="formats" options={fmtOptions} selected={fmts} onChange={(n) => setFilter({ format: join(n) })} />
         {anyFilter && <Button variant="link" size="sm" onClick={() => setFilter({ category: undefined, tag: undefined, format: undefined })}>Reset filters</Button>}
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
