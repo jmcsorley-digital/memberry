@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { nextReviewDate } from "@/lib/sm2";
 import { useTheme, type ThemePreference } from "@/components/theme-provider";
+import { DeleteAccountCard } from "@/components/delete-account-card";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   staticData: { sitemap: false },
@@ -346,6 +347,8 @@ function SettingsPage() {
           {saving ? "Saving…" : "Save settings"}
         </Button>
       </div>
+
+      <DeleteAccountCard />
     </div>
   );
 }
