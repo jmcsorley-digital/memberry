@@ -427,6 +427,7 @@ export type Database = {
           slug: string
           sort_order: number
           summary: string | null
+          tag_id: string | null
           updated_at: string
           user_id: string
         }
@@ -438,6 +439,7 @@ export type Database = {
           slug: string
           sort_order?: number
           summary?: string | null
+          tag_id?: string | null
           updated_at?: string
           user_id: string
         }
@@ -449,6 +451,7 @@ export type Database = {
           slug?: string
           sort_order?: number
           summary?: string | null
+          tag_id?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -458,6 +461,13 @@ export type Database = {
             columns: ["domain_id"]
             isOneToOne: false
             referencedRelation: "map_domains"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "map_skills_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
             referencedColumns: ["id"]
           },
         ]

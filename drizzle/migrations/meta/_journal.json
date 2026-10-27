@@ -43,6 +43,13 @@
       "when": 1793104344793,
       "tag": "0005_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793106346340,
+      "tag": "0006_map_concepts_by_topic",
+      "breakpoints": true
     }
   ]
 }
