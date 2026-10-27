@@ -17,3 +17,21 @@ describe("runPackTasks", () => {
     expect(seen.sort()).toEqual(["flashcards", "summary", "workbook"]);
   });
 });
+
+import { packOutcomeMessage } from "./study-pack";
+describe("packOutcomeMessage", () => {
+  it("says ready only when everything succeeded", () => {
+    expect(packOutcomeMessage([{ name: "quiz", ok: true }, { name: "workbook", ok: true }]).text).toBe("Your study pack is ready.");
+  });
+  it("names the failed part instead of claiming the pack is ready", () => {
+    expect(packOutcomeMessage([{ name: "quiz", ok: true }, { name: "workbook", ok: false }]).text).toBe("Your quiz is ready. The workbook needs another try.");
+  });
+  it("lists several parts", () => {
+    const m = packOutcomeMessage([{ name: "quiz", ok: true }, { name: "summary", ok: true }, { name: "tags", ok: false }, { name: "workbook", ok: false }]);
+    expect(m.text).toBe("Your quiz and your summary are ready. The tags and workbook need another try.");
+    expect(m.tone).toBe("partial");
+  });
+  it("reports total failure", () => {
+    expect(packOutcomeMessage([{ name: "quiz", ok: false }]).tone).toBe("error");
+  });
+});

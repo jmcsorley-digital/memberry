@@ -20,3 +20,17 @@ export async function runPackTasks(
     }),
   );
 }
+
+/** Honest end-of-run wording: never says "ready" for parts that failed. */
+export function packOutcomeMessage(outcomes: { name: string; ok: boolean }[]): { tone: "success" | "partial" | "error"; text: string } {
+  const ok = outcomes.filter((o) => o.ok).map((o) => o.name);
+  const bad = outcomes.filter((o) => !o.ok).map((o) => o.name);
+  const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  if (!bad.length) return { tone: "success", text: "Your study pack is ready." };
+  if (!ok.length) return { tone: "error", text: "We couldn't build your study pack. Try again." };
+  return {
+    tone: "partial",
+    text: `${cap(list(ok.map((n) => `your ${n}`)))} ${ok.length > 1 ? "are" : "is"} ready. The ${list(bad)} ${bad.length > 1 ? "need" : "needs"} another try.`,
+  };
+}
