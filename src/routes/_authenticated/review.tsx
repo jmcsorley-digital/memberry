@@ -33,6 +33,7 @@ export const Route = createFileRoute("/_authenticated/review")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { tag?: string } => ({ tag: typeof s.tag === "string" && s.tag ? s.tag : undefined }),
   component: Review,
 });
 
@@ -88,7 +89,8 @@ function Review() {
   const [queue, setQueue] = useState<DueCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [tagOptions, setTagOptions] = useState<TagOpt[]>([]);
-  const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
+  const initialTag = Route.useSearch().tag ?? null;
+  const [selectedTagId, setSelectedTagId] = useState<string | null>(initialTag);
   const [retention, setRetention] = useState(0.9);
   const [perDay, setPerDay] = useState(DEFAULT_NEW_PER_DAY);
   const [bonus, setBonus] = useState(false);

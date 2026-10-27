@@ -52,9 +52,9 @@ export function layoutTree(roots: MapNode[], expanded: Set<string>) {
 }
 
 const statusTone: Record<MapStatus, string> = {
-  mastered: "fill-[hsl(var(--success,142_60%_40%))]",
-  progress: "fill-primary",
-  review: "fill-destructive",
+  mastered: "fill-chart-2",
+  progress: "fill-chart-1",
+  review: "fill-primary",
   recommended: "fill-muted-foreground",
   new: "fill-muted-foreground",
 };
