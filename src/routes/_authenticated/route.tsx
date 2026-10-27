@@ -1,3 +1,4 @@
+import { useStudyCacheSync } from "@/lib/query-invalidation";
 import { TutorProvider, useTutor } from "@/components/tutor/tutor-provider";
 import { TutorPanel, TutorLauncher } from "@/components/tutor/tutor-panel";
 import type React from "react";
@@ -23,6 +24,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 function AuthedLayout() {
+  useStudyCacheSync();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);

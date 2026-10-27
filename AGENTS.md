@@ -20,3 +20,4 @@
 - Routine edits autosave through `useAutosave` with inline `SaveStatus` (no toasts); per-field saves are serialized so older requests never mark newer text saved.
 - Sources get one broad category (fixed list in `src/lib/classification.ts`) plus specific topic tags; `video_tags.source` and `videos.category_source` mark AI vs manual so reclassifying replaces only AI-managed assignments.
 - Learning Map categories and topics are read live from Library classification (`videos.category` + tags) via `src/lib/learning-map-tree.ts`; AI only adds concepts (`map_skills.tag_id`) and never changes classification, so the map and the Library can't drift apart.
+- Signed-in list pages read through TanStack Query `useQuery` (keys under dashboard/library/collection/review-due-count), not route loaders, because the session is browser-only; existing window events (`yu:refresh`, `memberry:library-changed`) invalidate them via `useStudyCacheSync`, and sign-out clears the cache.

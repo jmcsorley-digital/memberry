@@ -37,7 +37,7 @@ async function load(): Promise<QuizItem[]> {
 }
 
 function QuizzesPage() {
-  const { data, loading, error, retry } = useAsyncLoad(load, [] as QuizItem[]);
+  const { data, loading, error, retry } = useAsyncLoad("quizzes", load, [] as QuizItem[]);
   const { filtered, ui, hasFilter } = useCollectionFilters(data);
   return (
     <CollectionShell

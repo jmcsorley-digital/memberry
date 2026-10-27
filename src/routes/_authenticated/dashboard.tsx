@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,73 +43,64 @@ function openAdd(detail: { url?: string; mode?: "youtube" | "pdf" | "file" | "te
   window.dispatchEvent(new CustomEvent("yu:add-source", { detail }));
 }
 
-function Dashboard() {
-  const [loaded, setLoaded] = useState(false);
-  const [videos, setVideos] = useState<VideoRow[]>([]);
-  const [dueCount, setDueCount] = useState(0);
-  const [nextReviewOn, setNextReviewOn] = useState<string>(todayISO());
-  const [cadenceDays, setCadenceDays] = useState(1);
-  const [firstName, setFirstName] = useState<string | null>(null);
-  const [currentStreak, setCurrentStreak] = useState(0);
-  const [weekDays, setWeekDays] = useState<boolean[]>(Array(7).fill(false));
-  const [mastered, setMastered] = useState(0);
-  const [affirmation, setAffirmation] = useState<string | null>(null);
-  const [link, setLink] = useState("");
-
-  const refresh = async () => {
-    const weekStart = startOfWeek();
-    const [{ data: v }, { data: { user } }, { count }, { data: aff }, { data: revs }, { count: m }] =
-      await Promise.all([
-        supabase
-          .from("videos")
-          .select("id, title, channel, video_id, questions(count)")
-          .order("created_at", { ascending: false })
-          .limit(3),
-        supabase.auth.getUser(),
-        supabase.from("cards").select("id", { count: "exact", head: true }).lte("next_review_date", todayISO()),
-        supabase.from("affirmations").select("text"),
-        supabase.from("reviews").select("reviewed_at").gte("reviewed_at", weekStart.toISOString()),
-        supabase.from("cards").select("id", { count: "exact", head: true }).eq("fsrs_state", 2).gte("stability", 21),
-      ]);
-    setVideos(
-      ((v ?? []) as any[]).map((row) => ({
-        id: row.id,
-        title: row.title,
-        channel: row.channel,
-        video_id: row.video_id,
-        question_count: Array.isArray(row.questions) ? Number(row.questions[0]?.count ?? 0) : 0,
-      })),
-    );
-    setDueCount(count ?? 0);
-    setMastered(m ?? 0);
-    setAffirmation(pickDaily((aff ?? []).map((a) => a.text)));
-    const days = Array(7).fill(false) as boolean[];
-    for (const r of revs ?? []) {
-      const idx = Math.floor((new Date(r.reviewed_at).getTime() - weekStart.getTime()) / 86400000);
-      if (idx >= 0 && idx < 7) days[idx] = true;
-    }
-    setWeekDays(days);
-    if (user) {
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("first_name, review_cadence_days, last_reviewed_on, current_streak")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      const cad = prof?.review_cadence_days ?? 1;
-      setCadenceDays(cad);
-      setNextReviewOn(nextReviewDate(prof?.last_reviewed_on ?? null, cad));
-      setCurrentStreak(prof?.current_streak ?? 0);
-      setFirstName(prof?.first_name?.trim() || null);
-    }
-    setLoaded(true);
+async function loadDashboard() {
+  const weekStart = startOfWeek();
+  const [{ data: v }, { data: { user } }, { count }, { data: aff }, { data: revs }, { count: m }] =
+    await Promise.all([
+      supabase
+        .from("videos")
+        .select("id, title, channel, video_id, questions(count)")
+        .order("created_at", { ascending: false })
+        .limit(3),
+      supabase.auth.getUser(),
+      supabase.from("cards").select("id", { count: "exact", head: true }).lte("next_review_date", todayISO()),
+      supabase.from("affirmations").select("text"),
+      supabase.from("reviews").select("reviewed_at").gte("reviewed_at", weekStart.toISOString()),
+      supabase.from("cards").select("id", { count: "exact", head: true }).eq("fsrs_state", 2).gte("stability", 21),
+    ]);
+  const videos: VideoRow[] = ((v ?? []) as any[]).map((row) => ({
+    id: row.id,
+    title: row.title,
+    channel: row.channel,
+    video_id: row.video_id,
+    question_count: Array.isArray(row.questions) ? Number(row.questions[0]?.count ?? 0) : 0,
+  }));
+  const weekDays = Array(7).fill(false) as boolean[];
+  for (const r of revs ?? []) {
+    const idx = Math.floor((new Date(r.reviewed_at).getTime() - weekStart.getTime()) / 86400000);
+    if (idx >= 0 && idx < 7) weekDays[idx] = true;
+  }
+  let cadenceDays = 1, nextReviewOn = todayISO(), currentStreak = 0, firstName: string | null = null;
+  if (user) {
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("first_name, review_cadence_days, last_reviewed_on, current_streak")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    cadenceDays = prof?.review_cadence_days ?? 1;
+    nextReviewOn = nextReviewDate(prof?.last_reviewed_on ?? null, cadenceDays);
+    currentStreak = prof?.current_streak ?? 0;
+    firstName = prof?.first_name?.trim() || null;
+  }
+  return {
+    videos, dueCount: count ?? 0, mastered: m ?? 0,
+    affirmation: pickDaily((aff ?? []).map((a) => a.text)) as string | null,
+    weekDays, cadenceDays, nextReviewOn, currentStreak, firstName,
   };
+}
 
-  useEffect(() => {
-    refresh();
-    const handler = () => refresh();
-    window.addEventListener("yu:refresh", handler);
-    return () => window.removeEventListener("yu:refresh", handler);
-  }, []);
+function Dashboard() {
+  const { data, isSuccess: loaded } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
+  const videos = data?.videos ?? [];
+  const dueCount = data?.dueCount ?? 0;
+  const nextReviewOn = data?.nextReviewOn ?? todayISO();
+  const cadenceDays = data?.cadenceDays ?? 1;
+  const firstName = data?.firstName ?? null;
+  const currentStreak = data?.currentStreak ?? 0;
+  const weekDays = data?.weekDays ?? (Array(7).fill(false) as boolean[]);
+  const mastered = data?.mastered ?? 0;
+  const affirmation = data?.affirmation ?? null;
+  const [link, setLink] = useState("");
 
   const canReview = dueCount > 0 && todayISO() >= nextReviewOn;
   const weeklyTarget = Math.max(1, Math.ceil(7 / Math.max(1, cadenceDays)));

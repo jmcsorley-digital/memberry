@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
@@ -115,19 +116,13 @@ export function EmptyCollection({ title, body }: { title: string; body: string }
   );
 }
 
-export function useAsyncLoad<T>(fn: () => Promise<T>, initial: T) {
-  const [data, setData] = useState<T>(initial);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [nonce, setNonce] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    setLoading(true); setError(null);
-    fn().then((d) => { if (alive) setData(d); })
-      .catch(() => { if (alive) setError("Couldn't load this list. Please try again."); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nonce]);
-  return { data, loading, error, retry: () => setNonce((n) => n + 1) };
+/** Cached list loader for collection pages; key lives under ["collection", name]. */
+export function useAsyncLoad<T>(name: string, fn: () => Promise<T>, initial: T) {
+  const q = useQuery({ queryKey: ["collection", name], queryFn: fn });
+  return {
+    data: q.data ?? initial,
+    loading: q.isPending,
+    error: q.isError && !q.data ? "Couldn't load this list. Please try again." : null,
+    retry: () => { void q.refetch(); },
+  };
 }
