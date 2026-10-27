@@ -38,7 +38,10 @@ export const Route = createFileRoute("/_authenticated/review")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  validateSearch: (s: Record<string, unknown>): { tag?: string } => ({ tag: typeof s.tag === "string" && s.tag ? s.tag : undefined }),
+  validateSearch: (s: Record<string, unknown>): { tag?: string; category?: string; source?: string } => {
+    const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+    return { tag: str(s.tag), category: str(s.category), source: str(s.source) };
+  },
   component: Review,
 });
 
@@ -96,8 +99,9 @@ function Review() {
   const [queue, setQueue] = useState<DueCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [tagOptions, setTagOptions] = useState<TagOpt[]>([]);
-  const initialTag = Route.useSearch().tag ?? null;
-  const [filters, setFilters] = useState<ReviewFilters>({ category: null, tag: initialTag, source: null });
+  const initialSearch = Route.useSearch();
+  const initialTag = initialSearch.tag ?? null;
+  const [filters, setFilters] = useState<ReviewFilters>({ category: initialSearch.category ?? null, tag: initialTag, source: initialSearch.source ?? null });
   const [sources, setSources] = useState<SourceOpt[]>([]);
   const [total, setTotal] = useState(0);
   const [streak, setStreak] = useState(0);
