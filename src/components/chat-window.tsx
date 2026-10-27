@@ -12,7 +12,7 @@ import { getThreadMessages, createThread } from "@/lib/chat.functions";
 import { parseActions, actionKey, type CitedSource } from "@/lib/tutor-actions";
 import { ActionCard, CitationChips } from "@/components/tutor/tutor-action-card";
 
-type Msg = { id: string; role: "user" | "assistant"; content: string; failed?: boolean; sources?: CitedSource[]; kind?: "action_result"; actionKey?: string };
+type Msg = { id: string; role: "user" | "assistant"; content: string; failed?: boolean; ungrounded?: boolean; sources?: CitedSource[]; kind?: "action_result"; actionKey?: string };
 export type ChatStatus = "idle" | "thinking" | "responding";
 
 type Props = {
@@ -169,7 +169,7 @@ export function ChatWindow({
         prev
           .filter((m) => m.id !== assistantId || acc)
           .map((m) =>
-            m.id === assistantId ? { ...m, failed: true, content: acc + (aborted ? "\n\n_Stopped._" : "\n\n_Interrupted._") }
+            m.id === assistantId ? { ...m, failed: true, content: acc + (aborted ? "\n\n_Stopped — this reply is incomplete._" : "\n\n_Interrupted — this reply is incomplete._") }
               : m.id === userId ? { ...m, failed: true } : m),
       );
     } finally {
