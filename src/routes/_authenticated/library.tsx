@@ -125,7 +125,7 @@ function Library() {
         </Card>
       ) : (
         shown.map((v) => (
-          <Link key={v.id} to="/videos/$id" params={{ id: v.id }} className="block">
+          <Link key={v.id} to="/videos/$id" params={{ id: v.id }} search={{ from: "library" }} className="block">
             <Card className="overflow-hidden p-0 transition-colors hover:bg-accent">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
                 <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-muted sm:w-56">

@@ -260,7 +260,7 @@ function Dashboard() {
                     </p>
                     <Button asChild variant="secondary" className="mt-3 h-11 w-full rounded-xl">
                       <Link to="/videos/$id" params={{ id: v.id }}>
-                        {v.question_count > 0 ? "Take the quiz" : "Open source"} <ArrowRight className="h-4 w-4" />
+                        {v.question_count > 0 ? "View study pack" : "Open source"} <ArrowRight className="h-4 w-4" />
                       </Link>
                     </Button>
                   </div>

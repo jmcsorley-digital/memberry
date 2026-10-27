@@ -12,6 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { ArrowRight, MoreHorizontal, CheckCircle2, Circle, AlertCircle } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil, ClipboardList, Layers, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
@@ -30,9 +34,32 @@ import { summarizeTranscript } from "@/lib/summary.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   staticData: { sitemap: false },
-  head: () => ({ meta: [{ title: "Source — Memberry" }] }),
+  validateSearch: (s: Record<string, unknown>): { tab?: string; from?: string } => ({
+    tab: typeof s.tab === "string" ? s.tab : undefined,
+    from: typeof s.from === "string" ? s.from : undefined,
+  }),
+  head: () => ({ meta: [{ title: "Study pack — Memberry" }] }),
   component: VideoPage,
 });
+
+const TABS = [
+  { value: "overview", label: "Overview" },
+  { value: "quiz", label: "Quiz" },
+  { value: "flashcards", label: "Flashcards" },
+  { value: "workbook", label: "Workbook" },
+  { value: "source", label: "Source" },
+] as const;
+
+function ReadyRow({ label, ready, detail, action, error }: { label: string; ready: boolean; detail: string; action: React.ReactNode; error?: boolean }) {
+  return (
+    <li className="flex items-center gap-3 py-2">
+      {error ? <AlertCircle className="h-4 w-4 shrink-0 text-destructive" /> : ready ? <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" /> : <Circle className="h-4 w-4 shrink-0 text-muted-foreground" />}
+      <span className="w-24 shrink-0 text-sm font-medium">{label}</span>
+      <span className={cn("min-w-0 flex-1 truncate text-sm", error ? "text-destructive" : "text-muted-foreground")}>{detail}</span>
+      {action}
+    </li>
+  );
+}
 
 type Q = {
   id: string;
@@ -56,7 +83,19 @@ type SuggestedQ = {
 
 function VideoPage() {
   const { id } = Route.useParams();
-  const navigate = useNavigate();
+  const navigate = useNavigate({ from: "/videos/$id" });
+  const search = Route.useSearch();
+  const from = search.from;
+  const tab = TABS.some((t) => t.value === search.tab) ? (search.tab as string) : "overview";
+  const setTab = (v: string) => navigate({ search: (prev) => ({ ...prev, tab: v }) });
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [hasWorkbook, setHasWorkbook] = useState(false);
+  const [cardCount, setCardCount] = useState(0);
+  const [generateError, setGenerateError] = useState<string | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [flashError, setFlashError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<null | "delete" | "regen">(null);
   const removeVideo = useServerFn(deleteVideo);
   const prep = useServerFn(prepareExistingVideo);
   const genQ = useServerFn(generateQuestions);
@@ -86,7 +125,12 @@ function VideoPage() {
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
 
   const load = useCallback(async () => {
-    const { data: v } = await supabase
+    setLoadError(false);
+    try { await loadInner(); setLoaded(true); } catch { setLoadError(true); }
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadInner = async () => {
+    const { data: v, error: vErr } = await supabase
       .from("videos")
       .select("id, title, channel, youtube_url, video_id, transcript, notes, storage_path, summary, source_url")
       .eq("id", id)
@@ -94,7 +138,14 @@ function VideoPage() {
     setVideo(v);
     if (v?.summary) setSummary(v.summary);
     const { data: deck } = await supabase.from("flashcard_decks").select("id").eq("video_id", id).maybeSingle();
+    if (vErr) throw vErr;
     setDeckId(deck?.id ?? null);
+    if (deck?.id) {
+      const { count } = await supabase.from("flashcards").select("id", { count: "exact", head: true }).eq("deck_id", deck.id);
+      setCardCount(count ?? 0);
+    }
+    const { data: wb } = await supabase.from("workbooks").select("id").eq("video_id", id).limit(1);
+    setHasWorkbook((wb ?? []).length > 0);
     const { data: q } = await supabase
       .from("questions")
       .select("id, question_text, answer, talking_point, choices, correct_index")
@@ -127,7 +178,7 @@ function VideoPage() {
       .select("id, slug, label")
       .order("label");
     setAllTags((all ?? []) as Tag[]);
-  }, [id]);
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -223,6 +274,7 @@ function VideoPage() {
   const runGenerate = async () => {
     if (!video) return;
     setGenerating(true);
+    setGenerateError(null);
     try {
       await prep({ data: { video_id: video.id } });
       const q = await genQ({ data: { video_id: video.id } });
@@ -230,7 +282,9 @@ function VideoPage() {
       toast.success(`Generated ${q.count} questions.`);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Generation failed");
+      const m = err instanceof Error ? err.message : "Generation failed";
+      setGenerateError(m);
+      toast.error(m);
     } finally {
       setGenerating(false);
     }
@@ -239,12 +293,15 @@ function VideoPage() {
   const makeFlashcards = async () => {
     if (!video) return;
     setMakingCards(true);
+    setFlashError(null);
     try {
       const res = await genFlashcards({ data: { video_id: video.id } });
       toast.success(`Built ${res.count} flashcards.`);
       navigate({ to: "/flashcards/$deckId", params: { deckId: res.deck_id } });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't build flashcards");
+      const m = err instanceof Error ? err.message : "Couldn't build flashcards";
+      setFlashError(m);
+      toast.error(m);
     } finally {
       setMakingCards(false);
     }
@@ -253,13 +310,42 @@ function VideoPage() {
   const runSummarize = async () => {
     if (!video) return;
     setSummarizing(true);
+    setSummaryError(null);
     try {
       const res = await summarize({ data: { video_id: video.id } });
       setSummary(res.summary);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't summarize this source");
+      const m = err instanceof Error ? err.message : "Couldn't summarize this source";
+      setSummaryError(m);
+      toast.error(m);
     } finally {
       setSummarizing(false);
+    }
+  };
+
+  const addAllToReview = async () => {
+    setAddingAll(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not signed in");
+      const r = await replenish(supabase, user.id, 0, { all: true, sourceId: id });
+      toast.success(`Added ${r.added} item${r.added === 1 ? "" : "s"} to review`);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't add to review");
+    } finally {
+      setAddingAll(false);
+    }
+  };
+
+  const runDelete = async () => {
+    if (!video) return;
+    try {
+      await removeVideo({ data: { video_id: video.id } });
+      toast.success("Source deleted");
+      navigate({ to: from === "library" ? "/library" : "/dashboard" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed");
     }
   };
 
