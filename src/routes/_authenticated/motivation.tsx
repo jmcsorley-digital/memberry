@@ -1,24 +1,29 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Flame, Heart, Trash2, ExternalLink, Plus, Play } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { ArrowRight, ExternalLink, Heart, MoreHorizontal, PenLine, Quote, Sparkles, Sprout } from "lucide-react";
 import { toast } from "sonner";
-import { clipEmbedUrl, detectPlatform } from "@/lib/mindset";
+import { nextIndex } from "@/lib/mindset";
+import { playSound } from "@/lib/sound";
+import { cn } from "@/lib/utils";
+import { reminderLink, reminderText, type Reminder } from "@/lib/motivation";
+import reading from "@/assets/memberry-reading.png.asset.json";
+import type { SourceOption } from "@/components/affirmations/affirmation-dialogs";
+import { MotivationFavoritesSheet, MotivationFromSourceDialog, ReminderDialog } from "@/components/motivation/motivation-dialogs";
 
 export const Route = createFileRoute("/_authenticated/motivation")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Motivation — Memberry" },
-      { name: "description", content: "Save the clips and reels that fire you up." },
+      { name: "description", content: "A little spark: one motivational reminder at a time to help you take the next step." },
       { property: "og:title", content: "Motivation — Memberry" },
-      { property: "og:description", content: "Save the clips and reels that fire you up." },
+      { property: "og:description", content: "One motivational reminder at a time to help you take the next step." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -26,135 +31,177 @@ export const Route = createFileRoute("/_authenticated/motivation")({
   component: MotivationPage,
 });
 
-type Clip = {
-  id: string; url: string; platform: string; title: string | null; creator: string | null;
-  takeaway: string | null; tags: string[]; is_favorite: boolean;
-};
+const KEY = ["motivation", "list"];
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+async function loadReminders(): Promise<Reminder[]> {
+  const { data, error } = await supabase.from("motivation_clips")
+    .select("id, url, platform, title, creator, takeaway, tags, is_favorite, video_id").order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Reminder[];
+}
+async function loadSources(): Promise<SourceOption[]> {
+  const { data, error } = await supabase.from("videos").select("id, title, video_id").order("created_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
 
 function MotivationPage() {
-  const [clips, setClips] = useState<Clip[]>([]);
-  const [open, setOpen] = useState<Clip | null>(null);
-  const [filter, setFilter] = useState("all");
-  const [form, setForm] = useState({ url: "", title: "", creator: "", takeaway: "", tags: "" });
-  const [saving, setSaving] = useState(false);
+  const qc = useQueryClient();
+  const listQ = useQuery({ queryKey: KEY, queryFn: loadReminders });
+  const sourcesQ = useQuery({ queryKey: ["motivation", "sources"], queryFn: loadSources });
+  const items = listQ.data ?? [];
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [favOpen, setFavOpen] = useState(false);
+  const [writeOpen, setWriteOpen] = useState(false);
+  const [editing, setEditing] = useState<Reminder | null>(null);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pendingShow, setPendingShow] = useState<string | null>(null);
+  const [favBusy, setFavBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    const { data } = await supabase
-      .from("motivation_clips")
-      .select("id, url, platform, title, creator, takeaway, tags, is_favorite")
-      .order("created_at", { ascending: false });
-    setClips((data ?? []) as Clip[]);
-  }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (pendingShow && items.some((r) => r.id === pendingShow)) { setCurrentId(pendingShow); setPendingShow(null); return; }
+    if (items.length && (!currentId || !items.some((r) => r.id === currentId))) setCurrentId(items[0].id);
+  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const allTags = useMemo(() => Array.from(new Set(clips.flatMap((c) => c.tags))).sort(), [clips]);
-  const visible = clips.filter((c) =>
-    filter === "all" ? true : filter === "favorites" ? c.is_favorite : c.tags.includes(filter),
-  );
+  const current = items.find((r) => r.id === currentId) ?? null;
+  const favorites = useMemo(() => items.filter((r) => r.is_favorite), [items]);
+  const text = current ? reminderText(current) : null;
+  const link = current ? reminderLink(current) : null;
+  const sourceTitle = current?.video_id ? sourcesQ.data?.find((s) => s.id === current.video_id)?.title ?? current.title : null;
+  const attribution = current ? (current.video_id ? `Inspired by ${sourceTitle ?? "one of your sources"}` : current.creator ? `Saved from ${current.creator}` : "From your saved reminders") : "";
 
-  const save = async () => {
-    const url = form.url.trim();
-    if (!/^https?:\/\//i.test(url)) return toast.error("Paste a full link starting with https://");
-    setSaving(true);
-    const uid = (await supabase.auth.getUser()).data.user?.id;
-    if (!uid) { setSaving(false); return; }
-    const { error } = await supabase.from("motivation_clips").insert({
-      user_id: uid,
-      url,
-      platform: detectPlatform(url),
-      title: form.title.trim() || null,
-      creator: form.creator.trim() || null,
-      takeaway: form.takeaway.trim() || null,
-      tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
-    });
-    setSaving(false);
-    if (error) return toast.error(error.message);
-    setForm({ url: "", title: "", creator: "", takeaway: "", tags: "" });
-    toast.success("Saved to your vault");
-    load();
+  const next = () => {
+    if (items.length < 2) return;
+    const i = items.findIndex((r) => r.id === currentId);
+    setCurrentId(items[nextIndex(items.length, i)].id);
   };
 
-  const toggleFav = async (c: Clip) => {
-    setClips((xs) => xs.map((x) => (x.id === c.id ? { ...x, is_favorite: !x.is_favorite } : x)));
-    await supabase.from("motivation_clips").update({ is_favorite: !c.is_favorite }).eq("id", c.id);
-  };
-  const remove = async (id: string) => {
-    await supabase.from("motivation_clips").delete().eq("id", id);
-    load();
-  };
+  const anyDialog = favOpen || writeOpen || sourceOpen || confirmDelete;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (anyDialog || e.altKey || e.metaKey || e.ctrlKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.closest("[role=dialog]"))) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); next(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
-  const embed = open ? clipEmbedUrl(open.url) : null;
+  const patch = (id: string, change: Partial<Reminder> | null) =>
+    qc.setQueryData<Reminder[]>(KEY, (old) => (old ?? []).flatMap((r) => (r.id !== id ? [r] : change ? [{ ...r, ...change }] : [])));
+
+  const toggleFavorite = async (r: Reminder) => {
+    if (favBusy) return;
+    const to = !r.is_favorite;
+    setFavBusy(true);
+    patch(r.id, { is_favorite: to });
+    const { error } = await supabase.from("motivation_clips").update({ is_favorite: to }).eq("id", r.id);
+    setFavBusy(false);
+    if (error) { patch(r.id, { is_favorite: !to }); toast.error("Couldn't update favorites. Try again."); return; }
+    if (to) playSound("favorite", `motivation-favorite:${r.id}:${Date.now()}`);
+  };
+  const remove = async (r: Reminder) => {
+    const { error } = await supabase.from("motivation_clips").delete().eq("id", r.id);
+    if (error) { toast.error("Couldn't delete it. Try again."); return; }
+    patch(r.id, null);
+  };
+  const savedNew = async (ids: string[]) => { setPendingShow(ids[0] ?? null); await qc.invalidateQueries({ queryKey: KEY }); };
+  const openWrite = (r: Reminder | null) => { setEditing(r); setWriteOpen(true); };
 
   return (
-    <div className="space-y-6">
-      <Card className="space-y-3 p-5">
-        <h2 className="flex items-center gap-2 font-semibold"><Plus className="h-4 w-4" /> Save a clip</h2>
-        <Input placeholder="Instagram, TikTok, or YouTube Shorts link" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Input placeholder="Title (optional)" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-          <Input placeholder="Creator (optional)" value={form.creator} onChange={(e) => setForm({ ...form, creator: e.target.value })} />
+    <div className="mx-auto max-w-6xl space-y-6 pb-20">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl">A little spark. A fresh start.</h1>
+          <p className="mt-2 text-lg text-muted-foreground sm:text-2xl">A few words to help you take the next step.</p>
         </div>
-        <Textarea rows={2} placeholder="The line that hit you — your takeaway" value={form.takeaway} onChange={(e) => setForm({ ...form, takeaway: e.target.value })} />
-        <div className="flex gap-2">
-          <Input placeholder="Tags, comma separated (e.g. discipline, mornings)" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />
-          <Button onClick={save} disabled={saving || !form.url.trim()}>{saving ? "Saving…" : "Save"}</Button>
-        </div>
-      </Card>
+        <Button variant="outline" className="h-11 gap-2 rounded-2xl bg-card px-4 shadow-sm" onClick={() => setFavOpen(true)}>
+          <Heart className="h-5 w-5" />Your favorites
+          <span className="rounded-md bg-secondary px-1.5 text-sm font-semibold text-primary">{favorites.length}</span>
+        </Button>
+      </header>
 
-      <div className="flex flex-wrap gap-2">
-        {["all", "favorites", ...allTags].map((t) => (
-          <Button key={t} size="sm" variant={filter === t ? "default" : "outline"} onClick={() => setFilter(t)} className="capitalize">{t}</Button>
-        ))}
-      </div>
+      <section aria-live="polite" className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-secondary/70 via-card to-accent/40 px-6 py-12 shadow-sm sm:px-12 sm:py-16">
+        <div aria-hidden className="pointer-events-none absolute -left-16 bottom-0 hidden h-64 w-64 rounded-full bg-primary/5 blur-2xl sm:block" />
+        <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 hidden h-56 w-56 rounded-full bg-accent/40 blur-2xl sm:block" />
+        <img src={reading.url} alt="" aria-hidden className="pointer-events-none absolute bottom-6 right-6 hidden h-32 w-auto opacity-90 md:block xl:h-48" />
+        {current && (
+          <div className="absolute right-4 top-4">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-10 w-10 rounded-xl bg-card" aria-label="Reminder actions"><MoreHorizontal className="h-5 w-5" /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => openWrite(current)}>{text ? "Edit reminder" : "Add a takeaway"}</DropdownMenuItem>
+                <DropdownMenuItem className="text-destructive" onSelect={() => setConfirmDelete(true)}>Delete…</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
+        {listQ.isPending ? (
+          <div className="mx-auto max-w-2xl space-y-4"><Skeleton className="mx-auto h-8 w-28 rounded-full" /><Skeleton className="h-24 w-full" /></div>
+        ) : listQ.isError ? (
+          <p className="text-center text-muted-foreground">Couldn't load your reminders. <Button variant="link" onClick={() => void listQ.refetch()}>Try again</Button></p>
+        ) : !current ? (
+          <div className="relative mx-auto max-w-xl space-y-4 text-center">
+            <p className="text-xl font-semibold text-foreground">No reminders yet.</p>
+            <p className="text-muted-foreground">Write something that gets you moving, or draw a few from a source you've studied.</p>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button onClick={() => openWrite(null)}><PenLine className="h-4 w-4" />Write your own</Button>
+              <Button variant="outline" className="bg-card" onClick={() => setSourceOpen(true)}><Sparkles className="h-4 w-4" />From a source</Button>
+            </div>
+          </div>
+        ) : (
+          <div key={current.id} className="relative mx-auto flex max-w-2xl flex-col items-center gap-5 text-center motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
+            {current.tags[0] && <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-4 py-1.5 text-sm font-medium text-primary"><Sprout className="h-4 w-4" aria-hidden />{cap(current.tags[0])}</span>}
+            <Quote className="h-8 w-8 text-primary" aria-hidden />
+            {text ? (
+              <blockquote className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl">{text}</blockquote>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-2xl font-bold text-foreground">{current.title ?? "A saved clip"}</p>
+                <p className="text-muted-foreground">This one doesn't have a takeaway yet.</p>
+                <Button variant="outline" className="bg-card" onClick={() => openWrite(current)}><PenLine className="h-4 w-4" />Add a takeaway</Button>
+              </div>
+            )}
+            <p className="text-sm text-muted-foreground">{attribution}</p>
+            {link?.kind === "internal" && <Link to="/videos/$id" params={{ id: link.id }} className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">View source</Link>}
+            {link?.kind === "external" && (
+              <a href={link.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                View source<ExternalLink className="h-3.5 w-3.5" aria-hidden /><span className="sr-only">(opens in a new tab)</span>
+              </a>
+            )}
+            <div className="mt-2 flex flex-wrap justify-center gap-3">
+              <Button variant="outline" size="lg" className="h-12 gap-2 rounded-xl bg-card px-6" aria-pressed={current.is_favorite} disabled={favBusy} onClick={() => void toggleFavorite(current)}>
+                <Heart className={cn("h-5 w-5", current.is_favorite && "fill-primary text-primary")} />{current.is_favorite ? "Saved" : "Save to favorites"}
+              </Button>
+              <Button size="lg" className="h-12 gap-2 rounded-xl px-6" onClick={next} disabled={items.length < 2}>Next reminder<ArrowRight className="h-5 w-5" /></Button>
+            </div>
+          </div>
+        )}
+      </section>
 
-      {visible.length === 0 ? (
-        <Card className="p-10 text-center text-sm text-muted-foreground">
-          <Flame className="mx-auto mb-3 h-8 w-8" />
-          Nothing here yet. Save a reel or short that fires you up.
-        </Card>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((c) => (
-            <Card key={c.id} className="flex flex-col gap-3 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{c.title ?? "Untitled clip"}</p>
-                  <p className="truncate text-xs text-muted-foreground">{c.creator ?? c.platform}</p>
-                </div>
-                <Badge variant="secondary" className="capitalize">{c.platform}</Badge>
-              </div>
-              {c.takeaway && <blockquote className="border-l-2 border-primary pl-3 text-sm italic">{c.takeaway}</blockquote>}
-              {c.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1">{c.tags.map((t) => <Badge key={t} variant="outline">{t}</Badge>)}</div>
-              )}
-              <div className="mt-auto flex items-center justify-between">
-                <Button size="sm" variant="outline" className="gap-1" onClick={() => setOpen(c)}><Play className="h-3.5 w-3.5" /> Watch</Button>
-                <div className="flex">
-                  <Button size="icon" variant="ghost" onClick={() => toggleFav(c)} aria-label="Favorite">
-                    <Heart className={c.is_favorite ? "h-4 w-4 fill-primary text-primary" : "h-4 w-4"} />
-                  </Button>
-                  <Button size="icon" variant="ghost" asChild aria-label="Open original">
-                    <a href={c.url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /></a>
-                  </Button>
-                  <Button size="icon" variant="ghost" onClick={() => remove(c.id)} aria-label="Delete"><Trash2 className="h-4 w-4" /></Button>
-                </div>
-              </div>
-            </Card>
-          ))}
+      {current && (
+        <div className="space-y-3 text-center">
+          <p className="text-sm text-muted-foreground">Keep what moves you.</p>
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-6">
+            <Button variant="ghost" className="gap-2 text-base" onClick={() => openWrite(null)}><PenLine className="h-5 w-5" />Write your own</Button>
+            <span aria-hidden className="hidden h-6 w-px bg-border sm:block" />
+            <Button variant="ghost" className="gap-2 text-base" onClick={() => setSourceOpen(true)}><Sparkles className="h-5 w-5" />From a source</Button>
+          </div>
         </div>
       )}
 
-      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>{open?.title ?? "Clip"}</DialogTitle></DialogHeader>
-          {embed ? (
-            <iframe src={embed} className="h-[600px] w-full rounded-md border-0" allow="autoplay; encrypted-media" allowFullScreen title="Clip" />
-          ) : (
-            <a href={open?.url} target="_blank" rel="noreferrer" className="text-primary underline">Open the original post</a>
-          )}
-          {open?.takeaway && <p className="text-sm italic">{open.takeaway}</p>}
-        </DialogContent>
-      </Dialog>
+      <MotivationFavoritesSheet open={favOpen} onOpenChange={setFavOpen} items={favorites} onShow={(r) => setCurrentId(r.id)} onToggleFavorite={(r) => void toggleFavorite(r)} />
+      <ReminderDialog open={writeOpen} onOpenChange={setWriteOpen} editing={editing} onSaved={(id) => void savedNew([id])} />
+      <MotivationFromSourceDialog open={sourceOpen} onOpenChange={setSourceOpen} sources={sourcesQ.data ?? []} onSaved={(ids) => void savedNew(ids)} />
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader><AlertDialogTitle>Delete this reminder?</AlertDialogTitle><AlertDialogDescription>It will be removed from your Motivation collection. This can't be undone.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => { if (current) void remove(current); }}>Delete</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
