@@ -522,11 +522,14 @@ export type Database = {
           longest_streak: number
           new_cards_per_day: number
           onboarded_at: string | null
+          privacy_version: string | null
           reminder_enabled: boolean
           reminder_hour: number
           review_cadence_days: number
           streak_last_day: string | null
           target_retention: number
+          terms_accepted_at: string | null
+          terms_version: string | null
           theme_preference: string
           timezone: string
           updated_at: string
@@ -542,11 +545,14 @@ export type Database = {
           longest_streak?: number
           new_cards_per_day?: number
           onboarded_at?: string | null
+          privacy_version?: string | null
           reminder_enabled?: boolean
           reminder_hour?: number
           review_cadence_days?: number
           streak_last_day?: string | null
           target_retention?: number
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           theme_preference?: string
           timezone?: string
           updated_at?: string
@@ -562,11 +568,14 @@ export type Database = {
           longest_streak?: number
           new_cards_per_day?: number
           onboarded_at?: string | null
+          privacy_version?: string | null
           reminder_enabled?: boolean
           reminder_hour?: number
           review_cadence_days?: number
           streak_last_day?: string | null
           target_retention?: number
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           theme_preference?: string
           timezone?: string
           updated_at?: string
