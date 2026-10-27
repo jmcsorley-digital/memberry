@@ -22,26 +22,22 @@ export const Route = createFileRoute("/_authenticated/flashcards/")({
 type Deck = { id: string; title: string; video_id: string | null; count: number };
 
 function FlashcardsIndex() {
-  const [decks, setDecks] = useState<Deck[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    (async () => {
-      const { data } = await supabase
+  const { data: decks = [], isPending: loading } = useQuery({
+    queryKey: ["collection", "flashcards"],
+    queryFn: async (): Promise<Deck[]> => {
+      const { data, error } = await supabase
         .from("flashcard_decks")
         .select("id, title, video_id, flashcards(count)")
         .order("created_at", { ascending: false });
-      setDecks(
-        (data ?? []).map((d: any) => ({
-          id: d.id,
-          title: d.title,
-          video_id: d.video_id,
-          count: Array.isArray(d.flashcards) ? Number(d.flashcards[0]?.count ?? 0) : 0,
-        })),
-      );
-      setLoading(false);
-    })();
-  }, []);
+      if (error) throw error;
+      return (data ?? []).map((d: any) => ({
+        id: d.id,
+        title: d.title,
+        video_id: d.video_id,
+        count: Array.isArray(d.flashcards) ? Number(d.flashcards[0]?.count ?? 0) : 0,
+      }));
+    },
+  });
 
   if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
