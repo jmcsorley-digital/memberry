@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/accept-terms")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Review our updated Terms — Memberry" },
