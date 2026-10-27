@@ -371,6 +371,12 @@ export function HomeFooter() {
         <a href="#features" className="hover:text-auth-ink">Features</a>
         <a href="#faq" className="hover:text-auth-ink">FAQ</a>
         <Link to="/auth" search={{ mode: "login" }} className="hover:text-auth-ink">Sign in</Link>
+        {POLICIES_PUBLISHED && (
+          <>
+            <Link to="/privacy" className="hover:text-auth-ink">Privacy</Link>
+            <Link to="/terms" className="hover:text-auth-ink">Terms</Link>
+          </>
+        )}
       </nav>
     </footer>
   );

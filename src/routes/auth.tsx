@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { POLICIES_PUBLISHED, acceptanceMetadata, canSubmitSignup } from "@/lib/legal/config";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
@@ -38,6 +39,7 @@ function AuthPage() {
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
   const signup = mode === "signup";
 
   useEffect(() => {
@@ -55,10 +57,13 @@ function AuthPage() {
     setError(null);
     try {
       if (signup) {
+        if (!canSubmitSignup(agreed)) {
+          throw new Error("Please agree to the Terms of Use and acknowledge the Privacy Policy to continue.");
+        }
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: window.location.origin, data: acceptanceMetadata(agreed) },
         });
         if (error) throw error;
         // Try immediate login (works when email confirmation disabled)
@@ -173,6 +178,25 @@ function AuthPage() {
                   Forgot password?
                 </Link>
               </p>
+            )}
+
+            {signup && POLICIES_PUBLISHED && (
+              <label htmlFor="agree" className="flex items-start gap-3 text-sm">
+                <input
+                  id="agree"
+                  type="checkbox"
+                  required
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-auth-raspberry"
+                />
+                <span>
+                  I agree to the{" "}
+                  <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-auth-raspberry underline underline-offset-4">Terms of Use</a>{" "}
+                  and acknowledge the{" "}
+                  <a href="/privacy" target="_blank" rel="noreferrer" className="font-medium text-auth-raspberry underline underline-offset-4">Privacy Policy</a>.
+                </span>
+              </label>
             )}
 
             <div aria-live="polite" className="min-h-0">
