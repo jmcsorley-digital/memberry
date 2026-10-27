@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, ArrowRight, Heart, PenLine, Quote, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { STARTER_AFFIRMATIONS, nextIndex, pickDaily } from "@/lib/mindset";
+import { STARTER_AFFIRMATIONS, dailyShuffle, localDayKey } from "@/lib/mindset";
 import { cn } from "@/lib/utils";
 import reading from "@/assets/memberry-reading.png.asset.json";
 import { FavoritesSheet, FromSourceDialog, WriteOwnDialog, type Affirmation, type SourceOption } from "@/components/affirmations/affirmation-dialogs";
@@ -46,6 +46,11 @@ function AffirmationsPage() {
   const listQ = useQuery({ queryKey: KEY, queryFn: loadAffirmations });
   const sourcesQ = useQuery({ queryKey: ["affirmations", "sources"], queryFn: loadSources });
   const items = listQ.data ?? [];
+  const [seedUser, setSeedUser] = useState("");
+  useEffect(() => { void supabase.auth.getSession().then(({ data }) => setSeedUser(data.session?.user.id ?? "")); }, []);
+  const [dayKey, setDayKey] = useState(() => localDayKey());
+  useEffect(() => { const t = setInterval(() => setDayKey(localDayKey()), 60_000); return () => clearInterval(t); }, []);
+  const ordered = useMemo(() => dailyShuffle(items, seedUser), [items, seedUser, dayKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [favOpen, setFavOpen] = useState(false);
@@ -56,8 +61,8 @@ function AffirmationsPage() {
 
   useEffect(() => {
     if (pendingShow && items.some((a) => a.id === pendingShow)) { show(pendingShow); setPendingShow(null); return; }
-    if (items.length && (!currentId || !items.some((a) => a.id === currentId))) setCurrentId(pickDaily(items)?.id ?? null);
-  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (items.length && (!currentId || !items.some((a) => a.id === currentId))) setCurrentId(ordered[0]?.id ?? null);
+  }, [items, seedUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = items.find((a) => a.id === currentId) ?? null;
   const favorites = useMemo(() => items.filter((a) => a.is_favorite), [items]);
@@ -67,8 +72,8 @@ function AffirmationsPage() {
   const show = (id: string) => { if (currentId) setHistory((h) => [...h.slice(-20), currentId]); setCurrentId(id); };
   const next = () => {
     if (items.length < 2) return;
-    const i = items.findIndex((a) => a.id === currentId);
-    show(items[nextIndex(items.length, i)].id);
+    const i = ordered.findIndex((a) => a.id === currentId);
+    show(ordered[(i + 1) % ordered.length].id);
   };
   const prev = () => {
     const h = [...history];
