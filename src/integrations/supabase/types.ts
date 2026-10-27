@@ -515,6 +515,7 @@ export type Database = {
         Row: {
           created_at: string
           current_streak: number
+          eligibility_confirmed_at: string | null
           first_name: string | null
           last_name: string | null
           last_nudge_at: string | null
@@ -538,6 +539,7 @@ export type Database = {
         Insert: {
           created_at?: string
           current_streak?: number
+          eligibility_confirmed_at?: string | null
           first_name?: string | null
           last_name?: string | null
           last_nudge_at?: string | null
@@ -561,6 +563,7 @@ export type Database = {
         Update: {
           created_at?: string
           current_streak?: number
+          eligibility_confirmed_at?: string | null
           first_name?: string | null
           last_name?: string | null
           last_nudge_at?: string | null
