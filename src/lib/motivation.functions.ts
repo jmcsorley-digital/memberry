@@ -15,7 +15,7 @@ export const generateMotivationFromSource = createServerFn({ method: "POST" })
     if (!video.transcript?.trim()) throw new Error("This source has no readable text yet, so Memberry can't draw from it.");
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
-    const model = createLovableAiGatewayProvider(apiKey)("google/gemini-3.5-flash");
+    const model = createLovableAiGatewayProvider(apiKey)("openai/gpt-6-astra");
     const prompt = `Read the lesson below and write exactly 3 short motivational reminders that nudge someone to take action or see things from a useful perspective, based on its main ideas.
 
 Rules:
