@@ -40,6 +40,7 @@ function AuthPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
+  const [eligible, setEligible] = useState(false);
   const signup = mode === "signup";
 
   useEffect(() => {
@@ -57,13 +58,16 @@ function AuthPage() {
     setError(null);
     try {
       if (signup) {
-        if (!canSubmitSignup(agreed)) {
+        if (POLICIES_PUBLISHED && !eligible) {
+          throw new Error("Memberry is currently available only to adults 18 or older located in the United States.");
+        }
+        if (!canSubmitSignup(agreed, POLICIES_PUBLISHED, eligible)) {
           throw new Error("Please agree to the Terms of Use and acknowledge the Privacy Policy to continue.");
         }
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin, data: acceptanceMetadata(agreed) },
+          options: { emailRedirectTo: window.location.origin, data: acceptanceMetadata(agreed, POLICIES_PUBLISHED, eligible) },
         });
         if (error) throw error;
         // Try immediate login (works when email confirmation disabled)
@@ -180,6 +184,19 @@ function AuthPage() {
               </p>
             )}
 
+            {signup && POLICIES_PUBLISHED && (
+              <label htmlFor="eligible" className="flex items-start gap-3 text-sm">
+                <input
+                  id="eligible"
+                  type="checkbox"
+                  required
+                  checked={eligible}
+                  onChange={(e) => setEligible(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-auth-raspberry"
+                />
+                <span>I confirm I am at least 18 years old and located in the United States.</span>
+              </label>
+            )}
             {signup && POLICIES_PUBLISHED && (
               <label htmlFor="agree" className="flex items-start gap-3 text-sm">
                 <input
