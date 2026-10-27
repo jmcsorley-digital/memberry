@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useNavigate, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef } from "react";
 import { ChatThreadList } from "@/components/chat-thread-list";
@@ -11,6 +11,9 @@ export const Route = createFileRoute("/_authenticated/learn")({
     meta: [
       { title: "Learn — Memberry" },
       { name: "description", content: "Chat with an AI assistant that helps reinforce what you've been learning." },
+      { property: "og:title", content: "Earlier Learn conversations — Memberry" },
+      { property: "og:description", content: "Access your saved Learn conversations in Memberry." },
+      { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LearnLayout,
@@ -18,11 +21,14 @@ export const Route = createFileRoute("/_authenticated/learn")({
 
 function LearnLayout() {
   return (
-    <div className="flex h-[calc(100vh-10rem)] min-h-0">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span className="text-muted-foreground">Earlier Learn conversations</span><Link to="/agent" className="text-primary underline underline-offset-4">Back to Ask Memberry</Link></div>
+    <div className="flex h-[calc(100dvh-13rem)] min-h-80 flex-col gap-3 sm:flex-row">
       <ChatThreadList scope="learn" routeBase="/learn" />
       <div className="flex-1 min-w-0 pl-4">
         <Outlet />
       </div>
+    </div>
     </div>
   );
 }

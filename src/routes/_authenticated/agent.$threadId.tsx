@@ -1,42 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { ChatWindow, type ChatStatus } from "@/components/chat-window";
+import { useEffect } from "react";
 import { SourceTools } from "@/components/source-tools";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { ChevronDown } from "lucide-react";
-import { TutorMascot, STATUS_TEXT } from "@/components/tutor/tutor-mascot";
-import { GENERAL_CONTEXT, suggestedActions, toWireContext } from "@/lib/tutor-context";
+import { TutorBody } from "@/components/tutor/tutor-panel";
+import { useTutor } from "@/components/tutor/tutor-provider";
 
 export const Route = createFileRoute("/_authenticated/agent/$threadId")({
   staticData: { sitemap: false },
+  head: () => ({ meta: [
+    { title: "Study conversation — Ask Memberry" },
+    { name: "description", content: "Continue your saved Ask Memberry study conversation." },
+    { property: "og:title", content: "Study conversation — Ask Memberry" },
+    { property: "og:description", content: "Your saved study conversation and source tools." },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   component: AgentThread,
 });
 
 function AgentThread() {
   const { threadId } = Route.useParams();
-  const [status, setStatus] = useState<ChatStatus>("idle");
+  const tutor = useTutor();
+  useEffect(() => { tutor.setThreadScope("agent"); tutor.setThreadId(threadId); }, [threadId, tutor.setThreadId, tutor.setThreadScope]);
   return (
     <div className="grid h-full min-h-0 grid-cols-1 gap-4 lg:grid-cols-[1fr_320px]">
       <div className="flex min-h-0 flex-col">
-        <div className="mb-2 flex items-center gap-2">
-          <TutorMascot status={status} className="h-10 w-10" />
-          <div>
-            <p className="text-sm font-semibold">Ask Memberry</p>
-            <p className="text-xs text-muted-foreground">Helping with: General question</p>
-          </div>
-          <span className="sr-only" role="status">{status === "idle" ? "" : STATUS_TEXT[status]}</span>
-        </div>
-        <ChatWindow
-          key={threadId}
-          threadId={threadId}
-          getContext={() => toWireContext(GENERAL_CONTEXT)}
-          onStatus={setStatus}
-          actions
-          suggestions={suggestedActions(GENERAL_CONTEXT)}
-          placeholder="Ask Memberry about anything you're learning…"
-          emptyHint="Hi! Ask about anything in your library. I'll search it, cite what I use, and can quiz you right here."
-        />
+        <TutorBody mobile={false} fullPage onClose={() => tutor.setOpen(false)} />
       </div>
       <Collapsible className="min-w-0 space-y-2">
         <CollapsibleTrigger asChild>

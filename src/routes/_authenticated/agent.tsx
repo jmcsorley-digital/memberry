@@ -1,5 +1,4 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { ChatThreadList } from "@/components/chat-thread-list";
 
 export const Route = createFileRoute("/_authenticated/agent")({
   staticData: { sitemap: false },
@@ -18,9 +17,8 @@ export const Route = createFileRoute("/_authenticated/agent")({
 
 function AgentLayout() {
   return (
-    <div className="flex h-[calc(100vh-10rem)] min-h-0">
-      <ChatThreadList scope="agent" routeBase="/agent" />
-      <div className="flex-1 min-w-0 pl-4">
+    <div className="flex h-[calc(100dvh-10rem)] min-h-80 min-w-0">
+      <div className="min-w-0 flex-1">
         <Outlet />
       </div>
     </div>

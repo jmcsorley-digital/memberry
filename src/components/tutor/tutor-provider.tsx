@@ -8,6 +8,8 @@ type TutorState = {
   setOpen: (o: boolean) => void;
   threadId: string | null;
   setThreadId: (id: string | null) => void;
+  threadScope: "agent" | "video";
+  setThreadScope: (scope: "agent" | "video") => void;
   /** Topic the conversation is currently about. */
   activeContext: TutorContext;
   /** What the current page offers (may differ → "Switch to this topic"). */
@@ -27,6 +29,7 @@ export function TutorProvider({ children }: { children: ReactNode }) {
   const [everOpened, setEverOpened] = useState(false);
   useEffect(() => { if (open) setEverOpened(true); }, [open]);
   const [threadId, setThreadId] = useState<string | null>(null);
+  const [threadScope, setThreadScope] = useState<"agent" | "video">("agent");
   const [activeContext, setActive] = useState<TutorContext>(GENERAL_CONTEXT);
   const [pageContext, setPage] = useState<TutorContext>(GENERAL_CONTEXT);
   const [status, setStatus] = useState<ChatStatus>("idle");
@@ -53,9 +56,9 @@ export function TutorProvider({ children }: { children: ReactNode }) {
   pageContextRef.current = pageContext;
 
   const value = useMemo<TutorState>(() => ({
-    open, everOpened, setOpen: handleOpen, threadId, setThreadId, activeContext, pageContext, setPageContext,
+    open, everOpened, setOpen: handleOpen, threadId, setThreadId, threadScope, setThreadScope, activeContext, pageContext, setPageContext,
     switchToPage, openWith, status, setStatus, getActiveContext,
-  }), [open, everOpened, handleOpen, threadId, activeContext, pageContext, setPageContext, switchToPage, openWith, status, getActiveContext]);
+  }), [open, everOpened, handleOpen, threadId, threadScope, activeContext, pageContext, setPageContext, switchToPage, openWith, status, getActiveContext]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

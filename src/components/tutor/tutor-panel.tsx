@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { listThreads } from "@/lib/chat.functions";
-import { contextLabel, suggestedActions, toWireContext } from "@/lib/tutor-context";
+import { GENERAL_CONTEXT, contextLabel, suggestedActions, toWireContext } from "@/lib/tutor-context";
 import { useTutor } from "./tutor-provider";
 import { TutorMascot, STATUS_TEXT } from "./tutor-mascot";
 
-type ThreadRow = { id: string; title: string | null };
+type ThreadRow = { id: string; title: string | null; scope: string; video_id: string | null };
 
-function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }) {
+export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () => void; mobile: boolean; fullPage?: boolean }) {
   const t = useTutor();
   const list = useServerFn(listThreads);
   const [threads, setThreads] = useState<ThreadRow[]>([]);
@@ -24,10 +24,15 @@ function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }
     let cancelled = false;
     void (async () => {
       try {
-        const rows = (await list({ data: { scope: "agent" } })) as ThreadRow[];
+        const [agentRows, sourceRows] = await Promise.all([
+          list({ data: { scope: "agent" } }), list({ data: { scope: "video" } }),
+        ]);
+        const rows = [...agentRows, ...sourceRows] as ThreadRow[];
         if (cancelled) return;
         setThreads(rows);
-        if (!loaded && !t.threadId && rows[0]) t.setThreadId(rows[0].id);
+        if (!loaded && !t.threadId && agentRows[0]) t.setThreadId(agentRows[0].id);
+      } catch {
+        // Keep the current conversation usable if history cannot be loaded.
       } finally {
         if (!cancelled) setLoaded(true);
       }
@@ -41,7 +46,7 @@ function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex items-center gap-2 border-b border-border px-3 py-2">
-        {mobile && (
+        {mobile && !fullPage && (
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -49,13 +54,13 @@ function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }
         <TutorMascot status={t.status} className="h-9 w-9" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-tight">Ask Memberry</p>
-          <p className="truncate text-xs text-muted-foreground">Helping with: {contextLabel(t.activeContext)}</p>
+          <p className="truncate text-xs text-muted-foreground">{t.activeContext.sourceId ? `This source · ${contextLabel(t.activeContext)}` : "My library"}</p>
         </div>
         <span className="sr-only" role="status">{t.status === "idle" ? "" : STATUS_TEXT[t.status]}</span>
-        <Button asChild variant="ghost" size="icon" aria-label="Open full page">
-          <Link to="/agent" onClick={onClose}><Maximize2 className="h-4 w-4" /></Link>
-        </Button>
-        {!mobile && (
+        {!fullPage && <Button asChild variant="ghost" size="icon" aria-label="Open full page">
+          {t.threadId && t.threadScope === "agent" ? <Link to="/agent/$threadId" params={{ threadId: t.threadId }} onClick={onClose}><Maximize2 className="h-4 w-4" /></Link> : <Link to="/agent" onClick={onClose}><Maximize2 className="h-4 w-4" /></Link>}
+        </Button>}
+        {!mobile && !fullPage && (
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close Ask Memberry">
             <X className="h-4 w-4" />
           </Button>
@@ -67,14 +72,27 @@ function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }
           id="tutor-thread"
           className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1 text-xs"
           value={t.threadId ?? ""}
-          onChange={(e) => t.setThreadId(e.target.value || null)}
+          onChange={(e) => {
+            const thread = threads.find((row) => row.id === e.target.value);
+            t.setThreadScope(thread?.scope === "video" ? "video" : "agent");
+            t.setThreadId(thread?.id ?? null);
+            if (thread?.video_id) t.openWith({ key: `source:${thread.video_id}`, kind: "source", sourceId: thread.video_id, sourceTitle: thread.title });
+            else if (thread?.scope === "video") t.openWith(GENERAL_CONTEXT);
+          }}
         >
           {!t.threadId && <option value="">New conversation</option>}
-          {threads.map((th) => <option key={th.id} value={th.id}>{th.title ?? "Conversation"}</option>)}
+          {t.threadId && !threads.some((th) => th.id === t.threadId) && <option value={t.threadId}>Current conversation</option>}
+          <optgroup label="Ask Memberry">{threads.filter((th) => th.scope === "agent").map((th) => <option key={th.id} value={th.id}>{th.title ?? "Conversation"}</option>)}</optgroup>
+          <optgroup label="Source conversations">{threads.filter((th) => th.scope === "video").map((th) => <option key={th.id} value={th.id}>{th.title ?? "Conversation"}</option>)}</optgroup>
         </select>
-        <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => t.setThreadId(null)}>
+        <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => { t.setThreadScope("agent"); t.setThreadId(null); }}>
           <Plus className="h-3 w-3" /> New
         </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+        <Button variant={!t.activeContext.sourceId ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" disabled={t.threadScope === "video"} onClick={() => t.openWith(GENERAL_CONTEXT)}>My library</Button>
+        {(t.pageContext.sourceId || t.activeContext.sourceId) && <Button variant={t.activeContext.sourceId ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" onClick={t.pageContext.sourceId ? t.switchToPage : undefined}>This source</Button>}
+        <Link to="/learn" onClick={onClose} className="ml-auto text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Earlier Learn conversations</Link>
       </div>
       {differs && (
         <div className="flex items-center justify-between gap-2 bg-secondary/60 px-3 py-1.5 text-xs">
@@ -87,7 +105,7 @@ function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }
       <div className="min-h-0 flex-1 px-3 pb-3">
         <ChatWindow
           threadId={t.threadId}
-          onThreadCreated={(id) => { t.setThreadId(id); setThreads((p) => [{ id, title: "New conversation" }, ...p]); }}
+          onThreadCreated={(id) => { t.setThreadScope("agent"); t.setThreadId(id); setThreads((p) => [{ id, title: "New conversation", scope: "agent", video_id: null }, ...p]); }}
           lazyCreate={{ scope: "agent" }}
           getContext={() => toWireContext(t.getActiveContext())}
           onStatus={t.setStatus}
@@ -95,7 +113,7 @@ function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }
           placeholder="Ask Memberry…"
           emptyHint="Hi! I can give hints, explain ideas, and check your understanding. What are you working on?"
           compact
-          actions
+          actions={t.threadScope === "agent"}
         />
       </div>
     </div>
@@ -105,6 +123,8 @@ function TutorBody({ onClose, mobile }: { onClose: () => void; mobile: boolean }
 export function TutorPanel() {
   const t = useTutor();
   const mobile = useIsMobile();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  if (path.startsWith("/agent")) return null;
   if (mobile) {
     return (
       <Sheet open={t.open} onOpenChange={t.setOpen}>
