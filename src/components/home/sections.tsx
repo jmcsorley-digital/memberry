@@ -1,3 +1,4 @@
+import { POLICIES_PUBLISHED } from "@/lib/legal/config";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowRight, Youtube, FileText, NotebookPen, Check, CalendarClock, Link2, ListChecks,

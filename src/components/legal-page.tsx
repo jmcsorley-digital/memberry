@@ -40,7 +40,7 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: Re
           <p className="mt-3 text-sm text-auth-muted">
             {EFFECTIVE_DATE ? <>Effective {EFFECTIVE_DATE}</> : <>Effective date: set on publication</>}
           </p>
-          <div className="mt-6 space-y-4 text-base leading-relaxed">{intro}</div>
+          <div className="mt-6 space-y-4 text-base leading-relaxed [&_a]:font-medium [&_a]:text-auth-raspberry [&_a]:underline [&_a]:underline-offset-4">{intro}</div>
           {sections.map((s) => (
             <section key={s.id} id={s.id} className="mt-10 scroll-mt-8">
               <h2 className="text-2xl font-bold tracking-tight">{s.title}</h2>
