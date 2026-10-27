@@ -26,6 +26,7 @@ const privacyLink = <Link to="/privacy">Privacy Policy</Link>;
 
 const sections: LegalSection[] = [
   { id: "accounts", title: "1. Accounts", body: <>
+    <p><strong>Eligibility.</strong> During this initial early-access period, Memberry is offered only to adults aged 18 or older who are located in the United States. By creating or continuing to use an account, you confirm that you meet these requirements. If you do not, do not use Memberry; you may delete your account from Settings or ask us to delete it at <Mail to={PRIVACY_EMAIL} />. We may expand eligibility later. This restriction describes who the service is offered to; it does not limit obligations that applicable law imposes on us.</p>
     <p>Provide accurate account information, keep your credentials confidential, and notify us if you suspect unauthorized access. You are responsible for activity you authorize through your account.</p>
     <p>Do not create accounts to evade restrictions or impersonate another person. We may request reasonable verification where needed to protect an account or address misuse.</p>
   </> },
@@ -99,7 +100,7 @@ function TermsPage() {
       title="Terms of Use"
       intro={<>
         <p>These Terms govern Memberry at memberry.co, operated by {OPERATOR} (“Memberry,” “we,” “us,” or “our”), based in Southington, Connecticut, United States.</p>
-        <p>By accepting these Terms when creating an account, you enter into an agreement with {OPERATOR}. If you do not agree, do not create an account or use the service. Questions: <Mail to={SUPPORT_EMAIL} />.</p>
+        <p>By accepting these Terms when creating an account, you enter into an agreement with {OPERATOR}. Memberry is currently available only to adults 18 or older located in the United States. If you do not agree, or are not eligible, do not create an account or use the service. Questions: <Mail to={SUPPORT_EMAIL} />.</p>
       </>}
       sections={sections}
     />
