@@ -23,7 +23,7 @@ export function CitationChips({ sources, text }: { sources: CitedSource[]; text:
       <span>Sources used:</span>
       {[...seen.entries()].map(([id, e]) => (
         <Link key={id} to="/videos/$id" params={{ id }} className="rounded-full border border-border bg-card px-2 py-0.5 hover:bg-accent">
-          {e.title} <span className="opacity-70">({e.ns.map((n) => `#${n}`).join(", ")})</span>
+          {e.title} <span className="text-muted-foreground">({e.ns.map((n) => `#${n}`).join(", ")})</span>
         </Link>
       ))}
     </div>
