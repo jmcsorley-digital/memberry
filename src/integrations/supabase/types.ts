@@ -957,6 +957,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      default_affirmations: {
+        Args: never
+        Returns: {
+          category: string
+          text: string
+        }[]
+      }
       default_category_labels: { Args: never; Returns: string[] }
       match_video_chunks: {
         Args: {

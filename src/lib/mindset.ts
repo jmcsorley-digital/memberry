@@ -7,6 +7,7 @@ export const AFFIRMATION_CATEGORIES = [
   "abundance",
 ] as const;
 
+// Keep in sync with public.default_affirmations() (seeded for every new account).
 export const STARTER_AFFIRMATIONS: { text: string; category: string }[] = [
   { text: "I am becoming the person I keep promising myself I'll be.", category: "growth" },
   { text: "I learn something every day, and it compounds.", category: "growth" },
