@@ -501,7 +501,7 @@ function Review() {
       disabled={revealed}
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-4 rounded-2xl border bg-card p-2 pr-4 text-left text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "flex w-full items-center gap-3 rounded-2xl sm:gap-4 border bg-card p-2 pr-4 text-left text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         !revealed && !selected && "border-border hover:bg-accent/60",
         !revealed && selected && "border-primary bg-accent",
         revealed && isC && "border-primary bg-primary/10",
@@ -509,13 +509,15 @@ function Review() {
         revealed && !isC && !selected && "opacity-60",
       )}
     >
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted font-semibold text-foreground">{letter}</span>
-      <span aria-hidden="true" className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full border-2", selected ? "border-primary" : "border-border")}>
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted font-semibold text-foreground sm:h-10 sm:w-10">{letter}</span>
+      <span aria-hidden="true" className={cn("hidden h-6 w-6 sm:grid shrink-0 place-items-center rounded-full border-2", selected ? "border-primary" : "border-border")}>
         {selected && <span className="h-3 w-3 rounded-full bg-primary" />}
       </span>
-      <span className="min-w-0 flex-1 text-foreground">{label}</span>
-      {revealed && isC && <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary"><Check className="h-4 w-4" /> Correct answer</span>}
-      {revealed && selected && !isC && <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-destructive"><X className="h-4 w-4" /> Your answer</span>}
+      <span className="min-w-0 flex-1">
+        <span className="block text-foreground">{label}</span>
+      {revealed && isC && <span className="mt-1 flex items-center gap-1 text-sm font-semibold text-primary"><Check className="h-4 w-4" /> Correct answer</span>}
+      {revealed && selected && !isC && <span className="mt-1 flex items-center gap-1 text-sm font-semibold text-destructive"><X className="h-4 w-4" /> Your answer</span>}
+      </span>
     </button>
   );
 
