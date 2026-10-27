@@ -25,10 +25,12 @@ import { Route as AuthenticatedMapRouteImport } from './routes/_authenticated/ma
 import { Route as AuthenticatedMotivationRouteImport } from './routes/_authenticated/motivation'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedProgressRouteImport } from './routes/_authenticated/progress'
+import { Route as AuthenticatedQuizzesRouteImport } from './routes/_authenticated/quizzes'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSuggestRouteImport } from './routes/_authenticated/suggest'
 import { Route as AuthenticatedTagsRouteImport } from './routes/_authenticated/tags'
+import { Route as AuthenticatedWorkbooksRouteImport } from './routes/_authenticated/workbooks'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedAgentIndexRouteImport } from './routes/_authenticated/agent.index'
 import { Route as AuthenticatedAgentThreadIdRouteImport } from './routes/_authenticated/agent.$threadId'
@@ -123,6 +125,11 @@ const AuthenticatedProgressRoute = AuthenticatedProgressRouteImport.update({
   path: '/progress',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedQuizzesRoute = AuthenticatedQuizzesRouteImport.update({
+  id: '/quizzes',
+  path: '/quizzes',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedReviewRoute = AuthenticatedReviewRouteImport.update({
   id: '/review',
   path: '/review',
@@ -141,6 +148,11 @@ const AuthenticatedSuggestRoute = AuthenticatedSuggestRouteImport.update({
 const AuthenticatedTagsRoute = AuthenticatedTagsRouteImport.update({
   id: '/tags',
   path: '/tags',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWorkbooksRoute = AuthenticatedWorkbooksRouteImport.update({
+  id: '/workbooks',
+  path: '/workbooks',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -232,10 +244,12 @@ export interface FileRoutesByFullPath {
   '/motivation': typeof AuthenticatedMotivationRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/progress': typeof AuthenticatedProgressRoute
+  '/quizzes': typeof AuthenticatedQuizzesRoute
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/suggest': typeof AuthenticatedSuggestRoute
   '/tags': typeof AuthenticatedTagsRoute
+  '/workbooks': typeof AuthenticatedWorkbooksRoute
   '/api/chat': typeof ApiChatRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/flashcards/$deckId': typeof AuthenticatedFlashcardsDeckIdRoute
@@ -264,10 +278,12 @@ export interface FileRoutesByTo {
   '/motivation': typeof AuthenticatedMotivationRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/progress': typeof AuthenticatedProgressRoute
+  '/quizzes': typeof AuthenticatedQuizzesRoute
   '/review': typeof AuthenticatedReviewRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/suggest': typeof AuthenticatedSuggestRoute
   '/tags': typeof AuthenticatedTagsRoute
+  '/workbooks': typeof AuthenticatedWorkbooksRoute
   '/api/chat': typeof ApiChatRoute
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/flashcards/$deckId': typeof AuthenticatedFlashcardsDeckIdRoute
@@ -300,10 +316,12 @@ export interface FileRoutesById {
   '/_authenticated/motivation': typeof AuthenticatedMotivationRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/progress': typeof AuthenticatedProgressRoute
+  '/_authenticated/quizzes': typeof AuthenticatedQuizzesRoute
   '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/suggest': typeof AuthenticatedSuggestRoute
   '/_authenticated/tags': typeof AuthenticatedTagsRoute
+  '/_authenticated/workbooks': typeof AuthenticatedWorkbooksRoute
   '/api/chat': typeof ApiChatRoute
   '/_authenticated/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/_authenticated/flashcards/$deckId': typeof AuthenticatedFlashcardsDeckIdRoute
@@ -336,10 +354,12 @@ export interface FileRouteTypes {
     | '/motivation'
     | '/onboarding'
     | '/progress'
+    | '/quizzes'
     | '/review'
     | '/settings'
     | '/suggest'
     | '/tags'
+    | '/workbooks'
     | '/api/chat'
     | '/agent/$threadId'
     | '/flashcards/$deckId'
@@ -368,10 +388,12 @@ export interface FileRouteTypes {
     | '/motivation'
     | '/onboarding'
     | '/progress'
+    | '/quizzes'
     | '/review'
     | '/settings'
     | '/suggest'
     | '/tags'
+    | '/workbooks'
     | '/api/chat'
     | '/agent/$threadId'
     | '/flashcards/$deckId'
@@ -403,10 +425,12 @@ export interface FileRouteTypes {
     | '/_authenticated/motivation'
     | '/_authenticated/onboarding'
     | '/_authenticated/progress'
+    | '/_authenticated/quizzes'
     | '/_authenticated/review'
     | '/_authenticated/settings'
     | '/_authenticated/suggest'
     | '/_authenticated/tags'
+    | '/_authenticated/workbooks'
     | '/api/chat'
     | '/_authenticated/agent/$threadId'
     | '/_authenticated/flashcards/$deckId'
@@ -550,6 +574,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProgressRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/quizzes': {
+      id: '/_authenticated/quizzes'
+      path: '/quizzes'
+      fullPath: '/quizzes'
+      preLoaderRoute: typeof AuthenticatedQuizzesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/review': {
       id: '/_authenticated/review'
       path: '/review'
@@ -576,6 +607,13 @@ declare module '@tanstack/react-router' {
       path: '/tags'
       fullPath: '/tags'
       preLoaderRoute: typeof AuthenticatedTagsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/workbooks': {
+      id: '/_authenticated/workbooks'
+      path: '/workbooks'
+      fullPath: '/workbooks'
+      preLoaderRoute: typeof AuthenticatedWorkbooksRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/chat': {
@@ -709,10 +747,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMotivationRoute: typeof AuthenticatedMotivationRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedProgressRoute: typeof AuthenticatedProgressRoute
+  AuthenticatedQuizzesRoute: typeof AuthenticatedQuizzesRoute
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSuggestRoute: typeof AuthenticatedSuggestRoute
   AuthenticatedTagsRoute: typeof AuthenticatedTagsRoute
+  AuthenticatedWorkbooksRoute: typeof AuthenticatedWorkbooksRoute
   AuthenticatedFlashcardsDeckIdRoute: typeof AuthenticatedFlashcardsDeckIdRoute
   AuthenticatedVideosIdRoute: typeof AuthenticatedVideosIdRoute
   AuthenticatedWorkbookVideoIdRoute: typeof AuthenticatedWorkbookVideoIdRoute
@@ -730,10 +770,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMotivationRoute: AuthenticatedMotivationRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedProgressRoute: AuthenticatedProgressRoute,
+  AuthenticatedQuizzesRoute: AuthenticatedQuizzesRoute,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSuggestRoute: AuthenticatedSuggestRoute,
   AuthenticatedTagsRoute: AuthenticatedTagsRoute,
+  AuthenticatedWorkbooksRoute: AuthenticatedWorkbooksRoute,
   AuthenticatedFlashcardsDeckIdRoute: AuthenticatedFlashcardsDeckIdRoute,
   AuthenticatedVideosIdRoute: AuthenticatedVideosIdRoute,
   AuthenticatedWorkbookVideoIdRoute: AuthenticatedWorkbookVideoIdRoute,
