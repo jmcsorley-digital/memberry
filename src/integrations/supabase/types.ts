@@ -511,6 +511,7 @@ export type Database = {
           title: string | null
           url: string
           user_id: string
+          video_id: string | null
         }
         Insert: {
           created_at?: string
@@ -521,8 +522,9 @@ export type Database = {
           tags?: string[]
           takeaway?: string | null
           title?: string | null
-          url: string
+          url?: string
           user_id: string
+          video_id?: string | null
         }
         Update: {
           created_at?: string
@@ -535,8 +537,17 @@ export type Database = {
           title?: string | null
           url?: string
           user_id?: string
+          video_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "motivation_clips_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
