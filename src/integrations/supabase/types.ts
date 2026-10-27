@@ -976,6 +976,13 @@ export type Database = {
         }[]
       }
       default_category_labels: { Args: never; Returns: string[] }
+      default_motivation: {
+        Args: never
+        Returns: {
+          takeaway: string
+          theme: string
+        }[]
+      }
       match_video_chunks: {
         Args: {
           match_count?: number

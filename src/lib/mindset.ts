@@ -21,6 +21,14 @@ export const STARTER_AFFIRMATIONS: { text: string; category: string }[] = [
   { text: "I am grateful for what I have and open to more.", category: "abundance" },
   { text: "Today, I choose progress over perfection.", category: "general" },
   { text: "I am capable of hard things.", category: "general" },
+  { text: "Mistakes are how I learn, not who I am.", category: "growth" },
+  { text: "I keep my promises to myself, one small one at a time.", category: "discipline" },
+  { text: "I show up as myself, and that is enough.", category: "confidence" },
+  { text: "I can rest without earning it first.", category: "calm" },
+  { text: "There is enough room for my success and others' too.", category: "abundance" },
+  { text: "I am patient with myself while I grow.", category: "growth" },
+  { text: "I finish what I start, even when it's messy.", category: "discipline" },
+  { text: "I deserve the good things I am working toward.", category: "general" },
 ];
 
 /** Deterministic pick for the day so the "daily" affirmation is stable. */
