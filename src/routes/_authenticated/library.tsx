@@ -130,7 +130,8 @@ function Library() {
     setOrganizing(failed.length ? { done: queue.length, total: queue.length, failed } : null);
   };
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["library", "sources"] });
+  // Signal every cached page (Home, collections, badge) — not just Library.
+  const refresh = async () => { window.dispatchEvent(new Event("memberry:library-changed")); await queryClient.invalidateQueries({ queryKey: ["library", "sources"] }); };
 
   const generateFor = async (id: string) => {
     setBusyId(id);
