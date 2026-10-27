@@ -60,6 +60,7 @@ function AffirmationsPage() {
   const [addingStarter, setAddingStarter] = useState(false);
 
   useEffect(() => {
+    if (!seedUser) return;
     if (pendingShow && items.some((a) => a.id === pendingShow)) { show(pendingShow); setPendingShow(null); return; }
     if (items.length && (!currentId || !items.some((a) => a.id === currentId))) setCurrentId(ordered[0]?.id ?? null);
   }, [items, seedUser]); // eslint-disable-line react-hooks/exhaustive-deps

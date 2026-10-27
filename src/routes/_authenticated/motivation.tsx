@@ -66,6 +66,7 @@ function MotivationPage() {
   const [favBusy, setFavBusy] = useState(false);
 
   useEffect(() => {
+    if (!seedUser) return;
     if (pendingShow && items.some((r) => r.id === pendingShow)) { setCurrentId(pendingShow); setPendingShow(null); return; }
     if (items.length && (!currentId || !items.some((r) => r.id === currentId))) setCurrentId(ordered[0]?.id ?? null);
   }, [items, seedUser]); // eslint-disable-line react-hooks/exhaustive-deps
