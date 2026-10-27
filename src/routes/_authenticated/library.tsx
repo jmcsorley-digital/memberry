@@ -89,7 +89,7 @@ function Library() {
     try {
       await prep({ data: { video_id: id } });
       const q = await genQ({ data: { video_id: id } });
-      await genT({ data: { video_id: id } });
+      await genT({ data: { video_id: id } }).catch(() => {});
       toast.success(`Generated ${q.count} questions.`);
       await refresh();
     } catch (err) {
