@@ -179,6 +179,8 @@ export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () =
           getContext={() => toWireContext(t.getActiveContext())}
           onStatus={t.setStatus}
           suggestions={suggestedActions(t.activeContext)}
+          autoPrompt={t.pendingPrompt}
+          onAutoPromptSent={t.clearPendingPrompt}
           placeholder="Ask Memberry…"
           emptyHint="Hi! I can give hints, explain ideas, and check your understanding. What are you working on?"
           compact

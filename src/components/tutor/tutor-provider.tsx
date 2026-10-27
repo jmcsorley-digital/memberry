@@ -17,6 +17,10 @@ type TutorState = {
   setPageContext: (c: TutorContext | null) => void;
   switchToPage: () => void;
   openWith: (c: TutorContext) => void;
+  /** Open with context and auto-send one prompt (e.g. "Give me a hint"). */
+  ask: (c: TutorContext, text: string) => void;
+  pendingPrompt: { id: number; text: string } | null;
+  clearPendingPrompt: () => void;
   status: ChatStatus;
   setStatus: (s: ChatStatus) => void;
   getActiveContext: () => TutorContext;
@@ -46,6 +50,9 @@ export function TutorProvider({ children }: { children: ReactNode }) {
   const switchToPage = useCallback(() => setActive(pageContext), [pageContext]);
   const openWith = useCallback((c: TutorContext) => { setActive(c); setOpen(true); }, []);
   const getActiveContext = useCallback(() => activeRef.current, []);
+  const [pendingPrompt, setPending] = useState<{ id: number; text: string } | null>(null);
+  const ask = useCallback((c: TutorContext, text: string) => { activeRef.current = c; setActive(c); setOpen(true); setPending({ id: Date.now(), text }); }, []);
+  const clearPendingPrompt = useCallback(() => setPending(null), []);
 
   const handleOpen = useCallback((o: boolean) => {
     // First open with no topic yet: adopt the page's context.
@@ -57,8 +64,8 @@ export function TutorProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<TutorState>(() => ({
     open, everOpened, setOpen: handleOpen, threadId, setThreadId, threadScope, setThreadScope, activeContext, pageContext, setPageContext,
-    switchToPage, openWith, status, setStatus, getActiveContext,
-  }), [open, everOpened, handleOpen, threadId, threadScope, activeContext, pageContext, setPageContext, switchToPage, openWith, status, getActiveContext]);
+    switchToPage, openWith, status, setStatus, getActiveContext, ask, pendingPrompt, clearPendingPrompt,
+  }), [ask, pendingPrompt, clearPendingPrompt, open, everOpened, handleOpen, threadId, threadScope, activeContext, pageContext, setPageContext, switchToPage, openWith, status, getActiveContext]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
