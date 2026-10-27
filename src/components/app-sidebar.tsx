@@ -34,7 +34,6 @@ import { WhatsNew } from "@/components/whats-new";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BrandMark } from "@/components/brand-mark";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { useTutor } from "@/components/tutor/tutor-provider";
 import { useReviewDueCount } from "@/hooks/use-review-due-count";
 
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }> };
@@ -59,7 +58,6 @@ const mindset: Item[] = [
 
 export function AppSidebar() {
   const { state, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
-  const tutor = useTutor();
   const dueCount = useReviewDueCount();
   const collapsed = state === "collapsed" && !isMobile;
   const pathname = useRouterState({ select: (r) => r.location.pathname });
