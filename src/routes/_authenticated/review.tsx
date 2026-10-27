@@ -1,3 +1,5 @@
+import { playSound } from "@/lib/sound";
+import { SoundToggle } from "@/components/sound-toggle";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -178,7 +180,7 @@ function Review() {
     const cards = [...(qr.data ?? []), ...(fr.data ?? [])].map(build).filter(Boolean) as DueCard[];
     setQueue(cards);
     setTotal(cards.length);
-    setSession({ done: 0, correct: 0 });
+    setSession({ done: 0, correct: 0 }); soundSessionRef.current += 1;
     lastRef.current = null;
     window.dispatchEvent(new CustomEvent("yu:refresh"));
     setBonus(false);
@@ -213,7 +215,7 @@ function Review() {
     setQueue(picked10);
     setTotal(picked10.length);
     setBonus(true);
-    setSession({ done: 0, correct: 0 });
+    setSession({ done: 0, correct: 0 }); soundSessionRef.current += 1;
     resetCard();
     setLoading(false);
   };
@@ -245,9 +247,15 @@ function Review() {
     window.dispatchEvent(new CustomEvent("yu:refresh"));
   };
 
-  const reveal = (isCorrect: boolean | null) => { setCorrect(isCorrect); setRevealed(true); };
+  const soundSessionRef = useRef(0);
+  const soundSeqRef = useRef(0);
+  const reveal = (isCorrect: boolean | null) => {
+    setCorrect(isCorrect); setRevealed(true);
+    if (isCorrect !== null && queue[0]) playSound(isCorrect ? "correct" : "tryAgain", `review-answer:${queue[0].id}:${++soundSeqRef.current}`);
+  };
 
   const advance = (wasCorrect: boolean) => {
+    if (queue.length === 1) playSound("complete", `review-complete:${soundSessionRef.current}`);
     setSession((s) => ({ done: s.done + 1, correct: s.correct + (wasCorrect ? 1 : 0) }));
     setQueue((q) => q.slice(1));
     resetCard();
@@ -398,6 +406,7 @@ function Review() {
           <Minimize2 className="h-4 w-4" /> Exit focus
         </Button>
       ) : (
+        <SoundToggle />
         <Button variant="outline" className="h-11 gap-2 rounded-xl" onClick={() => setFocusMode(true)}>
           <Focus className="h-4 w-4" /> Focus mode
         </Button>
