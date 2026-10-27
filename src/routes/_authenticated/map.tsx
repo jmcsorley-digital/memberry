@@ -2,400 +2,288 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import {
-  getLearningMap,
-  rebuildLearningMap,
-  type LearningMapPayload,
-  type LearningMapSkill,
-} from "@/lib/learning-map.functions";
+import { ArrowRight, Flame, List, Loader2, Map as MapIcon, RefreshCw, Sparkles, X } from "lucide-react";
+import { getLearningMap, rebuildLearningMap, type LearningMapPayload } from "@/lib/learning-map.functions";
+import { filterTree, UNCATEGORIZED_ID, type MapNode, type MapStatus } from "@/lib/learning-map-tree";
+import { CATEGORIES } from "@/lib/classification";
 import { LearningMapCanvas, STATUS_LABEL } from "@/components/learning-map-canvas";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
-import {
-  ArrowRight,
-  Check,
-  Flame,
-  Layers,
-  List,
-  Loader2,
-  Map as MapIcon,
-  RefreshCw,
-  Sparkles,
-} from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/map")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Learning Map — Memberry" },
-      {
-        name: "description",
-        content:
-          "See the topics and skills your YouTube viewing has built, what you've mastered, and what to study next.",
-      },
+      { name: "description", content: "See your categories, topics and concepts as a learning tree, with what to review next." },
       { property: "og:title", content: "Learning Map — Memberry" },
-      {
-        property: "og:description",
-        content: "A personalized map of everything you're learning on YouTube.",
-      },
+      { property: "og:description", content: "A left-to-right learning tree built from your Library." },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LearningMapPage,
 });
 
-const FILTERS = [
+const FILTERS: { key: MapStatus | "all"; label: string }[] = [
   { key: "all", label: "All" },
   { key: "mastered", label: "Mastered" },
   { key: "progress", label: "In progress" },
   { key: "review", label: "Needs review" },
-  { key: "recommended", label: "Recommended" },
-] as const;
+  { key: "recommended", label: "Not practiced yet" },
+];
 
-type FilterKey = (typeof FILTERS)[number]["key"];
+function flatten(nodes: MapNode[]): MapNode[] {
+  return nodes.flatMap((n) => [n, ...flatten(n.children)]);
+}
+
+function defaultExpanded(tree: MapNode[]): Set<string> {
+  const s = new Set<string>();
+  const concepts = tree.reduce((a, c) => a + c.children.reduce((b, t) => b + t.children.length, 0), 0);
+  for (const c of tree) {
+    s.add(c.id);
+    if (concepts <= 12) for (const t of c.children) s.add(t.id);
+  }
+  return s;
+}
 
 function LearningMapPage() {
   const load = useServerFn(getLearningMap);
   const rebuild = useServerFn(rebuildLearningMap);
-
+  const isMobile = useIsMobile();
   const [data, setData] = useState<LearningMapPayload | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [building, setBuilding] = useState(false);
   const [view, setView] = useState<"map" | "list">("map");
-  const [filter, setFilter] = useState<FilterKey>("all");
-  const [domainId, setDomainId] = useState<string | null>(null);
-  const [skillId, setSkillId] = useState<string | null>(null);
+  const [status, setStatus] = useState<MapStatus | "all">("all");
+  const [category, setCategory] = useState<string>("all");
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const payload = await load({ data: undefined });
-      setData(payload);
+      const p = await load({ data: undefined });
+      setData(p);
+      setError(null);
+      setExpanded((e) => (e.size ? e : defaultExpanded(p.tree)));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't load your map");
+      setError(err instanceof Error ? err.message : "Couldn't load your map");
     } finally {
       setLoading(false);
     }
   }, [load]);
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   const onRebuild = async () => {
     setBuilding(true);
     try {
-      const res = await rebuild({ data: undefined });
-      toast.success(`Map updated · ${res.domains} areas, ${res.skills} skills`);
+      const r = await rebuild({ data: {} });
+      toast.success(`Concepts refreshed · ${r.concepts} found across ${r.categories} categories`);
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't rebuild the map");
+      toast.error(err instanceof Error ? err.message : "Couldn't refresh the map");
     } finally {
       setBuilding(false);
     }
   };
 
-  const matches = useCallback(
-    (s: LearningMapSkill) => filter === "all" || s.status === filter,
-    [filter],
-  );
-
-  const domains = data?.domains ?? [];
-  const activeDomain = domains.find((d) => d.id === domainId) ?? null;
-  const selectedSkill = useMemo(
-    () => domains.flatMap((d) => d.skills).find((s) => s.id === skillId) ?? null,
-    [domains, skillId],
-  );
-  const overall = domains.length
-    ? Math.round(domains.reduce((a, d) => a + d.progress, 0) / domains.length)
-    : 0;
+  const tree = data?.tree ?? [];
+  const present = useMemo(() => new Set(tree.map((n) => n.category)), [tree]);
+  const roots = useMemo(() => {
+    const scoped = category === "all" ? tree : tree.filter((n) => n.category === category);
+    return filterTree(scoped, status);
+  }, [tree, category, status]);
+  const all = useMemo(() => flatten(tree), [tree]);
+  const selected = all.find((n) => n.id === selectedId) ?? null;
+  const toggle = (id: string) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   if (loading) {
+    return <div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin" />Loading your map…</div>;
+  }
+  if (error) {
     return (
-      <div className="flex h-64 items-center justify-center text-muted-foreground">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Building your view…
-      </div>
+      <Card className="mx-auto max-w-xl p-8 text-center">
+        <p className="font-medium">We couldn't load your Learning Map.</p>
+        <p className="mt-1 text-sm text-muted-foreground">{error}</p>
+        <Button className="mt-4" onClick={() => { setLoading(true); void refresh(); }}>Try again</Button>
+      </Card>
     );
   }
-
-  if (!data || domains.length === 0) {
+  if (!data || tree.length === 0) {
     return (
       <Card className="mx-auto max-w-2xl p-10 text-center">
         <MapIcon className="mx-auto h-10 w-10 text-muted-foreground" />
-        <h2 className="mt-4 text-lg font-semibold">Your learning map grows as you watch</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Add a few videos and take their quizzes. We'll group what you're learning into subject
-          areas and skills, then show you what to study next.
-        </p>
-        <div className="mt-6 grid grid-cols-3 gap-3 text-xs text-muted-foreground">
-          <div className="rounded-lg border p-3">
-            <p className="text-2xl font-semibold text-foreground">1</p>
-            video · a first skill appears
-          </div>
-          <div className="rounded-lg border p-3">
-            <p className="text-2xl font-semibold text-foreground">3</p>
-            videos · branches form
-          </div>
-          <div className="rounded-lg border p-3">
-            <p className="text-2xl font-semibold text-foreground">8</p>
-            videos · a full curriculum
-          </div>
-        </div>
-        <div className="mt-6 flex justify-center gap-2">
-          <Button onClick={onRebuild} disabled={building} className="gap-2">
-            {building ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            Build my map
-          </Button>
-          <Link to="/library">
-            <Button variant="outline">Open library</Button>
-          </Link>
-        </div>
+        <h2 className="mt-4 text-lg font-semibold">Your learning map grows as you add content</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">Add a source and Memberry sorts it into a category and topics. They'll show up here as a learning tree.</p>
       </Card>
     );
   }
 
-  const stats = data.stats;
-  const rec = data.recommendations;
+  const { stats, recommendations: rec } = data;
+  const detail = selected && <NodeDetails node={selected} onClose={() => setSelectedId(null)} />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border p-0.5">
-          <Button
-            variant={view === "map" ? "secondary" : "ghost"}
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setView("map")}
-          >
-            <MapIcon className="h-4 w-4" /> Map
-          </Button>
-          <Button
-            variant={view === "list" ? "secondary" : "ghost"}
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setView("list")}
-          >
-            <List className="h-4 w-4" /> List
-          </Button>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-semibold">Learning Map</h1>
+          <p className="text-sm text-muted-foreground">Categories, topics and concepts from your Library, left to right.</p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              onClick={() => setFilter(f.key)}
-              className={cn(
-                "rounded-full border px-3 py-1 text-xs transition-colors",
-                filter === f.key
-                  ? "bg-secondary font-medium text-secondary-foreground"
-                  : "text-muted-foreground hover:bg-accent",
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto gap-1.5"
-          onClick={onRebuild}
-          disabled={building}
-        >
-          {building ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          Refresh map
+        <Button variant="outline" onClick={() => void onRebuild()} disabled={building}>
+          {building ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Refresh concepts
         </Button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <Card className="overflow-hidden p-3">
-            <div className="mb-2 flex items-center gap-1.5 px-1 text-sm text-muted-foreground">
-              <button type="button" className="hover:text-foreground" onClick={() => { setDomainId(null); setSkillId(null); }}>
-                You
-              </button>
-              {activeDomain && (
-                <>
-                  <span>›</span>
-                  <span className="font-medium text-foreground">{activeDomain.label}</span>
-                </>
-              )}
-            </div>
-            {view === "map" ? (
-              <LearningMapCanvas
-                domains={domains}
-                profileLabel="Your learning"
-                overallProgress={overall}
-                selectedDomainId={domainId}
-                selectedSkillId={skillId}
-                matches={matches}
-                onSelectDomain={setDomainId}
-                onSelectSkill={setSkillId}
-              />
-            ) : (
-              <div className="space-y-3 p-1">
-                {domains.map((d) => (
-                  <div key={d.id} className="rounded-lg border">
-                    <div
-                      className="flex items-center gap-3 rounded-t-lg px-3 py-2"
-                      style={{ backgroundColor: `var(--map-${d.color_key}-soft)` }}
-                    >
-                      <Layers className="h-4 w-4" />
-                      <p className="font-medium">{d.label}</p>
-                      <span className="ml-auto text-xs text-muted-foreground">{d.progress}%</span>
-                    </div>
-                    <ul className="divide-y">
-                      {d.skills.filter(matches).map((s) => (
-                        <li key={s.id}>
-                          <button
-                            type="button"
-                            onClick={() => setSkillId(s.id === skillId ? null : s.id)}
-                            className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-accent"
-                          >
-                            <span className="flex-1 truncate">{s.label}</span>
-                            <Badge variant="secondary" className="text-[10px]">
-                              {STATUS_LABEL[s.status]}
-                            </Badge>
-                            <span className="w-10 text-right text-xs text-muted-foreground">
-                              {s.progress}%
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                      {d.skills.filter(matches).length === 0 && (
-                        <li className="px-3 py-2 text-xs text-muted-foreground">
-                          Nothing matches this filter here.
-                        </li>
-                      )}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat label="Sources" value={stats.sources} />
+        <Stat label="Topics · concepts" value={`${stats.topics} · ${stats.concepts}`} />
+        <Stat label="Strongest area" value={stats.strongest ?? "Not practiced yet"} />
+        <Stat label="Streak" value={<span className="inline-flex items-center gap-1"><Flame className="h-4 w-4 text-streak" />{stats.streak} days</span>} />
+      </div>
 
-        <div className="space-y-4">
-          <Card className="p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Overall progress</p>
-            <p className="mt-1 text-3xl font-semibold">{overall}%</p>
-            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${overall}%` }} />
-            </div>
-            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dt className="text-xs text-muted-foreground">Skills mastered</dt>
-                <dd className="font-medium">{stats.mastered_skills} / {stats.skills}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Quiz answers</dt>
-                <dd className="font-medium">{stats.reviews}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">Sources</dt>
-                <dd className="font-medium">{stats.videos}</dd>
-              </div>
-              <div>
-                <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Flame className="h-3 w-3" /> Streak
-                </dt>
-                <dd className="font-medium">{stats.streak} day{stats.streak === 1 ? "" : "s"}</dd>
-              </div>
-            </dl>
-            {stats.strongest && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                Strongest area: <span className="font-medium text-foreground">{stats.strongest}</span>
-              </p>
-            )}
-          </Card>
-
-          {selectedSkill ? (
-            <Card className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Skill</p>
-                  <h3 className="mt-0.5 font-semibold">{selectedSkill.label}</h3>
-                </div>
-                <Badge variant="secondary">{STATUS_LABEL[selectedSkill.status]}</Badge>
-              </div>
-              {selectedSkill.summary && (
-                <p className="mt-2 text-sm text-muted-foreground">{selectedSkill.summary}</p>
-              )}
-              <p className="mt-3 text-xs text-muted-foreground">
-                {selectedSkill.mastered_count} of {selectedSkill.question_count} questions mastered
-                {selectedSkill.due_count > 0 ? ` · ${selectedSkill.due_count} due` : ""}
-              </p>
-              <div className="mt-3 space-y-1">
-                {selectedSkill.videos.map((v) => (
-                  <Link
-                    key={v.id}
-                    to="/videos/$id"
-                    params={{ id: v.id }}
-                    className="block truncate text-sm text-primary hover:underline"
-                  >
-                    {v.title ?? "Untitled"}
-                  </Link>
-                ))}
-              </div>
-              {selectedSkill.due_count > 0 && (
-                <Link to="/review" className="mt-3 block">
-                  <Button size="sm" className="w-full gap-1.5">
-                    Review these cards <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-              )}
-            </Card>
-          ) : (
-            <Card className="p-4">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">Recommended next</p>
-              <div className="mt-3 space-y-2">
-                {rec.study && (
-                  <div className="rounded-lg border p-3">
-                    <p className="flex items-center gap-1.5 text-sm font-medium">
-                      <Sparkles className="h-3.5 w-3.5" /> Study {rec.study.label}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">in {rec.study.domain}</p>
-                    {rec.study.video_id && (
-                      <Link
-                        to="/videos/$id"
-                        params={{ id: rec.study.video_id }}
-                        className="mt-1 inline-block text-xs text-primary hover:underline"
-                      >
-                        Open the source video
-                      </Link>
-                    )}
-                  </div>
-                )}
-                {rec.review && (
-                  <div className="rounded-lg border p-3">
-                    <p className="text-sm font-medium">Review {rec.review.label}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {rec.review.due} card{rec.review.due === 1 ? "" : "s"} due in {rec.review.domain}
-                    </p>
-                    <Link to="/review" className="mt-1 inline-block text-xs text-primary hover:underline">
-                      Start review
-                    </Link>
-                  </div>
-                )}
-                {rec.explore && (
-                  <div className="rounded-lg border p-3">
-                    <p className="text-sm font-medium">Go deeper on {rec.explore}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Your thinnest branch — add a video here to grow it.
-                    </p>
-                  </div>
-                )}
-                {!rec.study && !rec.review && !rec.explore && (
-                  <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <Check className="h-4 w-4" /> You're all caught up.
-                  </p>
-                )}
-              </div>
-            </Card>
+      {(rec.review || rec.practice || stats.uncategorized > 0) && (
+        <div className="flex flex-wrap gap-2">
+          {rec.review && (
+            <Button asChild size="sm"><Link to="/review" search={{ tag: rec.review.tagId }}>Review {rec.review.label} · {rec.review.due} due<ArrowRight className="h-4 w-4" /></Link></Button>
+          )}
+          {rec.practice && (
+            <Button asChild size="sm" variant="secondary"><Link to="/videos/$id" params={{ id: rec.practice.videoId }} search={{ tab: "quiz" }}>Start practicing {rec.practice.label}<ArrowRight className="h-4 w-4" /></Link></Button>
+          )}
+          {stats.uncategorized > 0 && (
+            <Button asChild size="sm" variant="outline"><Link to="/library" search={{ category: "none" }}><Sparkles className="h-4 w-4" />Organize {stats.uncategorized} uncategorized</Link></Button>
           )}
         </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={category} onValueChange={setCategory}>
+          <SelectTrigger className="w-56" aria-label="Category"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All categories</SelectItem>
+            {CATEGORIES.filter((c) => present.has(c)).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            {present.has(UNCATEGORIZED_ID) && <SelectItem value={UNCATEGORIZED_ID}>Uncategorized</SelectItem>}
+          </SelectContent>
+        </Select>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Status">
+          {FILTERS.map((f) => (
+            <Button key={f.key} size="sm" variant={status === f.key ? "default" : "ghost"} aria-pressed={status === f.key} onClick={() => setStatus(f.key)}>{f.label}</Button>
+          ))}
+        </div>
+        <div className="ml-auto flex gap-1">
+          <Button size="sm" variant={view === "map" ? "secondary" : "ghost"} onClick={() => setView("map")}><MapIcon className="h-4 w-4" />Map</Button>
+          <Button size="sm" variant={view === "list" ? "secondary" : "ghost"} onClick={() => setView("list")}><List className="h-4 w-4" />List</Button>
+        </div>
+      </div>
+
+      {stats.concepts === 0 && (
+        <p className="text-sm text-muted-foreground">No concepts yet. Use "Refresh concepts" to find specific ideas within your topics.</p>
+      )}
+
+      {roots.length === 0 ? (
+        <Card className="p-8 text-center text-sm text-muted-foreground">Nothing matches these filters.</Card>
+      ) : (
+        <div className={cn("grid gap-4", selected && !isMobile && "lg:grid-cols-[1fr_340px]")}>
+          {view === "map" ? (
+            <LearningMapCanvas roots={roots} expanded={expanded} onToggle={toggle} selectedId={selectedId} onSelect={setSelectedId} />
+          ) : (
+            <Card className="p-4"><TreeList nodes={roots} expanded={expanded} onToggle={toggle} selectedId={selectedId} onSelect={setSelectedId} /></Card>
+          )}
+          {selected && !isMobile && <Card className="h-fit p-4">{detail}</Card>}
+        </div>
+      )}
+
+      {isMobile && (
+        <Sheet open={!!selected} onOpenChange={(o) => !o && setSelectedId(null)}>
+          <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto">
+            <SheetHeader><SheetTitle>{selected?.label}</SheetTitle></SheetHeader>
+            {detail}
+          </SheetContent>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <Card className="p-4">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate text-lg font-semibold">{value}</p>
+    </Card>
+  );
+}
+
+function TreeList({ nodes, expanded, onToggle, selectedId, onSelect, depth = 0 }: { nodes: MapNode[]; expanded: Set<string>; onToggle: (id: string) => void; selectedId: string | null; onSelect: (id: string) => void; depth?: number }) {
+  return (
+    <ul role={depth === 0 ? "tree" : "group"} className="space-y-1">
+      {nodes.map((n) => {
+        const open = expanded.has(n.id);
+        return (
+          <li key={n.id} role="treeitem" aria-expanded={n.children.length ? open : undefined} aria-selected={n.id === selectedId}>
+            <div className="flex items-center gap-2" style={{ paddingLeft: depth * 20 }}>
+              {n.children.length > 0 ? (
+                <button type="button" className="w-5 text-muted-foreground" aria-label={`${open ? "Collapse" : "Expand"} ${n.label}`} onClick={() => onToggle(n.id)}>{open ? "▾" : "▸"}</button>
+              ) : <span className="w-5" />}
+              <button type="button" onClick={() => onSelect(n.id)} className={cn("flex-1 rounded-md px-2 py-1 text-left text-sm hover:bg-muted", n.id === selectedId && "bg-primary/10 font-medium", n.level === "category" && "font-semibold")}>
+                {n.label}
+              </button>
+              <span className="text-xs text-muted-foreground">{n.sources.length} {n.sources.length === 1 ? "source" : "sources"} · {STATUS_LABEL[n.progress.status]}</span>
+            </div>
+            {open && n.children.length > 0 && <TreeList nodes={n.children} expanded={expanded} onToggle={onToggle} selectedId={selectedId} onSelect={onSelect} depth={depth + 1} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function NodeDetails({ node, onClose }: { node: MapNode; onClose: () => void }) {
+  const p = node.progress;
+  const levelName = node.level === "category" ? "Category" : node.level === "topic" ? "Topic" : "Concept";
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <Badge variant="secondary">{levelName}</Badge>
+          <h2 className="mt-1 text-lg font-semibold">{node.label}</h2>
+          {node.level !== "category" && <p className="text-xs text-muted-foreground">{node.category}</p>}
+        </div>
+        <Button size="icon" variant="ghost" aria-label="Close details" onClick={onClose} className="hidden lg:inline-flex"><X className="h-4 w-4" /></Button>
+      </div>
+      {node.summary && <p className="text-sm">{node.summary}</p>}
+      <div className="rounded-lg bg-muted/50 p-3 text-sm">
+        <p className="font-medium">{p.percent === null ? STATUS_LABEL[p.status] : `${p.percent}% mastered`}</p>
+        <p className="text-xs text-muted-foreground">{p.items} study items · {p.started} practiced · {p.due} due now</p>
+      </div>
+      {node.category === UNCATEGORIZED_ID && (
+        <Button asChild size="sm" variant="outline" className="w-full"><Link to="/library" search={{ category: "none" }}><Sparkles className="h-4 w-4" />Organize these sources</Link></Button>
+      )}
+      {p.due > 0 && node.tagId && (
+        <Button asChild size="sm" className="w-full"><Link to="/review" search={{ tag: node.tagId }}>Review this topic</Link></Button>
+      )}
+      {p.due > 0 && !node.tagId && (
+        <Button asChild size="sm" className="w-full"><Link to="/review">Review due cards</Link></Button>
+      )}
+      <div>
+        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Sources</p>
+        <ul className="space-y-1">
+          {node.sources.slice(0, 12).map((s) => (
+            <li key={s.id}>
+              <Link to="/videos/$id" params={{ id: s.id }} className="block rounded-md px-2 py-1 text-sm hover:bg-muted">
+                <span className="line-clamp-1">{s.title ?? "Untitled source"}</span>
+                {s.channel && <span className="block text-xs text-muted-foreground">{s.channel}</span>}
+              </Link>
+            </li>
+          ))}
+          {node.sources.length > 12 && <li className="px-2 text-xs text-muted-foreground">+{node.sources.length - 12} more</li>}
+        </ul>
       </div>
     </div>
   );
