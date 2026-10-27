@@ -12,6 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { ArrowRight, MoreHorizontal, CheckCircle2, Circle, AlertCircle } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ArrowLeft, Check, X, Trash2, Sparkles, Lightbulb, Plus, Pencil, ClipboardList, Layers, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags, suggestQuestion, addSuggestedQuestion } from "@/lib/quiz.functions";
@@ -30,9 +34,32 @@ import { summarizeTranscript } from "@/lib/summary.functions";
 
 export const Route = createFileRoute("/_authenticated/videos/$id")({
   staticData: { sitemap: false },
-  head: () => ({ meta: [{ title: "Source — Memberry" }] }),
+  validateSearch: (s: Record<string, unknown>): { tab?: string; from?: string } => ({
+    tab: typeof s.tab === "string" ? s.tab : undefined,
+    from: typeof s.from === "string" ? s.from : undefined,
+  }),
+  head: () => ({ meta: [{ title: "Study pack — Memberry" }] }),
   component: VideoPage,
 });
+
+const TABS = [
+  { value: "overview", label: "Overview" },
+  { value: "quiz", label: "Quiz" },
+  { value: "flashcards", label: "Flashcards" },
+  { value: "workbook", label: "Workbook" },
+  { value: "source", label: "Source" },
+] as const;
+
+function ReadyRow({ label, ready, detail, action, error }: { label: string; ready: boolean; detail: string; action: React.ReactNode; error?: boolean }) {
+  return (
+    <li className="flex items-center gap-3 py-2">
+      {error ? <AlertCircle className="h-4 w-4 shrink-0 text-destructive" /> : ready ? <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" /> : <Circle className="h-4 w-4 shrink-0 text-muted-foreground" />}
+      <span className="w-24 shrink-0 text-sm font-medium">{label}</span>
+      <span className={cn("min-w-0 flex-1 truncate text-sm", error ? "text-destructive" : "text-muted-foreground")}>{detail}</span>
+      {action}
+    </li>
+  );
+}
 
 type Q = {
   id: string;
@@ -56,7 +83,19 @@ type SuggestedQ = {
 
 function VideoPage() {
   const { id } = Route.useParams();
-  const navigate = useNavigate();
+  const navigate = useNavigate({ from: "/videos/$id" });
+  const search = Route.useSearch();
+  const from = search.from;
+  const tab = TABS.some((t) => t.value === search.tab) ? (search.tab as string) : "overview";
+  const setTab = (v: string) => navigate({ search: (prev) => ({ ...prev, tab: v }) });
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [hasWorkbook, setHasWorkbook] = useState(false);
+  const [cardCount, setCardCount] = useState(0);
+  const [generateError, setGenerateError] = useState<string | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [flashError, setFlashError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<null | "delete" | "regen">(null);
   const removeVideo = useServerFn(deleteVideo);
   const prep = useServerFn(prepareExistingVideo);
   const genQ = useServerFn(generateQuestions);
@@ -86,7 +125,12 @@ function VideoPage() {
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
 
   const load = useCallback(async () => {
-    const { data: v } = await supabase
+    setLoadError(false);
+    try { await loadInner(); setLoaded(true); } catch { setLoadError(true); }
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadInner = async () => {
+    const { data: v, error: vErr } = await supabase
       .from("videos")
       .select("id, title, channel, youtube_url, video_id, transcript, notes, storage_path, summary, source_url")
       .eq("id", id)
@@ -94,7 +138,14 @@ function VideoPage() {
     setVideo(v);
     if (v?.summary) setSummary(v.summary);
     const { data: deck } = await supabase.from("flashcard_decks").select("id").eq("video_id", id).maybeSingle();
+    if (vErr) throw vErr;
     setDeckId(deck?.id ?? null);
+    if (deck?.id) {
+      const { count } = await supabase.from("flashcards").select("id", { count: "exact", head: true }).eq("deck_id", deck.id);
+      setCardCount(count ?? 0);
+    }
+    const { data: wb } = await supabase.from("workbooks").select("id").eq("video_id", id).limit(1);
+    setHasWorkbook((wb ?? []).length > 0);
     const { data: q } = await supabase
       .from("questions")
       .select("id, question_text, answer, talking_point, choices, correct_index")
@@ -127,7 +178,7 @@ function VideoPage() {
       .select("id, slug, label")
       .order("label");
     setAllTags((all ?? []) as Tag[]);
-  }, [id]);
+  };
 
   useEffect(() => { load(); }, [load]);
 
@@ -223,6 +274,7 @@ function VideoPage() {
   const runGenerate = async () => {
     if (!video) return;
     setGenerating(true);
+    setGenerateError(null);
     try {
       await prep({ data: { video_id: video.id } });
       const q = await genQ({ data: { video_id: video.id } });
@@ -230,7 +282,9 @@ function VideoPage() {
       toast.success(`Generated ${q.count} questions.`);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Generation failed");
+      const m = err instanceof Error ? err.message : "Generation failed";
+      setGenerateError(m);
+      toast.error(m);
     } finally {
       setGenerating(false);
     }
@@ -239,12 +293,15 @@ function VideoPage() {
   const makeFlashcards = async () => {
     if (!video) return;
     setMakingCards(true);
+    setFlashError(null);
     try {
       const res = await genFlashcards({ data: { video_id: video.id } });
       toast.success(`Built ${res.count} flashcards.`);
       navigate({ to: "/flashcards/$deckId", params: { deckId: res.deck_id } });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't build flashcards");
+      const m = err instanceof Error ? err.message : "Couldn't build flashcards";
+      setFlashError(m);
+      toast.error(m);
     } finally {
       setMakingCards(false);
     }
@@ -253,21 +310,74 @@ function VideoPage() {
   const runSummarize = async () => {
     if (!video) return;
     setSummarizing(true);
+    setSummaryError(null);
     try {
       const res = await summarize({ data: { video_id: video.id } });
       setSummary(res.summary);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't summarize this source");
+      const m = err instanceof Error ? err.message : "Couldn't summarize this source";
+      setSummaryError(m);
+      toast.error(m);
     } finally {
       setSummarizing(false);
     }
   };
 
+  const addAllToReview = async () => {
+    setAddingAll(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not signed in");
+      const r = await replenish(supabase, user.id, 0, { all: true, sourceId: id });
+      toast.success(`Added ${r.added} item${r.added === 1 ? "" : "s"} to review`);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't add to review");
+    } finally {
+      setAddingAll(false);
+    }
+  };
+
+  const runDelete = async () => {
+    if (!video) return;
+    try {
+      await removeVideo({ data: { video_id: video.id } });
+      toast.success("Source deleted");
+      navigate({ to: from === "library" ? "/library" : "/dashboard" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed");
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <Link to="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" /> Back to dashboard
-      </Link>
+      <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{confirm === "delete" ? "Delete this source?" : "Regenerate questions?"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirm === "delete"
+                ? `"${video?.title ?? "This source"}" and all its questions, cards, and reviews will be removed. This can't be undone.`
+                : "This replaces the quiz questions for this source. Review items you already saved stay in your queue but won't be linked to the new questions."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void (confirm === "delete" ? runDelete() : runGenerate())}>
+              {confirm === "delete" ? "Delete" : "Regenerate"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {from === "library" ? (
+        <Link to="/library" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" /> Back to Library
+        </Link>
+      ) : (
+        <Link to="/dashboard" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" /> Back to dashboard
+        </Link>
+      )}
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <EditableText
@@ -395,121 +505,108 @@ function VideoPage() {
             </Popover>
           </div>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-1.5"
-          onClick={async () => {
-            if (!video) return;
-            if (!confirm(`Delete "${video.title ?? "this source"}" and all its questions, cards, and reviews?`)) return;
-            try {
-              await removeVideo({ data: { video_id: video.id } });
-              toast.success("Source deleted");
-              navigate({ to: "/dashboard" });
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Delete failed");
-            }
-          }}
-        >
-          <Trash2 className="h-4 w-4" /> Delete source
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <AskMemberryButton className="gap-1.5" onClick={() => tutor.openWith({ key: `source:${id}`, kind: "source", sourceId: id, sourceTitle: video?.title ?? null })} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="More actions"><MoreHorizontal className="h-4 w-4" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={!video?.transcript || summarizing} onSelect={() => void runSummarize()}>
+                <FileText className="h-4 w-4" /> {summary ? "Regenerate summary" : "Summarize"}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!video?.transcript || generating} onSelect={() => setConfirm("regen")}>
+                <Sparkles className="h-4 w-4" /> Regenerate questions
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirm("delete")}>
+                <Trash2 className="h-4 w-4" /> Delete source
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
-      {video?.storage_path && (
-        <PdfViewer storagePath={video.storage_path} title={video.title ?? "Document"} />
-      )}
-      {video && ["text", "markdown"].includes(sourceType(video.video_id)) && video.transcript && (
-        <TextSourceView content={video.transcript} markdown={sourceType(video.video_id) === "markdown"} />
-      )}
-      {video?.video_id && !video.storage_path && sourceType(video.video_id) === "video" && (
-        <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
-          <iframe
-            src={youtubeEmbedUrl(video.video_id)}
-            title={video.title ?? "YouTube video"}
-            className="h-full w-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-          />
+      <Tabs value={tab} onValueChange={(v) => navigate({ to: ".", search: (prev: Record<string, unknown>) => ({ ...prev, tab: v }), replace: true })}>
+        <div className="-mx-1 overflow-x-auto px-1">
+          <TabsList className="h-auto">
+            {TABS.map((t) => (
+              <TabsTrigger key={t.value} value={t.value} className="px-3 py-1.5">{t.label}</TabsTrigger>
+            ))}
+          </TabsList>
         </div>
-      )}
 
-      {video && (
-        <NotesEditor
-          value={video.notes ?? ""}
-          onSave={async (val) => {
-            const { error } = await supabase.from("videos").update({ notes: val || null }).eq("id", id);
-            if (error) throw error;
-            setVideo((v) => (v ? { ...v, notes: val || null } : v));
-          }}
-        />
-      )}
+        <TabsContent value="overview" className="mt-4 space-y-4">
+          {loadError ? (
+            <Card className="p-4">
+              <p className="text-sm text-destructive">Couldn't load this study pack.</p>
+              <Button size="sm" variant="outline" className="mt-2" onClick={() => void load()}>Retry</Button>
+            </Card>
+          ) : !loaded ? (
+            <Card className="p-4"><p className="text-sm text-muted-foreground">Loading study pack…</p></Card>
+          ) : (
+            <>
+              <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-lg font-bold">{questions.length > 0 ? "Ready to practice" : "No quiz yet"}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {questions.length > 0
+                      ? `${questions.length} question${questions.length === 1 ? "" : "s"} from this source.`
+                      : video?.transcript ? "Generate questions from this source to start practicing." : "This source has no text yet, so a quiz can't be made."}
+                  </p>
+                  {generateError && <p className="mt-1 text-sm text-destructive">Generation failed: {generateError}</p>}
+                </div>
+                {questions.length > 0 ? (
+                  <Button size="lg" className="gap-2" onClick={() => setTab("quiz")}>Start the quiz <ArrowRight className="h-4 w-4" /></Button>
+                ) : video?.transcript ? (
+                  <Button size="lg" className="gap-2" onClick={runGenerate} disabled={generating}>
+                    <Sparkles className="h-4 w-4" /> {generating ? "Generating…" : generateError ? "Retry" : "Generate questions"}
+                  </Button>
+                ) : null}
+              </Card>
 
-      {video?.transcript && (
-        <Card className="flex flex-wrap items-center gap-2 p-4">
-          <p className="mr-2 text-sm font-medium">Study tools</p>
-          <Link to="/workbook/$videoId" params={{ videoId: id }}>
-            <Button variant="outline" size="sm" className="gap-1.5">
-              <ClipboardList className="h-4 w-4" /> Action workbook
-            </Button>
-          </Link>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() =>
-              deckId ? navigate({ to: "/flashcards/$deckId", params: { deckId } }) : makeFlashcards()
-            }
-            disabled={makingCards}
-          >
-            <Layers className="h-4 w-4" /> {makingCards ? "Building…" : deckId ? "Open flashcards" : "Make flashcards"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            disabled={addingAll || pendingCount === 0}
-            onClick={async () => {
-              setAddingAll(true);
-              try {
-                const { data: { user } } = await supabase.auth.getUser();
-                if (!user) throw new Error("Not signed in");
-                const r = await replenish(supabase, user.id, 0, { all: true, sourceId: id });
-                toast.success(`Added ${r.added} item${r.added === 1 ? "" : "s"} to review`);
-                await load();
-              } catch (e) {
-                toast.error(e instanceof Error ? e.message : "Couldn't add to review");
-              } finally {
-                setAddingAll(false);
-              }
-            }}
-          >
-            <Check className="h-4 w-4" />
-            {addingAll ? "Adding…" : pendingCount === 0 ? "All in review" : `Add all to review (${pendingCount})`}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={runSummarize}
-            disabled={summarizing}
-          >
-            <FileText className="h-4 w-4" /> {summarizing ? "Summarizing…" : summary ? "Regenerate summary" : "Summarize"}
-          </Button>
-          {summary && (
-            <div className="mt-3 w-full border-t pt-3">
-              <p className="text-sm font-medium">Summary</p>
-              <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{summary}</p>
-            </div>
+              <Card className="p-4">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">What's ready</h2>
+                <ul className="mt-2 divide-y">
+                  <ReadyRow label="Quiz" ready={questions.length > 0} detail={questions.length > 0 ? `${questions.length} questions` : "Not generated yet"}
+                    action={questions.length > 0 ? <Button size="sm" variant="ghost" onClick={() => setTab("quiz")}>Open</Button> : null} />
+                  <ReadyRow label="Summary" ready={!!summary} detail={summary ? "Below" : summaryError ? `Failed: ${summaryError}` : "Not generated yet"} error={!!summaryError}
+                    action={!summary && video?.transcript ? <Button size="sm" variant="ghost" onClick={runSummarize} disabled={summarizing}>{summarizing ? "Summarizing…" : summaryError ? "Retry" : "Create"}</Button> : null} />
+                  <ReadyRow label="Flashcards" ready={!!deckId} detail={deckId ? `${cardCount} card${cardCount === 1 ? "" : "s"}` : flashError ? `Failed: ${flashError}` : "Not generated yet"} error={!!flashError}
+                    action={deckId ? <Button size="sm" variant="ghost" onClick={() => navigate({ to: "/flashcards/$deckId", params: { deckId } })}>Open</Button>
+                      : video?.transcript ? <Button size="sm" variant="ghost" onClick={makeFlashcards} disabled={makingCards}>{makingCards ? "Building…" : flashError ? "Retry" : "Create"}</Button> : null} />
+                  <ReadyRow label="Workbook" ready={hasWorkbook} detail={hasWorkbook ? "Ready" : "Created when you open it"}
+                    action={video?.transcript ? <Button asChild size="sm" variant="ghost"><Link to="/workbook/$videoId" params={{ videoId: id }}>Open</Link></Button> : null} />
+                </ul>
+              </Card>
+
+              {questions.length > 0 && (
+                <Card className="p-4">
+                  <h2 className="font-semibold">Review</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {Object.keys(remembered).length} of {questions.length} questions saved to review. The quiz here is practice; saved items come back on your review schedule so you remember them long-term.
+                  </p>
+                  <Button variant="outline" size="sm" className="mt-3 gap-1.5" disabled={addingAll || pendingCount === 0} onClick={addAllToReview}>
+                    <Check className="h-4 w-4" />
+                    {addingAll ? "Adding…" : pendingCount === 0 ? "All in review" : `Add all to review (${pendingCount})`}
+                  </Button>
+                </Card>
+              )}
+
+              {summary && (
+                <Card className="p-4">
+                  <h2 className="font-semibold">Summary</h2>
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{summary}</p>
+                </Card>
+              )}
+            </>
           )}
-        </Card>
-      )}
+        </TabsContent>
 
-      <div>
-        <h2 className="text-lg font-semibold">Questions</h2>
-        <p className="text-sm text-muted-foreground">
-          Try each question. Toggle <em>Remember this</em> on the ones worth keeping — only those
-          enter your review queue.
-        </p>
+        <TabsContent value="quiz" className="mt-4">
+          <p className="text-sm text-muted-foreground">
+            Try each question. Toggle <em>Remember this</em> on the ones worth keeping — only those enter your review queue.
+          </p>
         <div className="mt-4 space-y-3">
           {questions.length === 0 ? (
             <Card className="p-4">
@@ -560,8 +657,67 @@ function VideoPage() {
             }}
           />
         )}
-      </div>
+        </TabsContent>
 
+        <TabsContent value="flashcards" className="mt-4">
+          <Card className="p-5">
+            {!loaded ? <p className="text-sm text-muted-foreground">Loading…</p> : deckId ? (
+              <>
+                <p className="font-semibold">{cardCount} flashcard{cardCount === 1 ? "" : "s"} ready</p>
+                <Button className="mt-3 gap-1.5" onClick={() => navigate({ to: "/flashcards/$deckId", params: { deckId } })}><Layers className="h-4 w-4" /> Open flashcards</Button>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold">No flashcards yet</p>
+                {flashError && <p className="mt-1 text-sm text-destructive">Generation failed: {flashError}</p>}
+                {video?.transcript ? (
+                  <Button className="mt-3 gap-1.5" onClick={makeFlashcards} disabled={makingCards}><Layers className="h-4 w-4" /> {makingCards ? "Building…" : flashError ? "Retry" : "Make flashcards"}</Button>
+                ) : <p className="mt-1 text-sm text-muted-foreground">This source has no text yet.</p>}
+              </>
+            )}
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="workbook" className="mt-4">
+          <Card className="p-5">
+            {!loaded ? <p className="text-sm text-muted-foreground">Loading…</p> : video?.transcript ? (
+              <>
+                <p className="font-semibold">{hasWorkbook ? "Your workbook is ready" : "No workbook yet"}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{hasWorkbook ? "Pick up your reflection exercises where you left off." : "It's created when you open it."}</p>
+                <Button asChild className="mt-3 gap-1.5"><Link to="/workbook/$videoId" params={{ videoId: id }}><ClipboardList className="h-4 w-4" /> Open workbook</Link></Button>
+              </>
+            ) : <p className="text-sm text-muted-foreground">This source has no text yet, so a workbook can't be made.</p>}
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="source" className="mt-4 space-y-6">
+      {video?.storage_path && (
+        <PdfViewer storagePath={video.storage_path} title={video.title ?? "Document"} />
+      )}
+      {video && ["text", "markdown"].includes(sourceType(video.video_id)) && video.transcript && (
+        <TextSourceView content={video.transcript} markdown={sourceType(video.video_id) === "markdown"} />
+      )}
+      {video?.video_id && !video.storage_path && sourceType(video.video_id) === "video" && (
+        <div className="aspect-video w-full overflow-hidden rounded-lg border bg-black">
+          <iframe
+            src={youtubeEmbedUrl(video.video_id)}
+            title={video.title ?? "YouTube video"}
+            className="h-full w-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
+        </div>
+      )}
+      {video && (
+        <NotesEditor
+          value={video.notes ?? ""}
+          onSave={async (val) => {
+            const { error } = await supabase.from("videos").update({ notes: val || null }).eq("id", id);
+            if (error) throw error;
+            setVideo((v) => (v ? { ...v, notes: val || null } : v));
+          }}
+        />
+      )}
       <div className="pt-2">
         <div className="flex items-center justify-between">
           <div>
@@ -589,6 +745,8 @@ function VideoPage() {
           </div>
         )}
       </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
