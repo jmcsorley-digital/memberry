@@ -1,22 +1,18 @@
-import { useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home,
   Library,
   Layers,
   PlayCircle,
-  Tag,
   Map as MapIcon,
   Lightbulb,
-  Puzzle,
   PanelLeft,
-  MessageSquare,
   Bot,
   Flame,
   Quote,
   BarChart3,
   Settings,
-  ChevronDown,
+  CircleHelp,
 } from "lucide-react";
 import {
   Sidebar,
@@ -24,6 +20,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -34,8 +31,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { WhatsNew } from "@/components/whats-new";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/brand-mark";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { useTutor } from "@/components/tutor/tutor-provider";
+import { useReviewDueCount } from "@/hooks/use-review-due-count";
 
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }> };
 
@@ -47,34 +46,22 @@ const primary: Item[] = [
   { title: "Progress", url: "/progress", icon: BarChart3 },
 ];
 
-const more: Item[] = [
-  { title: "Learn (chat)", url: "/learn", icon: MessageSquare },
+const study: Item[] = [
   { title: "Flashcards", url: "/flashcards", icon: Layers },
-  { title: "Tags", url: "/tags", icon: Tag },
+];
+const mindset: Item[] = [
   { title: "Motivation", url: "/motivation", icon: Flame },
   { title: "Affirmations", url: "/affirmations", icon: Quote },
-  { title: "Ask Memberry", url: "/agent", icon: Bot },
-  { title: "Chrome extension", url: "/extension", icon: Puzzle },
-  { title: "Leave feedback", url: "/suggest", icon: Lightbulb },
 ];
 
-const MORE_KEY = "yu:more-tools";
-
 export function AppSidebar() {
-  const { state, toggleSidebar, isMobile } = useSidebar();
+  const { state, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
+  const tutor = useTutor();
+  const dueCount = useReviewDueCount();
   const collapsed = state === "collapsed" && !isMobile;
   const pathname = useRouterState({ select: (r) => r.location.pathname });
-  const isActive = (url: string) => pathname === url || pathname.startsWith(url + "/");
-  const [moreOpen, setMoreOpen] = useState(() => {
-    if (typeof localStorage === "undefined") return true;
-    return localStorage.getItem(MORE_KEY) !== "0";
-  });
-  const toggleMore = () => {
-    setMoreOpen((o) => {
-      try { localStorage.setItem(MORE_KEY, o ? "0" : "1"); } catch { /* ignore */ }
-      return !o;
-    });
-  };
+  const isActive = (url: string) => pathname === url || pathname.startsWith(url + "/") || (url === "/library" && pathname === "/tags");
+  const closeMobile = () => { if (isMobile) setOpenMobile(false); };
 
   const renderItems = (items: Item[]) => (
     <SidebarMenu className="gap-1">
@@ -86,9 +73,12 @@ export function AppSidebar() {
             tooltip={item.title}
             className="h-10 rounded-xl px-3 font-medium data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground"
           >
-            <Link to={item.url} className="flex items-center gap-3">
+            <Link to={item.url} aria-label={item.title} onClick={closeMobile} className="flex items-center gap-3">
               <item.icon className="h-[18px] w-[18px]" />
               {!collapsed && <span>{item.title}</span>}
+              {item.url === "/review" && dueCount !== undefined && dueCount > 0 && (
+                <span aria-label={`${dueCount} reviews due`} className={collapsed ? "sr-only" : "ml-auto min-w-6 rounded-md bg-sidebar-accent px-1.5 text-center text-xs font-semibold tabular-nums text-sidebar-accent-foreground"}>{dueCount}</span>
+              )}
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>
@@ -96,44 +86,55 @@ export function AppSidebar() {
     </SidebarMenu>
   );
 
-  const showMore = collapsed || moreOpen || more.some((m) => isActive(m.url));
-
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <Link to="/dashboard" className="flex items-center gap-2 px-2 py-2 font-semibold">
+      <SidebarHeader className="shrink-0">
+        <Link to="/dashboard" aria-label="Memberry home" onClick={closeMobile} className="flex items-center gap-2 px-2 py-2 font-semibold">
           <BrandMark className="h-8 w-8" />
           {!collapsed && <span className="font-display text-xl font-extrabold tracking-tight">Memberry</span>}
         </Link>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="gap-1 group-data-[collapsible=icon]:overflow-auto">
         <SidebarGroup>
           <SidebarGroupContent>{renderItems(primary)}</SidebarGroupContent>
         </SidebarGroup>
-        <SidebarSeparator />
         <SidebarGroup>
-          {!collapsed && (
-            <button
-              type="button"
-              onClick={toggleMore}
-              aria-expanded={showMore}
-              className="mb-1 flex h-9 w-full items-center justify-between rounded-lg px-3 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              More tools
-              <ChevronDown className={cn("h-4 w-4 transition-transform", !showMore && "-rotate-90")} />
-            </button>
-          )}
-          {showMore && <SidebarGroupContent>{renderItems(more)}</SidebarGroupContent>}
-        </SidebarGroup>
-        <SidebarSeparator />
-        <SidebarGroup>
+          {!collapsed && <SidebarGroupLabel className="uppercase">Study</SidebarGroupLabel>}
           <SidebarGroupContent>
-            {renderItems([{ title: "Settings", url: "/settings", icon: Settings }])}
+            {renderItems(study)}
+            <SidebarMenu className="mt-1">
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Ask Memberry" isActive={tutor.open || isActive("/agent") || isActive("/learn")} className="h-10 rounded-xl px-3 font-medium data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground">
+                  <Button variant="ghost" aria-label="Ask Memberry" onClick={() => { closeMobile(); tutor.setOpen(true); }}>
+                    <Bot className="h-[18px] w-[18px]" />{!collapsed && <span>Ask Memberry</span>}
+                  </Button>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-      </SidebarContent>
-      <SidebarFooter className="gap-2">
+        <SidebarGroup>
+          {!collapsed && <SidebarGroupLabel className="uppercase">Mindset</SidebarGroupLabel>}
+          <SidebarGroupContent>{renderItems(mindset)}</SidebarGroupContent>
+        </SidebarGroup>
+      <SidebarFooter className="mt-auto shrink-0 gap-1 pb-3">
         <WhatsNew collapsed={collapsed} />
+        <SidebarSeparator className="my-1" />
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton asChild tooltip="Help & extras" isActive={isActive("/suggest")} className="h-10 rounded-xl px-3 font-medium">
+                  <Button variant="ghost" aria-label="Help & extras"><CircleHelp className="h-[18px] w-[18px]" />{!collapsed && <span>Help & extras</span>}</Button>
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side={isMobile ? "top" : "right"} align="end">
+                <DropdownMenuItem asChild><Link to="/suggest" onClick={closeMobile}><Lightbulb />Leave feedback</Link></DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        {renderItems([{ title: "Settings", url: "/settings", icon: Settings }])}
         {!isMobile && (
           collapsed ? (
             <Tooltip>
@@ -151,6 +152,7 @@ export function AppSidebar() {
           )
         )}
       </SidebarFooter>
+      </SidebarContent>
     </Sidebar>
   );
 }

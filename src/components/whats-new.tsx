@@ -77,21 +77,23 @@ export function WhatsNew({ collapsed }: { collapsed: boolean }) {
 
   return (
     <>
-      <section aria-label="What’s new" className="relative mx-2 rounded-2xl bg-hero p-4 text-foreground">
-        <button
+      <section aria-label="What’s new" className="relative mx-2 rounded-xl bg-hero p-3 text-foreground">
+        <Button
+          variant="ghost"
+          size="icon"
           type="button"
           onClick={() => { acknowledge(); setHidden(true); }}
           aria-label="Dismiss update"
-          className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-background/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-1 top-1 h-7 w-7 text-muted-foreground hover:bg-background/60 hover:text-foreground"
         >
           <X className="h-4 w-4" />
-        </button>
-        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+        </Button>
+        <p className="flex items-center gap-1.5 pr-5 text-xs font-medium text-muted-foreground">
           <Sparkles className="h-3.5 w-3.5" aria-hidden /> What’s new
         </p>
-        <p className="mt-2 pr-6 text-sm font-bold text-foreground">{item.title}</p>
+        <p className="mt-1.5 pr-3 text-sm font-semibold text-foreground">{item.title}</p>
         <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.summary}</p>
-        <Button size="sm" className="mt-3 h-9 w-full" onClick={openDetails}>See what’s new</Button>
+        <Button variant="link" size="sm" className="mt-1 h-8 px-0 text-xs" onClick={openDetails}>See what’s new →</Button>
       </section>
       {dialog}
     </>
