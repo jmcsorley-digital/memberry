@@ -12,7 +12,7 @@ import { getThreadMessages, createThread } from "@/lib/chat.functions";
 import { parseActions, actionKey, type CitedSource } from "@/lib/tutor-actions";
 import { ActionCard, CitationChips } from "@/components/tutor/tutor-action-card";
 
-type Msg = { id: string; role: "user" | "assistant"; content: string; failed?: boolean; sources?: CitedSource[]; kind?: "action_result"; actionKey?: string };
+type Msg = { id: string; role: "user" | "assistant"; content: string; failed?: boolean; ungrounded?: boolean; sources?: CitedSource[]; kind?: "action_result"; actionKey?: string };
 export type ChatStatus = "idle" | "thinking" | "responding";
 
 type Props = {
@@ -135,6 +135,9 @@ export function ChatWindow({
         const errText = await res.text().catch(() => "");
         throw new Error(errText || `Chat failed (${res.status})`);
       }
+      if (res.headers.get("X-Memberry-Grounded") === "none" && mine()) {
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, ungrounded: true } : m)));
+      }
       const srcHeader = res.headers.get("X-Memberry-Sources");
       if (srcHeader && mine()) {
         try {
@@ -166,7 +169,7 @@ export function ChatWindow({
         prev
           .filter((m) => m.id !== assistantId || acc)
           .map((m) =>
-            m.id === assistantId ? { ...m, failed: true, content: acc + (aborted ? "\n\n_Stopped._" : "\n\n_Interrupted._") }
+            m.id === assistantId ? { ...m, failed: true, content: acc + (aborted ? "\n\n_Stopped — this reply is incomplete._" : "\n\n_Interrupted — this reply is incomplete._") }
               : m.id === userId ? { ...m, failed: true } : m),
       );
     } finally {
@@ -219,6 +222,9 @@ export function ChatWindow({
                       <div className="prose prose-sm max-w-none dark:prose-invert">
                         <ReactMarkdown>{parsed.text}</ReactMarkdown>
                       </div>
+                      {m.ungrounded && (
+                        <p className="mt-1 text-xs text-muted-foreground">No matching material was found in your sources, so this answer isn't based on them.</p>
+                      )}
                       {actions && m.sources && m.sources.length > 0 && <CitationChips sources={m.sources} text={parsed.text} />}
                       {parsed.actions.map((a) => (
                         <ActionCard

@@ -17,3 +17,4 @@
 - Admin signup alerts run only after the managed auth handler succeeds, with hashed-email idempotency keys; feedback alerts run after the saved submission. Keep fixed recipients in the shared notification configuration and never add email queues or tables — preserves authenticated event handling and managed delivery.
 - Sidebar and full-page Ask Memberry reuse TutorProvider and TutorBody; keep earlier Learn chat as a linked archive and source conversations in the shared picker, without migrating scopes — preserves history and existing retrieval behavior.
 - The navigation review badge counts due_at-eligible quiz and flashcard joins via the shared review-due helper and refresh event — matches the unfiltered queue without changing FSRS intake.
+- Routine edits autosave through `useAutosave` with inline `SaveStatus` (no toasts); per-field saves are serialized so older requests never mark newer text saved.

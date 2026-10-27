@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { X, Plus, ArrowLeft, Maximize2, ArrowRightLeft, Trash2 } from "lucide-react";
+import { X, Plus, ArrowLeft, Maximize2, ArrowRightLeft, Trash2, MoreHorizontal, History, Archive, Check } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
+  DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ChatWindow } from "@/components/chat-window";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -20,6 +28,7 @@ export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () =
   const remove = useServerFn(deleteThread);
   const [threads, setThreads] = useState<ThreadRow[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   // Load the picker once per open; pick the latest conversation if none chosen yet.
   useEffect(() => {
@@ -45,6 +54,27 @@ export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () =
 
   const differs = t.pageContext.kind !== "general" && t.pageContext.key !== t.activeContext.key && !t.activeContext.key.startsWith(t.pageContext.key + ":");
 
+  const pickThread = (thread: ThreadRow) => {
+    t.setThreadScope(thread.scope === "video" ? "video" : "agent");
+    t.setThreadId(thread.id);
+    if (thread.video_id) t.openWith({ key: `source:${thread.video_id}`, kind: "source", sourceId: thread.video_id, sourceTitle: thread.title });
+    else if (thread.scope === "video") t.openWith(GENERAL_CONTEXT);
+  };
+  const startNew = () => { t.setThreadScope("agent"); t.setThreadId(null); };
+  const confirmDelete = async () => {
+    const id = t.threadId;
+    if (!id) return;
+    try {
+      await remove({ data: { thread_id: id } });
+      setThreads((rows) => rows.filter((row) => row.id !== id));
+      startNew();
+    } catch { toast.error("Could not delete conversation"); }
+  };
+  const agentThreads = threads.filter((th) => th.scope === "agent");
+  const sourceThreads = threads.filter((th) => th.scope === "video");
+  const helping = t.activeContext.sourceId ? contextLabel(t.activeContext) : "your whole library";
+  const canSource = !!(t.pageContext.sourceId || t.activeContext.sourceId);
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
@@ -56,9 +86,47 @@ export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () =
         <TutorMascot status={t.status} className="h-9 w-9" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-tight">Ask Memberry</p>
-          <p className="truncate text-xs text-muted-foreground">{t.activeContext.sourceId ? `This source · ${contextLabel(t.activeContext)}` : "My library"}</p>
+          <p className="truncate text-xs text-muted-foreground" title={helping}>Helping with: {helping}</p>
         </div>
         <span className="sr-only" role="status">{t.status === "idle" ? "" : STATUS_TEXT[t.status]}</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Conversation options"><MoreHorizontal className="h-4 w-4" /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuItem onSelect={startNew}><Plus className="mr-2 h-4 w-4" /> New conversation</DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger><History className="mr-2 h-4 w-4" /> Conversation history</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-80 w-64 overflow-y-auto">
+                {!loaded && <DropdownMenuItem disabled>Loading…</DropdownMenuItem>}
+                {loaded && threads.length === 0 && <DropdownMenuItem disabled>No saved conversations yet</DropdownMenuItem>}
+                {agentThreads.length > 0 && <DropdownMenuLabel className="text-xs">Ask Memberry</DropdownMenuLabel>}
+                {agentThreads.map((th) => (
+                  <DropdownMenuItem key={th.id} onSelect={() => pickThread(th)} aria-current={th.id === t.threadId ? "true" : undefined}>
+                    <span className="truncate">{th.title ?? "Conversation"}</span>
+                    {th.id === t.threadId && <Check className="ml-auto h-3.5 w-3.5" />}
+                  </DropdownMenuItem>
+                ))}
+                {sourceThreads.length > 0 && <><DropdownMenuSeparator /><DropdownMenuLabel className="text-xs">Source conversations</DropdownMenuLabel></>}
+                {sourceThreads.map((th) => (
+                  <DropdownMenuItem key={th.id} onSelect={() => pickThread(th)} aria-current={th.id === t.threadId ? "true" : undefined}>
+                    <span className="truncate">{th.title ?? "Conversation"}</span>
+                    {th.id === t.threadId && <Check className="ml-auto h-3.5 w-3.5" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            <DropdownMenuItem asChild><Link to="/learn" onClick={onClose}><Archive className="mr-2 h-4 w-4" /> Earlier Learn conversations</Link></DropdownMenuItem>
+            {t.threadId && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirmOpen(true)}>
+                  <Trash2 className="mr-2 h-4 w-4" /> Delete conversation
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
         {!fullPage && <Button asChild variant="ghost" size="icon" aria-label="Open full page">
           {t.threadId && t.threadScope === "agent" ? <Link to="/agent/$threadId" params={{ threadId: t.threadId }} onClick={onClose}><Maximize2 className="h-4 w-4" /></Link> : <Link to="/agent" onClick={onClose}><Maximize2 className="h-4 w-4" /></Link>}
         </Button>}
@@ -68,46 +136,36 @@ export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () =
           </Button>
         )}
       </header>
-      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
-        <label className="sr-only" htmlFor="tutor-thread">Conversation</label>
-        <select
-          id="tutor-thread"
-          className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1 text-xs"
-          value={t.threadId ?? ""}
-          onChange={(e) => {
-            const thread = threads.find((row) => row.id === e.target.value);
-            t.setThreadScope(thread?.scope === "video" ? "video" : "agent");
-            t.setThreadId(thread?.id ?? null);
-            if (thread?.video_id) t.openWith({ key: `source:${thread.video_id}`, kind: "source", sourceId: thread.video_id, sourceTitle: thread.title });
-            else if (thread?.scope === "video") t.openWith(GENERAL_CONTEXT);
-          }}
-        >
-          {!t.threadId && <option value="">New conversation</option>}
-          {t.threadId && !threads.some((th) => th.id === t.threadId) && <option value={t.threadId}>Current conversation</option>}
-          <optgroup label="Ask Memberry">{threads.filter((th) => th.scope === "agent").map((th) => <option key={th.id} value={th.id}>{th.title ?? "Conversation"}</option>)}</optgroup>
-          <optgroup label="Source conversations">{threads.filter((th) => th.scope === "video").map((th) => <option key={th.id} value={th.id}>{th.title ?? "Conversation"}</option>)}</optgroup>
-        </select>
-        <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => { t.setThreadScope("agent"); t.setThreadId(null); }}>
-          <Plus className="h-3 w-3" /> New
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5">
+        <span id="tutor-scope-label" className="text-xs text-muted-foreground">Scope</span>
+        <div role="group" aria-labelledby="tutor-scope-label" className="inline-flex rounded-md border border-border p-0.5">
+          {canSource && (
+            <Button variant={t.activeContext.sourceId ? "secondary" : "ghost"} size="sm" className="h-6 px-2 text-xs" aria-pressed={!!t.activeContext.sourceId}
+              disabled={t.threadScope === "video" || (!t.pageContext.sourceId && !t.activeContext.sourceId)}
+              onClick={t.pageContext.sourceId ? t.switchToPage : undefined}>This source</Button>
+          )}
+          <Button variant={!t.activeContext.sourceId ? "secondary" : "ghost"} size="sm" className="h-6 px-2 text-xs" aria-pressed={!t.activeContext.sourceId}
+            disabled={t.threadScope === "video"} onClick={() => t.openWith(GENERAL_CONTEXT)}>My library</Button>
+        </div>
+        <Button variant="ghost" size="sm" className="ml-auto h-6 gap-1 px-2 text-xs" onClick={startNew}>
+          <Plus className="h-3 w-3" /> New conversation
         </Button>
-        {t.threadId && <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Delete conversation" onClick={async () => {
-          const id = t.threadId;
-          if (!id || !confirm("Delete this conversation?")) return;
-          try {
-            await remove({ data: { thread_id: id } });
-            setThreads((rows) => rows.filter((row) => row.id !== id));
-            t.setThreadScope("agent"); t.setThreadId(null);
-          } catch { toast.error("Could not delete conversation"); }
-        }}><Trash2 className="h-3.5 w-3.5" /></Button>}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <Button variant={!t.activeContext.sourceId ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" disabled={t.threadScope === "video"} onClick={() => t.openWith(GENERAL_CONTEXT)}>My library</Button>
-        {(t.pageContext.sourceId || t.activeContext.sourceId) && <Button variant={t.activeContext.sourceId ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" disabled={t.threadScope === "video"} onClick={t.pageContext.sourceId ? t.switchToPage : undefined}>This source</Button>}
-        <Link to="/learn" onClick={onClose} className="ml-auto text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Earlier Learn conversations</Link>
-      </div>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
+            <AlertDialogDescription>Its messages will be removed. Your sources, quizzes and reviews stay as they are.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => void confirmDelete()}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {differs && (
         <div className="flex shrink-0 items-center justify-between gap-2 bg-secondary/60 px-3 py-1.5 text-xs">
-          <span className="truncate">This page: {contextLabel(t.pageContext)}</span>
+          <span className="truncate">You're now viewing: {contextLabel(t.pageContext)}</span>
           <Button variant="ghost" size="sm" className="h-6 gap-1 px-2 text-xs" onClick={t.switchToPage}>
             <ArrowRightLeft className="h-3 w-3" /> Switch to this topic
           </Button>

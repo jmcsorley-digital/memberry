@@ -1,4 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { useAutosave } from "@/hooks/use-autosave";
+import { SaveStatus } from "@/components/save-status";
+import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -48,7 +50,6 @@ function WorkbookPage() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -100,13 +101,22 @@ function WorkbookPage() {
     }
   };
 
+  const workbookIdRef = useRef<string | null>(null);
+  workbookIdRef.current = workbook?.id ?? null;
+  const autosave = useAutosave(async (key, value) => {
+    const wid = workbookIdRef.current;
+    if (!wid) throw new Error("No workbook");
+    await saveFn({ data: { workbook_id: wid, field_key: key, value } });
+  });
+  useBlocker({
+    shouldBlockFn: () => autosave.hasUnsaved() && !window.confirm("Some answers haven't saved yet. Leave anyway?"),
+    enableBeforeUnload: () => autosave.hasUnsaved(),
+  });
+
   const setValue = (key: string, value: string) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     if (!workbook) return;
-    clearTimeout(timers.current[key]);
-    timers.current[key] = setTimeout(() => {
-      saveFn({ data: { workbook_id: workbook.id, field_key: key, value } }).catch(() => {});
-    }, 600);
+    autosave.schedule(key, value);
   };
 
   const exportPdf = async () => {
@@ -222,7 +232,10 @@ function WorkbookPage() {
                 ))}
             </Card>
           )}
-          <p className="text-xs text-muted-foreground">Your answers save automatically.</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">Your answers save automatically.</p>
+            <SaveStatus state={autosave.state} onRetry={autosave.retry} />
+          </div>
         </>
       )}
     </div>

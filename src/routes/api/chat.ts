@@ -220,6 +220,7 @@ export const Route = createFileRoute("/api/chat")({
 
         const headers: Record<string, string> = {};
         if (isTutor && cited.length) headers["X-Memberry-Sources"] = encodeURIComponent(JSON.stringify(cited));
+        if (isTutor && !cited.length) headers["X-Memberry-Grounded"] = "none";
         return result.toTextStreamResponse({ headers });
       },
     },

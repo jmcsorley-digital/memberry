@@ -16,6 +16,8 @@ export type ProgressStep = {
   onRetry?: () => void;
 };
 
+const STATUS_WORD: Record<StepStatus, string> = { pending: "waiting", running: "preparing", done: "ready", error: "failed" };
+
 export function GenerationProgress({
   steps,
   onRetry,
@@ -36,14 +38,14 @@ export function GenerationProgress({
     <Card className="p-5">
       <div className="mb-4">
         <h2 className="text-lg font-semibold">{title}</h2>
-        <p className="text-sm text-muted-foreground">{subtitle}</p>
+        <p className="text-sm text-muted-foreground" role="status" aria-live="polite">{subtitle}</p>
       </div>
       <ol className="space-y-3">
         {steps.map((s) => (
           <li key={s.key} className="flex items-start gap-3">
             <span className="mt-0.5">
               {s.status === "done" && <Check className="h-4 w-4 text-primary" />}
-              {s.status === "running" && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
+              {s.status === "running" && <Loader2 className="h-4 w-4 motion-safe:animate-spin text-primary" />}
               {s.status === "pending" && <Circle className="h-4 w-4 text-muted-foreground/50" />}
               {s.status === "error" && <X className="h-4 w-4 text-destructive" />}
             </span>
@@ -57,6 +59,7 @@ export function GenerationProgress({
                 )}
               >
                 {s.label}
+                <span className="sr-only">: {STATUS_WORD[s.status]}</span>
               </p>
               {s.detail && (
                 <p className="mt-0.5 text-xs text-muted-foreground">{s.detail}</p>

@@ -10,7 +10,7 @@ import { Link } from "@tanstack/react-router";
 import { generateFlashcards } from "@/lib/flashcards.functions";
 import { generateWorkbook } from "@/lib/workbook.functions";
 import { summarizeTranscript } from "@/lib/summary.functions";
-import { runPackTasks } from "@/lib/study-pack";
+import { packOutcomeMessage } from "@/lib/study-pack";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -115,8 +115,10 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
           </Button>
         ),
       });
+      return true;
     } catch (e) {
-      updateStep("summary", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => runSummary(videoId) });
+      updateStep("summary", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => void retryPart("summary", () => runSummary(videoId)) });
+      return false;
     }
   };
   const runFlashcards = async (videoId: string) => {
@@ -128,8 +130,10 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
         detail: `${r.count} cards`,
         action: launch("/flashcards/$deckId", { deckId: r.deck_id }, "Open flashcards"),
       });
+      return true;
     } catch (e) {
-      updateStep("flashcards", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => runFlashcards(videoId) });
+      updateStep("flashcards", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => void retryPart("flashcards", () => runFlashcards(videoId)) });
+      return false;
     }
   };
   const runWorkbook = async (videoId: string) => {
@@ -140,41 +144,76 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
         status: "done",
         action: launch("/workbook/$videoId", { videoId }, "Open workbook"),
       });
+      return true;
     } catch (e) {
-      updateStep("workbook", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => runWorkbook(videoId) });
+      updateStep("workbook", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => void retryPart("workbook", () => runWorkbook(videoId)) });
+      return false;
     }
   };
 
-  const runQuestionsAndTags = async (videoId: string) => {
-    setReadyId(videoId);
-    // Extras only need the content, so start them alongside the quiz.
-    const extras = runPackTasks([
-      { key: "summary", run: () => runSummary(videoId) },
-      { key: "flashcards", run: () => runFlashcards(videoId) },
-      { key: "workbook", run: () => runWorkbook(videoId) },
-    ]);
-    updateStep("questions", { status: "running" });
-    const s2 = await genQ({ data: { video_id: videoId } });
-    updateStep("questions", {
-      status: "done",
-      detail: `${s2.count} questions ready`,
-      action: launch("/videos/$id", { id: videoId }, "Start quiz"),
-    });
-    onComplete?.(videoId);
-    updateStep("tags", { status: "running" });
+  // Track which parts succeeded so the final message never overstates.
+  const outcomesRef = useRef<Record<string, boolean>>({});
+  const [outcome, setOutcome] = useState<ReturnType<typeof packOutcomeMessage> | null>(null);
+  const PART_NAMES: Record<string, string> = { questions: "quiz", tags: "tags", summary: "summary", flashcards: "flashcards", workbook: "workbook" };
+  const settle = () => {
+    const entries = Object.entries(outcomesRef.current);
+    if (entries.length < 5) return;
+    setOutcome(packOutcomeMessage(entries.map(([k, ok]) => ({ name: PART_NAMES[k] ?? k, ok }))));
+  };
+  const retryPart = async (key: string, fn: () => Promise<boolean>) => {
+    outcomesRef.current[key] = await fn();
+    settle();
+  };
+
+  const runQuiz = async (videoId: string) => {
+    updateStep("questions", { status: "running", error: undefined });
+    try {
+      const s2 = await genQ({ data: { video_id: videoId } });
+      updateStep("questions", {
+        status: "done",
+        detail: `${s2.count} questions ready`,
+        action: launch("/videos/$id", { id: videoId }, "Start quiz"),
+      });
+      onComplete?.(videoId);
+      return true;
+    } catch (e) {
+      updateStep("questions", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => void retryPart("questions", () => runQuiz(videoId)) });
+      return false;
+    }
+  };
+  const runTags = async (videoId: string) => {
+    updateStep("tags", { status: "running", error: undefined });
     try {
       const s3 = await genT({ data: { video_id: videoId } });
       updateStep("tags", {
         status: "done",
         detail: s3.tags.length ? s3.tags.map((t) => t.label).join(", ") : "No tags detected",
       });
+      return true;
     } catch (e) {
-      updateStep("tags", { status: "error", error: e instanceof Error ? e.message : "Failed" });
+      updateStep("tags", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => void retryPart("tags", () => runTags(videoId)) });
+      return false;
     }
+  };
+
+  const runQuestionsAndTags = async (videoId: string) => {
+    setReadyId(videoId);
+    outcomesRef.current = {};
+    setOutcome(null);
+    // Extras only need the content, so start them alongside the quiz.
+    const extras = Promise.all([
+      runSummary(videoId).then((ok) => { outcomesRef.current.summary = ok; }),
+      runFlashcards(videoId).then((ok) => { outcomesRef.current.flashcards = ok; }),
+      runWorkbook(videoId).then((ok) => { outcomesRef.current.workbook = ok; }),
+    ]);
+    outcomesRef.current.questions = await runQuiz(videoId);
+    outcomesRef.current.tags = await runTags(videoId);
     void idx({ data: { video_id: videoId } }).catch(() => {});
     void rebuildMap({ data: undefined }).catch(() => {});
     await extras;
-    toast.success("Your study pack is ready.");
+    settle();
+    const final = packOutcomeMessage(Object.entries(outcomesRef.current).map(([k, ok]) => ({ name: PART_NAMES[k] ?? k, ok })));
+    if (final.tone === "success") toast.success(final.text);
   };
 
   const run = async (fromUrl: string) => {
@@ -550,8 +589,8 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
   return (
     <div className="space-y-4">
       <GenerationProgress
-        title="Building your study pack"
-        subtitle="Quiz, tags, summary, flashcards and workbook. Open anything as soon as it's ready."
+        title={outcome ? (outcome.tone === "success" ? "Study pack ready" : "Study pack finished with issues") : "Building your study pack"}
+        subtitle={outcome ? outcome.text : "Quiz, tags, summary, flashcards and workbook. Open anything as soon as it's ready."}
         steps={steps}
         onRetry={() => (pendingVideoId ? run("") : retryRef.current ? retryRef.current() : run(url.trim()))}
         onCancel={onCancel}
