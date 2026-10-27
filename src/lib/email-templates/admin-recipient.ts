@@ -1,0 +1,1 @@
+export const ADMIN_NOTIFICATION_EMAIL = 'josh@mymaverickmarketer.com'

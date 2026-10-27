@@ -1,0 +1,2 @@
+- [x] Add branded admin signup notifications and verify feedback notifications.
+- [x] Test fixed recipients and signup trigger rules (11 passing tests); verify feedback submission and sent event end-to-end.
