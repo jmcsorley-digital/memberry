@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { ArrowRight, Flame, List, Loader2, Map as MapIcon, RefreshCw, Sparkles, X } from "lucide-react";
 import { getLearningMap, rebuildLearningMap, type LearningMapPayload } from "@/lib/learning-map.functions";
 import { filterTree, UNCATEGORIZED_ID, type MapNode, type MapStatus } from "@/lib/learning-map-tree";
-import { CATEGORIES } from "@/lib/classification";
 import { LearningMapCanvas, STATUS_LABEL } from "@/components/learning-map-canvas";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -152,7 +151,7 @@ function LearningMapPage() {
           <SelectTrigger className="w-52" aria-label="Category"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All categories</SelectItem>
-            {CATEGORIES.filter((c) => present.has(c)).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+            {tree.filter((n) => n.category !== UNCATEGORIZED_ID).map((n) => <SelectItem key={n.category} value={n.category}>{n.label}</SelectItem>)}
             {present.has(UNCATEGORIZED_ID) && <SelectItem value={UNCATEGORIZED_ID}>Uncategorized</SelectItem>}
           </SelectContent>
         </Select>

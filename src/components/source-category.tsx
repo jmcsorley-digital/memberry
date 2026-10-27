@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { generateTags } from "@/lib/quiz.functions";
-import { CATEGORIES } from "@/lib/classification";
+import { loadCategoryLabels } from "@/lib/classification";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
@@ -13,6 +14,7 @@ export function SourceCategory({ sourceId, onChanged }: { sourceId: string; onCh
   const [category, setCategory] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const cats = useQuery({ queryKey: ["library", "categories-labels"], queryFn: () => loadCategoryLabels(supabase) });
 
   const load = async () => {
     const { data } = await supabase.from("videos").select("category, classification_error").eq("id", sourceId).maybeSingle();
@@ -58,7 +60,7 @@ export function SourceCategory({ sourceId, onChanged }: { sourceId: string; onCh
         className="h-8 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <option value="">Uncategorized</option>
-        {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        {[...(cats.data ?? []), ...(category && !(cats.data ?? []).includes(category) ? [category] : [])].map((c) => <option key={c} value={c}>{c}</option>)}
       </select>
       <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5" disabled={busy} onClick={() => void organize()}>
         <RefreshCw className="h-3.5 w-3.5 motion-safe:data-[busy=true]:animate-spin" data-busy={busy} />
