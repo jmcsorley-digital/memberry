@@ -55,7 +55,7 @@ export function ReminderDialog({ open, onOpenChange, editing, onSaved }: {
     let id: string | null = null;
     if (editing) {
       const restTags = editing.tags.slice(1);
-      const patch: Record<string, unknown> = { takeaway: t, tags: [...tags, ...restTags.filter((x) => !tags.includes(x))] };
+      const patch: { takeaway: string; tags: string[]; url?: string } = { takeaway: t, tags: [...tags, ...restTags.filter((x) => !tags.includes(x))] };
       if (!editing.video_id) patch.url = l;
       const { error: e } = await supabase.from("motivation_clips").update(patch).eq("id", editing.id);
       if (!e) id = editing.id;
