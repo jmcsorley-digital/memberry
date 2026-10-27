@@ -31,6 +31,13 @@ export function pickDaily<T>(items: T[], date = new Date()): T | null {
   return items[h % items.length];
 }
 
+/** Next random index that is never the current one when more than one exists. */
+export function nextIndex(len: number, current: number, rand: () => number = Math.random): number {
+  if (len <= 1) return 0;
+  const step = 1 + Math.floor(rand() * (len - 1));
+  return (Math.max(0, current) + step) % len;
+}
+
 export type ClipPlatform = "instagram" | "tiktok" | "youtube" | "other";
 
 export function detectPlatform(url: string): ClipPlatform {
