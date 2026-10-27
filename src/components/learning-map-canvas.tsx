@@ -1,249 +1,196 @@
-import { useMemo, useRef, useState } from "react";
-import { Check, CircleDashed, RotateCcw, Sparkles, ZoomIn, ZoomOut } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { LearningMapDomain, LearningMapSkill } from "@/lib/learning-map.functions";
+import type { MapNode, MapStatus } from "@/lib/learning-map-tree";
 
-const W = 900;
-const H = 620;
-const CX = W / 2;
-const CY = H / 2;
-const DOMAIN_R = 205;
-const SKILL_R = 150;
-
-export const STATUS_LABEL: Record<string, string> = {
+export const STATUS_LABEL: Record<MapStatus, string> = {
   mastered: "Mastered",
   progress: "In progress",
   review: "Needs review",
-  recommended: "Recommended",
-  new: "Not explored",
+  recommended: "Not practiced yet",
+  new: "No study items yet",
 };
 
-function polar(cx: number, cy: number, r: number, angle: number) {
-  return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+const COL = 260;
+const NODE_W = 200;
+const NODE_H = 44;
+const ROW = 58;
+const LANE_GAP = 28;
+const PAD = 24;
+const MIN_Z = 0.5;
+const MAX_Z = 2;
+
+type Placed = { node: MapNode; x: number; y: number; depth: number; parent: Placed | null; hasKids: boolean; open: boolean };
+
+/** Leaves take consecutive rows; parents sit at the middle of their children. */
+export function layoutTree(roots: MapNode[], expanded: Set<string>) {
+  const placed: Placed[] = [];
+  let cursor = PAD;
+  const lanes: { y: number; h: number; label: string }[] = [];
+  const place = (n: MapNode, depth: number, parent: Placed | null): Placed => {
+    const open = expanded.has(n.id);
+    const me: Placed = { node: n, x: PAD + depth * COL, y: 0, depth, parent, hasKids: n.children.length > 0, open };
+    placed.push(me);
+    if (open && n.children.length) {
+      const kids = n.children.map((c) => place(c, depth + 1, me));
+      me.y = (kids[0].y + kids[kids.length - 1].y) / 2;
+    } else {
+      me.y = cursor;
+      cursor += ROW;
+    }
+    return me;
+  };
+  for (const r of roots) {
+    const start = cursor;
+    place(r, 0, null);
+    lanes.push({ y: start - LANE_GAP / 2 + 6, h: cursor - start + LANE_GAP / 2 - 6, label: r.label });
+    cursor += LANE_GAP;
+  }
+  const maxDepth = Math.max(0, ...placed.map((p) => p.depth));
+  return { placed, lanes, width: PAD * 2 + maxDepth * COL + NODE_W, height: Math.max(cursor, 200) };
 }
 
-type Props = {
-  domains: LearningMapDomain[];
-  profileLabel: string;
-  overallProgress: number;
-  selectedDomainId: string | null;
-  selectedSkillId: string | null;
-  matches: (s: LearningMapSkill) => boolean;
-  onSelectDomain: (id: string | null) => void;
-  onSelectSkill: (id: string | null) => void;
+const statusTone: Record<MapStatus, string> = {
+  mastered: "fill-[hsl(var(--success,142_60%_40%))]",
+  progress: "fill-primary",
+  review: "fill-destructive",
+  recommended: "fill-muted-foreground",
+  new: "fill-muted-foreground",
 };
 
-export function LearningMapCanvas({
-  domains,
-  profileLabel,
-  overallProgress,
-  selectedDomainId,
-  selectedSkillId,
-  matches,
-  onSelectDomain,
-  onSelectSkill,
-}: Props) {
-  const [zoom, setZoom] = useState(1);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
-  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+type Props = {
+  roots: MapNode[];
+  expanded: Set<string>;
+  onToggle: (id: string) => void;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+};
 
-  const layout = useMemo(() => {
-    const n = Math.max(domains.length, 1);
-    return domains.map((d, i) => {
-      const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
-      const pos = polar(CX, CY, DOMAIN_R, angle);
-      return { domain: d, angle, ...pos };
-    });
-  }, [domains]);
+export function LearningMapCanvas({ roots, expanded, onToggle, selectedId, onSelect }: Props) {
+  const { placed, lanes, width, height } = useMemo(() => layoutTree(roots, expanded), [roots, expanded]);
+  const wrap = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState({ x: 0, y: 0, z: 1 });
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const drag = useRef<{ px: number; py: number; x: number; y: number; moved: boolean } | null>(null);
 
-  const active = layout.find((l) => l.domain.id === selectedDomainId) ?? null;
+  const fit = useCallback(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const z = Math.min(MAX_Z, Math.max(MIN_Z, Math.min(el.clientWidth / width, el.clientHeight / height)));
+    setView({ x: Math.max(0, (el.clientWidth - width * z) / 2), y: 0, z });
+  }, [width, height]);
 
-  const skillNodes = useMemo(() => {
-    if (!active) return [];
-    const skills = active.domain.skills;
-    const count = Math.max(skills.length, 1);
-    const spread = Math.min(Math.PI * 1.1, 0.42 * count);
-    return skills.map((s, i) => {
-      const offset = count === 1 ? 0 : -spread / 2 + (i * spread) / (count - 1);
-      const a = active.angle + offset;
-      const pos = polar(active.x, active.y, SKILL_R, a);
-      return { skill: s, ...pos };
-    });
-  }, [active]);
+  useEffect(() => { fit(); }, [roots.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const reset = () => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
+  const zoomAt = (next: number, px: number, py: number) => {
+    const v = viewRef.current;
+    const z = Math.min(MAX_Z, Math.max(MIN_Z, next));
+    const k = z / v.z;
+    setView({ z, x: px - (px - v.x) * k, y: py - (py - v.y) * k });
+  };
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey) {
+        const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+        zoomAt(viewRef.current.z * Math.exp(-dy * 0.004), e.clientX - r.left, e.clientY - r.top);
+      } else {
+        setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const center = () => {
+    const el = wrap.current!;
+    return [el.clientWidth / 2, el.clientHeight / 2] as const;
   };
 
   return (
-    <div
-      className="relative h-[520px] w-full select-none overflow-hidden rounded-xl bg-muted/30"
-      onMouseDown={(e) => {
-        drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
-      }}
-      onMouseMove={(e) => {
-        if (!drag.current) return;
-        setPan({
-          x: drag.current.px + (e.clientX - drag.current.x),
-          y: drag.current.py + (e.clientY - drag.current.y),
-        });
-      }}
-      onMouseUp={() => (drag.current = null)}
-      onMouseLeave={() => (drag.current = null)}
-    >
-      <div className="absolute right-3 top-3 z-10 flex flex-col gap-1">
-        <Button variant="secondary" size="icon" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(1.8, z + 0.2))}>
-          <ZoomIn className="h-4 w-4" />
-        </Button>
-        <Button variant="secondary" size="icon" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.6, z - 0.2))}>
-          <ZoomOut className="h-4 w-4" />
-        </Button>
-        <Button variant="secondary" size="icon" aria-label="Reset view" onClick={reset}>
-          <RotateCcw className="h-4 w-4" />
-        </Button>
-      </div>
-
+    <div className="relative overflow-hidden rounded-xl border bg-card">
       <div
-        className="absolute left-1/2 top-1/2 transition-transform duration-300"
-        style={{
-          width: W,
-          height: H,
-          transform: `translate(-50%, -50%) translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+        ref={wrap}
+        className="h-[min(70vh,720px)] min-h-[420px] w-full cursor-grab touch-none select-none active:cursor-grabbing"
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest("button")) return;
+          drag.current = { px: e.clientX, py: e.clientY, x: view.x, y: view.y, moved: false };
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          const dx = e.clientX - d.px, dy = e.clientY - d.py;
+          if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
+          setView((v) => ({ ...v, x: d.x + dx, y: d.y + dy }));
+        }}
+        onPointerUp={() => { drag.current = null; }}
       >
-        <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full" aria-hidden>
-          {layout.map((l) => (
-            <line
-              key={l.domain.id}
-              x1={CX}
-              y1={CY}
-              x2={l.x}
-              y2={l.y}
-              stroke="currentColor"
-              className={cn(
-                "text-border transition-opacity duration-500",
-                active && active.domain.id !== l.domain.id ? "opacity-25" : "opacity-100",
-              )}
-              strokeWidth={2}
-            />
-          ))}
-          {active &&
-            skillNodes.map((s) => (
-              <line
-                key={s.skill.id}
-                x1={active.x}
-                y1={active.y}
-                x2={s.x}
-                y2={s.y}
-                stroke="currentColor"
-                className="text-border"
-                strokeWidth={1.5}
-                strokeDasharray={s.skill.status === "recommended" ? "4 4" : undefined}
-              />
+        <div className="relative origin-top-left" style={{ width, height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
+          <svg width={width} height={height} className="absolute inset-0" aria-hidden>
+            {lanes.length > 1 && lanes.map((l, i) => (
+              <rect key={i} x={4} y={l.y} width={width - 8} height={l.h} rx={14} className={i % 2 ? "fill-muted/40" : "fill-accent/30"} />
             ))}
-        </svg>
-
-        {/* Center profile node */}
-        <button
-          type="button"
-          onClick={() => {
-            onSelectDomain(null);
-            onSelectSkill(null);
-          }}
-          className="absolute flex h-28 w-28 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border bg-background shadow-sm transition hover:shadow-md"
-          style={{ left: CX, top: CY }}
-        >
-          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">You</span>
-          <span className="max-w-[88px] truncate px-1 text-sm font-semibold">{profileLabel}</span>
-          <span className="text-xs text-muted-foreground">{overallProgress}% mastered</span>
-        </button>
-
-        {/* Domain nodes */}
-        {layout.map((l) => {
-          const dimmed = !!active && active.domain.id !== l.domain.id;
-          const isActive = active?.domain.id === l.domain.id;
-          return (
-            <button
-              key={l.domain.id}
-              type="button"
-              onClick={() => {
-                onSelectSkill(null);
-                onSelectDomain(isActive ? null : l.domain.id);
-              }}
-              title={l.domain.summary ?? l.domain.label}
-              className={cn(
-                "group absolute -translate-x-1/2 -translate-y-1/2 rounded-2xl border px-3 py-2 text-left shadow-sm transition-all duration-500",
-                dimmed ? "scale-75 opacity-45" : "hover:-translate-y-[calc(50%+2px)] hover:shadow-md",
-                isActive && "ring-2 ring-offset-2 ring-offset-background",
-              )}
-              style={{
-                left: l.x,
-                top: l.y,
-                backgroundColor: `var(--map-${l.domain.color_key}-soft)`,
-                borderColor: `var(--map-${l.domain.color_key})`,
-                ...(isActive ? ({ ["--tw-ring-color" as string]: `var(--map-${l.domain.color_key})` } as React.CSSProperties) : {}),
-              }}
-            >
-              <span className="block max-w-[150px] truncate text-sm font-semibold text-foreground">
-                {l.domain.label}
-              </span>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                {l.domain.skills.length} skills · {l.domain.progress}%
-              </span>
-              <span className="mt-1.5 block h-1 w-full overflow-hidden rounded-full bg-background/70">
-                <span
-                  className="block h-full rounded-full transition-all duration-700"
-                  style={{
-                    width: `${l.domain.progress}%`,
-                    backgroundColor: `var(--map-${l.domain.color_key})`,
-                  }}
-                />
-              </span>
-            </button>
-          );
-        })}
-
-        {/* Skill nodes for the open domain */}
-        {active &&
-          skillNodes.map((s, i) => {
-            const on = matches(s.skill);
-            const selected = selectedSkillId === s.skill.id;
+            {placed.filter((p) => p.parent).map((p) => {
+              const a = p.parent!;
+              const x1 = a.x + NODE_W, y1 = a.y + NODE_H / 2, x2 = p.x, y2 = p.y + NODE_H / 2;
+              const mx = (x1 + x2) / 2;
+              return (
+                <g key={`e-${p.node.id}`}>
+                  <path d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 6},${y2}`} fill="none" strokeWidth={1.5} className="stroke-border" />
+                  <path d={`M${x2 - 8},${y2 - 4} L${x2 - 2},${y2} L${x2 - 8},${y2 + 4}`} fill="none" strokeWidth={1.5} className="stroke-muted-foreground/60" />
+                </g>
+              );
+            })}
+          </svg>
+          {placed.map((p) => {
+            const n = p.node;
+            const sel = n.id === selectedId;
             return (
-              <button
-                key={s.skill.id}
-                type="button"
-                onClick={() => onSelectSkill(selected ? null : s.skill.id)}
-                title={s.skill.summary ?? s.skill.label}
-                className={cn(
-                  "absolute flex max-w-[170px] -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full border bg-background px-3 py-1.5 text-xs shadow-sm transition-all",
-                  s.skill.status === "recommended" && "border-dashed",
-                  s.skill.status === "new" && "text-muted-foreground",
-                  selected && "ring-2 ring-ring",
-                  on ? "opacity-100" : "opacity-30",
+              <div key={n.id} className="absolute flex items-center" style={{ left: p.x, top: p.y, width: NODE_W + 28, height: NODE_H }}>
+                <button
+                  type="button"
+                  onClick={() => { if (!drag.current?.moved) onSelect(n.id); }}
+                  aria-pressed={sel}
+                  title={n.label}
+                  className={cn(
+                    "flex h-full items-center gap-2 rounded-full border px-3 text-left text-sm shadow-sm transition-colors",
+                    n.level === "category" ? "bg-primary/10 font-semibold" : n.level === "topic" ? "bg-card font-medium" : "bg-secondary/60",
+                    sel ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-primary/50",
+                  )}
+                  style={{ width: NODE_W }}
+                >
+                  <svg width="8" height="8" aria-hidden><circle cx="4" cy="4" r="4" className={statusTone[n.progress.status]} /></svg>
+                  <span className="min-w-0 flex-1 truncate">{n.label}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{n.sources.length}</span>
+                </button>
+                {p.hasKids && (
+                  <button
+                    type="button"
+                    onClick={() => onToggle(n.id)}
+                    aria-expanded={p.open}
+                    aria-label={`${p.open ? "Collapse" : "Expand"} ${n.label}`}
+                    className="ml-1 flex h-6 w-6 items-center justify-center rounded-full border bg-card text-muted-foreground hover:text-foreground"
+                  >
+                    {p.open ? <ChevronLeft className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                  </button>
                 )}
-                style={{ left: s.x, top: s.y, animation: `map-pop 380ms ease-out ${i * 45}ms both` }}
-              >
-                {s.skill.status === "mastered" ? (
-                  <Check className="h-3.5 w-3.5 text-foreground" />
-                ) : s.skill.status === "review" ? (
-                  <span className="h-2 w-2 rounded-full bg-chart-5" />
-                ) : s.skill.status === "recommended" ? (
-                  <Sparkles className="h-3.5 w-3.5 text-muted-foreground" />
-                ) : (
-                  <CircleDashed className="h-3.5 w-3.5 text-muted-foreground" />
-                )}
-                <span className="truncate font-medium">{s.skill.label}</span>
-                {s.skill.question_count > 0 && (
-                  <span className="text-[10px] text-muted-foreground">{s.skill.progress}%</span>
-                )}
-              </button>
+              </div>
             );
           })}
+        </div>
       </div>
-
-      <style>{`@keyframes map-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.7); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }`}</style>
+      <div className="absolute bottom-3 right-3 flex gap-1 rounded-lg border bg-card/90 p-1 shadow-sm">
+        <Button size="icon" variant="ghost" aria-label="Zoom in" onClick={() => zoomAt(view.z * 1.2, ...center())}><ZoomIn className="h-4 w-4" /></Button>
+        <Button size="icon" variant="ghost" aria-label="Zoom out" onClick={() => zoomAt(view.z / 1.2, ...center())}><ZoomOut className="h-4 w-4" /></Button>
+        <Button size="sm" variant="ghost" onClick={fit}><Maximize className="h-4 w-4" />Fit to view</Button>
+      </div>
     </div>
   );
 }
