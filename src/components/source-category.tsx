@@ -1,0 +1,71 @@
+import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { RefreshCw } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { generateTags } from "@/lib/quiz.functions";
+import { CATEGORIES } from "@/lib/classification";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+
+/** Category picker + "Organize again" for one source. Manual picks are kept on reclassify. */
+export function SourceCategory({ sourceId, onChanged }: { sourceId: string; onChanged: () => void }) {
+  const classify = useServerFn(generateTags);
+  const [category, setCategory] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    const { data } = await supabase.from("videos").select("category, classification_error").eq("id", sourceId).maybeSingle();
+    setCategory(data?.category ?? "");
+    setError(data?.classification_error ?? null);
+  };
+  useEffect(() => { void load(); }, [sourceId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pick = async (value: string) => {
+    const prev = category;
+    setCategory(value);
+    const { error: e } = await supabase
+      .from("videos")
+      .update({ category: value || null, category_source: value ? "manual" : "ai" })
+      .eq("id", sourceId);
+    if (e) { setCategory(prev); toast.error("Couldn't save the category."); return; }
+    window.dispatchEvent(new Event("memberry:library-changed"));
+  };
+
+  const organize = async () => {
+    setBusy(true);
+    try {
+      const r = await classify({ data: { video_id: sourceId } });
+      if (r.uncertain) toast.message("Memberry wasn't sure how to organize this source, so it left it uncategorized.");
+      else toast.success("Organized");
+      await load();
+      onChanged();
+      window.dispatchEvent(new Event("memberry:library-changed"));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't organize this source.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      <label htmlFor={`cat-${sourceId}`} className="text-muted-foreground">Category</label>
+      <select
+        id={`cat-${sourceId}`}
+        value={category}
+        onChange={(e) => void pick(e.target.value)}
+        className="h-8 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <option value="">Uncategorized</option>
+        {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+      </select>
+      <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5" disabled={busy} onClick={() => void organize()}>
+        <RefreshCw className="h-3.5 w-3.5 motion-safe:data-[busy=true]:animate-spin" data-busy={busy} />
+        {busy ? "Organizing…" : category ? "Organize again" : "Organize"}
+      </Button>
+      {error && error !== "uncertain" && <span role="status" className="text-xs text-destructive">{error}</span>}
+      {error === "uncertain" && !category && <span role="status" className="text-xs text-muted-foreground">Not sure yet — try again or pick one.</span>}
+    </div>
+  );
+}
