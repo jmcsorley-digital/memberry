@@ -78,8 +78,9 @@ export function LearningMapCanvas({ roots, expanded, onToggle, selectedId, onSel
   const fit = useCallback(() => {
     const el = wrap.current;
     if (!el) return;
-    const z = Math.min(MAX_Z, Math.max(MIN_Z, Math.min(el.clientWidth / width, el.clientHeight / height)));
-    setView({ x: Math.max(0, (el.clientWidth - width * z) / 2), y: 0, z });
+    // Never shrink below a readable size; pan to see the rest.
+    const z = Math.min(1.1, Math.max(0.85, Math.min(el.clientWidth / width, el.clientHeight / height)));
+    setView({ x: Math.max(8, (el.clientWidth - width * z) / 2), y: 8, z });
   }, [width, height]);
 
   useEffect(() => { fit(); }, [roots.length]); // eslint-disable-line react-hooks/exhaustive-deps

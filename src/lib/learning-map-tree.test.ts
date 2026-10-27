@@ -63,3 +63,11 @@ describe("learning map tree", () => {
     expect(f.map((n) => n.label)).toEqual(["Business"]);
   });
 });
+
+import { parseConcepts } from "./learning-map.functions";
+describe("concept parsing", () => {
+  it("accepts concepts grouped per topic", () => {
+    const r = parseConcepts('[{"tag_id":"t1","concepts":[{"label":"A","summary":"s","sources":["v1"]}]}]');
+    expect(r).toEqual([{ tag_id: "t1", label: "A", summary: "s", video_ids: ["v1"] }]);
+  });
+});

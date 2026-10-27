@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { generateText, Output } from "ai";
+import { generateText } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { CATEGORIES, isCategory, slugify } from "@/lib/classification";
@@ -20,6 +20,25 @@ const conceptSchema = z.object({
   concepts: z.array(z.object({ tag_id: z.string(), label: z.string(), summary: z.string(), video_ids: z.array(z.string()) })),
 });
 
+
+type RawConcept = z.infer<typeof conceptSchema>["concepts"][number];
+/** Accept the requested shape or the per-topic grouping models sometimes return. */
+export function parseConcepts(text: string): RawConcept[] {
+  const a = text.search(/[[{]/);
+  const raw: unknown = JSON.parse(text.slice(a, Math.max(text.lastIndexOf("}"), text.lastIndexOf("]")) + 1));
+  const list: unknown[] = Array.isArray(raw) ? raw : Array.isArray((raw as { concepts?: unknown }).concepts) ? (raw as { concepts: unknown[] }).concepts : [];
+  const out: RawConcept[] = [];
+  const add = (c: Record<string, unknown>, tagId: unknown) => {
+    const vids = (Array.isArray(c.video_ids) ? c.video_ids : Array.isArray(c.sources) ? c.sources : []).map(String);
+    out.push({ tag_id: String(tagId ?? ""), label: String(c.label ?? ""), summary: String(c.summary ?? ""), video_ids: vids });
+  };
+  for (const item of list) {
+    const o = item as Record<string, unknown>;
+    if (Array.isArray(o.concepts)) for (const c of o.concepts) add(c as Record<string, unknown>, (c as Record<string, unknown>).tag_id ?? o.tag_id);
+    else add(o, o.tag_id);
+  }
+  return out;
+}
 
 // Refresh AI concepts under existing topics. Never changes categories or tags.
 // Pass a video_id to refresh only that source's category (used after imports).
@@ -75,8 +94,8 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
           }).join("\n")),
         ].join("\n\n");
         try {
-          const res = await generateText({ model, output: Output.object({ schema: conceptSchema }), prompt });
-          concepts = res.output.concepts;
+          const res = await generateText({ model, prompt: prompt + '\n\nReturn ONLY raw JSON: {"concepts":[{"tag_id":"","label":"","summary":"","video_ids":[""]}]}' });
+          concepts = parseConcepts(res.text);
         } catch (e) { console.warn("[learning-map] concept generation failed", cat, e); return; }
       }
 
