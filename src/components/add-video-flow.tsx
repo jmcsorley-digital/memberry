@@ -1,3 +1,4 @@
+import { playSound } from "@/lib/sound";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, BookOpen, Check, FileText, FileUp, Layers, Link2, ListChecks, PenLine, X, Youtube } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -78,6 +79,8 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
   const [needManualTranscript, setNeedManualTranscript] = useState(false);
   const [manualTranscript, setManualTranscript] = useState("");
   const [readyId, setReadyId] = useState<string | null>(null);
+  const readyIdRef = useRef<string | null>(null);
+  readyIdRef.current = readyId;
 
   const initialSteps: ProgressStep[] = useMemo(
     () => [
@@ -158,7 +161,9 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
   const settle = () => {
     const entries = Object.entries(outcomesRef.current);
     if (entries.length < 5) return;
-    setOutcome(packOutcomeMessage(entries.map(([k, ok]) => ({ name: PART_NAMES[k] ?? k, ok }))));
+    const result = packOutcomeMessage(entries.map(([k, ok]) => ({ name: PART_NAMES[k] ?? k, ok })));
+    setOutcome(result);
+    if (result.tone === "success" && entries.every(([, ok]) => ok) && readyIdRef.current) playSound("packReady", `pack:${readyIdRef.current}`);
   };
   const retryPart = async (key: string, fn: () => Promise<boolean>) => {
     outcomesRef.current[key] = await fn();

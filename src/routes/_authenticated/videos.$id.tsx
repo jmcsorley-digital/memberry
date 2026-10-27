@@ -1,3 +1,5 @@
+import { playSound } from "@/lib/sound";
+import { SoundToggle } from "@/components/sound-toggle";
 import { SourceCategory } from "@/components/source-category";
 import { SaveStatus } from "@/components/save-status";
 import type { SaveState } from "@/hooks/use-autosave";
@@ -121,6 +123,7 @@ function VideoPage() {
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
   const [answered, setAnswered] = useState<Record<string, boolean>>({});
+  const [quizSoundSession] = useState(() => Date.now());
   const [pendingCount, setPendingCount] = useState(0);
   const [addingAll, setAddingAll] = useState(false);
   const [tags, setTags] = useState<Tag[]>([]);
@@ -652,12 +655,22 @@ function VideoPage() {
                 }
                 remembered={!!remembered[q.id]}
                 onToggle={(on) => toggleRemember(q, on)}
-                onAnswered={(ok) => setAnswered((a) => ({ ...a, [q.id]: ok }))}
+                onAnswered={(ok) => {
+                  if (q.id in answered) return;
+                  const next = { ...answered, [q.id]: ok };
+                  setAnswered(next);
+                  const allDone = questions.every((x) => x.id in next);
+                  if (allDone) playSound("complete", `quiz-complete:${id}:${quizSoundSession}`);
+                  else playSound(ok ? "correct" : "tryAgain", `quiz-answer:${id}:${q.id}:${quizSoundSession}`);
+                }}
               />
             ))
           )}
         </div>
 
+        {questions.length > 0 && (
+          <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">Sound effects <SoundToggle className="h-9 w-9" /></div>
+        )}
         {questions.length > 0 && (
           <QuizNextStep
             total={questions.length}

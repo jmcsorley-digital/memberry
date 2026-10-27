@@ -406,10 +406,12 @@ function Review() {
           <Minimize2 className="h-4 w-4" /> Exit focus
         </Button>
       ) : (
+        <div className="flex items-center gap-2">
         <SoundToggle />
         <Button variant="outline" className="h-11 gap-2 rounded-xl" onClick={() => setFocusMode(true)}>
           <Focus className="h-4 w-4" /> Focus mode
         </Button>
+        </div>
       ))}
     </div>
   );
