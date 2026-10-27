@@ -105,7 +105,7 @@ export function AppSidebar() {
             <SidebarMenu className="mt-1">
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip="Ask Memberry" isActive={tutor.open || isActive("/agent") || isActive("/learn")} className="h-10 rounded-xl px-3 font-medium data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground">
-                  <Button variant="ghost" aria-label="Ask Memberry" onClick={() => { closeMobile(); tutor.setOpen(true); }}>
+                  <Button variant="ghost" className="justify-start gap-3" aria-label="Ask Memberry" onClick={() => { closeMobile(); tutor.setOpen(true); }}>
                     <Bot className="h-[18px] w-[18px]" />{!collapsed && <span>Ask Memberry</span>}
                   </Button>
                 </SidebarMenuButton>
@@ -125,7 +125,7 @@ export function AppSidebar() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton asChild tooltip="Help & extras" isActive={isActive("/suggest")} className="h-10 rounded-xl px-3 font-medium">
-                  <Button variant="ghost" aria-label="Help & extras"><CircleHelp className="h-[18px] w-[18px]" />{!collapsed && <span>Help & extras</span>}</Button>
+                  <Button variant="ghost" className="justify-start gap-3" aria-label="Help & extras"><CircleHelp className="h-[18px] w-[18px]" />{!collapsed && <span>Help & extras</span>}</Button>
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side={isMobile ? "top" : "right"} align="end">

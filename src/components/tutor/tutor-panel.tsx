@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { X, Plus, ArrowLeft, Maximize2, ArrowRightLeft } from "lucide-react";
+import { X, Plus, ArrowLeft, Maximize2, ArrowRightLeft, Trash2 } from "lucide-react";
 import { ChatWindow } from "@/components/chat-window";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { listThreads } from "@/lib/chat.functions";
+import { listThreads, deleteThread } from "@/lib/chat.functions";
+import { toast } from "sonner";
 import { GENERAL_CONTEXT, contextLabel, suggestedActions, toWireContext } from "@/lib/tutor-context";
 import { useTutor } from "./tutor-provider";
 import { TutorMascot, STATUS_TEXT } from "./tutor-mascot";
@@ -16,6 +17,7 @@ type ThreadRow = { id: string; title: string | null; scope: string; video_id: st
 export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () => void; mobile: boolean; fullPage?: boolean }) {
   const t = useTutor();
   const list = useServerFn(listThreads);
+  const remove = useServerFn(deleteThread);
   const [threads, setThreads] = useState<ThreadRow[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -45,7 +47,7 @@ export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () =
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center gap-2 border-b border-border px-3 py-2">
+      <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
         {mobile && !fullPage && (
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Back">
             <ArrowLeft className="h-4 w-4" />
@@ -66,7 +68,7 @@ export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () =
           </Button>
         )}
       </header>
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
         <label className="sr-only" htmlFor="tutor-thread">Conversation</label>
         <select
           id="tutor-thread"
@@ -88,14 +90,23 @@ export function TutorBody({ onClose, mobile, fullPage = false }: { onClose: () =
         <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => { t.setThreadScope("agent"); t.setThreadId(null); }}>
           <Plus className="h-3 w-3" /> New
         </Button>
+        {t.threadId && <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Delete conversation" onClick={async () => {
+          const id = t.threadId;
+          if (!id || !confirm("Delete this conversation?")) return;
+          try {
+            await remove({ data: { thread_id: id } });
+            setThreads((rows) => rows.filter((row) => row.id !== id));
+            t.setThreadScope("agent"); t.setThreadId(null);
+          } catch { toast.error("Could not delete conversation"); }
+        }}><Trash2 className="h-3.5 w-3.5" /></Button>}
       </div>
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <Button variant={!t.activeContext.sourceId ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" disabled={t.threadScope === "video"} onClick={() => t.openWith(GENERAL_CONTEXT)}>My library</Button>
-        {(t.pageContext.sourceId || t.activeContext.sourceId) && <Button variant={t.activeContext.sourceId ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" onClick={t.pageContext.sourceId ? t.switchToPage : undefined}>This source</Button>}
+        {(t.pageContext.sourceId || t.activeContext.sourceId) && <Button variant={t.activeContext.sourceId ? "secondary" : "ghost"} size="sm" className="h-7 text-xs" disabled={t.threadScope === "video"} onClick={t.pageContext.sourceId ? t.switchToPage : undefined}>This source</Button>}
         <Link to="/learn" onClick={onClose} className="ml-auto text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Earlier Learn conversations</Link>
       </div>
       {differs && (
-        <div className="flex items-center justify-between gap-2 bg-secondary/60 px-3 py-1.5 text-xs">
+        <div className="flex shrink-0 items-center justify-between gap-2 bg-secondary/60 px-3 py-1.5 text-xs">
           <span className="truncate">This page: {contextLabel(t.pageContext)}</span>
           <Button variant="ghost" size="sm" className="h-6 gap-1 px-2 text-xs" onClick={t.switchToPage}>
             <ArrowRightLeft className="h-3 w-3" /> Switch to this topic

@@ -1,4 +1,8 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
+import { SourceTools } from "@/components/source-tools";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Button } from "@/components/ui/button";
+import { ChevronDown } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/agent")({
   staticData: { sitemap: false },
@@ -17,10 +21,14 @@ export const Route = createFileRoute("/_authenticated/agent")({
 
 function AgentLayout() {
   return (
-    <div className="flex h-[calc(100dvh-10rem)] min-h-80 min-w-0">
-      <div className="min-w-0 flex-1">
+    <div className="grid h-[calc(100dvh-10rem)] min-h-80 min-w-0 grid-rows-[minmax(0,1fr)_auto] gap-3 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-1">
+      <div className="min-h-0 min-w-0">
         <Outlet />
       </div>
+      <Collapsible className="min-w-0 space-y-2 overflow-auto">
+        <CollapsibleTrigger asChild><Button variant="outline" size="sm" className="w-full justify-between">Source tools <ChevronDown className="h-4 w-4" /></Button></CollapsibleTrigger>
+        <CollapsibleContent><SourceTools /></CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }
