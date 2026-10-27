@@ -135,6 +135,9 @@ export function ChatWindow({
         const errText = await res.text().catch(() => "");
         throw new Error(errText || `Chat failed (${res.status})`);
       }
+      if (res.headers.get("X-Memberry-Grounded") === "none" && mine()) {
+        setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, ungrounded: true } : m)));
+      }
       const srcHeader = res.headers.get("X-Memberry-Sources");
       if (srcHeader && mine()) {
         try {
@@ -219,6 +222,9 @@ export function ChatWindow({
                       <div className="prose prose-sm max-w-none dark:prose-invert">
                         <ReactMarkdown>{parsed.text}</ReactMarkdown>
                       </div>
+                      {m.ungrounded && (
+                        <p className="mt-1 text-xs text-muted-foreground">No matching material was found in your sources, so this answer isn't based on them.</p>
+                      )}
                       {actions && m.sources && m.sources.length > 0 && <CitationChips sources={m.sources} text={parsed.text} />}
                       {parsed.actions.map((a) => (
                         <ActionCard

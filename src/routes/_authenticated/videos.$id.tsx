@@ -2,7 +2,7 @@ import { SaveStatus } from "@/components/save-status";
 import type { SaveState } from "@/hooks/use-autosave";
 import { useTutor, useTutorPageContext } from "@/components/tutor/tutor-provider";
 import { AskMemberryButton } from "@/components/tutor/tutor-panel";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useBlocker } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
