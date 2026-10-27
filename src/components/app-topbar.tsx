@@ -50,7 +50,7 @@ function useHeader(): Header {
   if (pathname.startsWith("/review"))
     return { title: "Review", subtitle: "Bring today's cards back to mind" };
   if (pathname.startsWith("/progress"))
-    return { title: "Progress", subtitle: "Activity, retention, and what's coming up" };
+    return { title: "Progress", subtitle: "Activity, recall, and what's coming up" };
   if (pathname.startsWith("/tags"))
     return { title: "Tags", subtitle: "Browse what you're learning by topic" };
   if (pathname.startsWith("/suggest"))
