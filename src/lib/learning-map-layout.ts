@@ -9,7 +9,7 @@ export const LAYOUT = {
   bandGap: 44,
   pad: 32,
   moreLimit: 6,
-  charsPerLine: { category: 16, topic: 18, concept: 18 },
+  charsPerLine: { category: 14, topic: 14, concept: 14 },
   maxWidth: 300,
   width: { category: 210, topic: 220, concept: 220, more: 160 },
   height: { one: 46, two: 64, three: 82, category: 56, categoryTwo: 72 },
