@@ -1,3 +1,5 @@
+import { SaveStatus } from "@/components/save-status";
+import type { SaveState } from "@/hooks/use-autosave";
 import { useTutor, useTutorPageContext } from "@/components/tutor/tutor-provider";
 import { AskMemberryButton } from "@/components/tutor/tutor-panel";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -946,15 +948,24 @@ function NotesEditor({ value, onSave }: { value: string; onSave: (val: string) =
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [busy, setBusy] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
   useEffect(() => { if (!editing) setDraft(value); }, [value, editing]);
+  const unsaved = editing && draft.trim() !== value.trim();
+  useBlocker({
+    shouldBlockFn: () => unsaved && !window.confirm("Your notes haven't been saved. Leave anyway?"),
+    enableBeforeUnload: () => unsaved,
+  });
 
   const save = async () => {
     setBusy(true);
+    setSaveState("saving");
     try {
       await onSave(draft.trim());
       setEditing(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Save failed");
+      setSaveState("saved");
+    } catch {
+      // Keep the draft open so nothing typed is lost.
+      setSaveState("error");
     } finally {
       setBusy(false);
     }
@@ -964,8 +975,9 @@ function NotesEditor({ value, onSave }: { value: string; onSave: (val: string) =
     <Card className="p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Your notes</h2>
+        {!editing && saveState === "saved" && <span className="ml-auto mr-2"><SaveStatus state="saved" /></span>}
         {!editing && (
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)} className="gap-1.5">
+          <Button variant="ghost" size="sm" onClick={() => { setEditing(true); setSaveState("idle"); }} className="gap-1.5">
             <Pencil className="h-3.5 w-3.5" />
             {value ? "Edit" : "Add notes"}
           </Button>
@@ -982,8 +994,9 @@ function NotesEditor({ value, onSave }: { value: string; onSave: (val: string) =
             disabled={busy}
             autoFocus
           />
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => { setDraft(value); setEditing(false); }} disabled={busy}>
+          <div className="flex items-center justify-end gap-2">
+            <span className="mr-auto"><SaveStatus state={saveState === "saving" ? "saving" : saveState === "error" ? "error" : "idle"} onRetry={() => void save()} /></span>
+            <Button variant="ghost" size="sm" onClick={() => { setDraft(value); setEditing(false); setSaveState("idle"); }} disabled={busy}>
               Cancel
             </Button>
             <Button size="sm" onClick={() => void save()} disabled={busy}>
