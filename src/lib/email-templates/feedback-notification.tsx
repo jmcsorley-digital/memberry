@@ -11,6 +11,7 @@ import {
   Text,
 } from '@react-email/components'
 import type { TemplateEntry } from './registry'
+import { ADMIN_NOTIFICATION_EMAIL } from './admin-recipient'
 
 interface Props {
   userEmail?: string
@@ -57,7 +58,7 @@ export const template = {
   subject: (data: Record<string, any>) =>
     `[Memberry] Feedback from ${data?.userEmail ?? 'user'}`,
   displayName: 'Feedback notification',
-  to: 'josh@mymaverickmarketer.com',
+  to: ADMIN_NOTIFICATION_EMAIL,
   previewData: {
     userEmail: 'user@example.com',
     pagePath: '/dashboard',

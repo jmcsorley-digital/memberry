@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sendTemplateEmail } from "@/lib/email-templates/send-email";
+import { ADMIN_NOTIFICATION_EMAIL } from "@/lib/email-templates/admin-recipient";
 
 export const submitFeedback = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -32,7 +33,7 @@ export const submitFeedback = createServerFn({ method: "POST" })
 
     // Notify — never block the user's submission on email delivery.
     try {
-      await sendTemplateEmail("feedback-notification", "josh@mymaverickmarketer.com", {
+      await sendTemplateEmail("feedback-notification", ADMIN_NOTIFICATION_EMAIL, {
         idempotencyKey: `feedback-${row.id}`,
         templateData: {
           userEmail: userEmail ?? "(unknown)",

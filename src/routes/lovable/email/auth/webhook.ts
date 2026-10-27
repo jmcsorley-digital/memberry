@@ -21,7 +21,8 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
   staticData: { sitemap: false },
   server: {
     handlers: {
-      POST: ({ request }) => {
+      POST: async ({ request }) => {
+        const { handleAuthWithAdminNotification } = await import('@/lib/admin-signup-notification.server')
         const handler = createAuthEmailHandler({
           apiKey: process.env['LOVABLE_API_KEY']!,
           from: { name: SITE_NAME, address: `noreply@${FROM_DOMAIN}` },
@@ -81,7 +82,7 @@ export const Route = createFileRoute("/lovable/email/auth/webhook")({
             },
           },
         })
-        return handler(request)
+        return handleAuthWithAdminNotification(request, handler)
       },
     },
   },
