@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { todayISO } from "@/lib/sm2";
 import { toFsrsCard, scheduler, previewIntervals, toRowPatch, GRADES, formatInterval, type CardRow } from "@/lib/fsrs";
 import { replenish, loadCandidates, DEFAULT_NEW_PER_DAY } from "@/lib/review-intake";
+import { reviewEmptyState } from "@/lib/review-empty-state";
 import {
   pickFormat, FORMAT_LABEL, isMastered, blankWord, blankOut, buildTrueFalse, fuzzyMatch, type ReviewFormat,
 } from "@/lib/review-formats";
@@ -92,7 +93,7 @@ function Review() {
   const [perDay, setPerDay] = useState(DEFAULT_NEW_PER_DAY);
   const [bonus, setBonus] = useState(false);
   const [session, setSession] = useState({ done: 0, correct: 0 });
-  const [empty, setEmpty] = useState<{ nextDue: string | null; unreviewed: number }>({ nextDue: null, unreviewed: 0 });
+  const [empty, setEmpty] = useState<{ nextDue: string | null; unreviewed: number; sources: number; cards: number }>({ nextDue: null, unreviewed: 0, sources: 0, cards: 0 });
   // Per-card answer state
   const [picked, setPicked] = useState<number | null>(null);
   const [tfPick, setTfPick] = useState<boolean | null>(null);
@@ -105,11 +106,13 @@ function Review() {
   const resetCard = () => { setPicked(null); setTfPick(null); setTyped(""); setRevealed(false); setCorrect(null); };
 
   const loadEmptyInfo = async (uid: string) => {
-    const [{ data: next }, cands] = await Promise.all([
+    const [{ data: next }, cands, { count: sources }, { count: cardTotal }] = await Promise.all([
       supabase.from("cards").select("due_at").gt("due_at", new Date().toISOString()).order("due_at").limit(1).maybeSingle(),
       loadCandidates(supabase, uid),
+      supabase.from("videos").select("id", { count: "exact", head: true }),
+      supabase.from("cards").select("id", { count: "exact", head: true }),
     ]);
-    setEmpty({ nextDue: next?.due_at ?? null, unreviewed: cands.length });
+    setEmpty({ nextDue: next?.due_at ?? null, unreviewed: cands.length, sources: sources ?? 0, cards: cardTotal ?? 0 });
   };
 
   const load = useCallback(async (tagId: string | null, opts: { topUp?: boolean } = {}) => {
@@ -322,39 +325,69 @@ function Review() {
 
   if (!current) {
     const nextLabel = empty.nextDue ? formatInterval(new Date(empty.nextDue).getTime() - Date.now()) : null;
+    const state = reviewEmptyState({ sources: empty.sources, cards: empty.cards, filtered: !!selectedTagId, sessionDone: session.done });
+    const nextLine = nextLabel ? <p className="text-sm text-muted-foreground">Your next card is due in {nextLabel}.</p> : null;
+    const addMore = empty.unreviewed > 0 && (
+      <Button variant="outline" onClick={() => addNow(false)}><Plus className="mr-1 h-4 w-4" /> Add {Math.min(10, empty.unreviewed)} more cards</Button>
+    );
+    const bonusBtn = empty.cards > 0 && (
+      <Button variant="outline" onClick={startBonus}><Shuffle className="mr-1 h-4 w-4" /> Bonus round</Button>
+    );
+    const dashBtn = <Button asChild><Link to="/dashboard">Back to dashboard</Link></Button>;
     return (
       <div className="mx-auto max-w-xl space-y-4">
         {filterBar}
         <Card className="space-y-4 p-8 text-center">
-          <img src={celebratingMascot.url} alt="Memberry celebrating" width={160} height={160} className="mx-auto h-40 w-40 object-contain" />
-          {session.done > 0 ? (
+          <img src={celebratingMascot.url} alt="" aria-hidden="true" width={160} height={160} className="mx-auto h-40 w-40 object-contain" />
+          {state === "session-done" && (
             <>
-              <h2 className="text-xl font-semibold">{bonus ? "Bonus round done" : "Session complete"} 🎉</h2>
+              <h2 className="text-xl font-semibold">A little practice. Lasting progress.</h2>
               <p className="text-sm text-muted-foreground">
-                {session.done} reviewed · {session.correct} remembered ({Math.round((session.correct / session.done) * 100)}%)
+                {bonus ? "Bonus round: " : ""}You reviewed {session.done} card{session.done === 1 ? "" : "s"} and remembered {session.correct}.
               </p>
+              {!bonus && nextLine}
+              {bonus && <p className="text-xs text-muted-foreground">Bonus rounds are practice only and don't change your schedule.</p>}
+              <div className="flex flex-wrap justify-center gap-2">{dashBtn}{bonusBtn}{addMore}</div>
             </>
-          ) : (
-            <h2 className="text-xl font-semibold">You're all caught up 🎉</h2>
           )}
-          <p className="text-sm text-muted-foreground">
-            {selectedTagId ? "Nothing due in this category." : nextLabel ? `Your next card is due in ${nextLabel}.` : "Nothing scheduled yet."}
-            {empty.unreviewed > 0 && ` You have ${empty.unreviewed} item${empty.unreviewed === 1 ? "" : "s"} in your library that aren't in review yet.`}
-          </p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button onClick={startBonus}><Shuffle className="mr-1 h-4 w-4" /> Start a bonus round</Button>
-            {empty.unreviewed > 0 ? (
-              <Button variant="outline" onClick={() => addNow(false)}><Plus className="mr-1 h-4 w-4" /> Add 10 new cards now</Button>
-            ) : (
-              <Link to="/dashboard"><Button variant="outline"><Sparkles className="mr-1 h-4 w-4" /> Add new content</Button></Link>
-            )}
-          </div>
-          {empty.unreviewed > 10 && (
+          {state === "filtered" && (
+            <>
+              <h2 className="text-xl font-semibold">Nothing due in this topic.</h2>
+              <div className="flex justify-center"><Button onClick={() => setSelectedTagId(null)}>View all reviews</Button></div>
+            </>
+          )}
+          {state === "no-sources" && (
+            <>
+              <h2 className="text-xl font-semibold">Your study space starts with one source.</h2>
+              <p className="text-sm text-muted-foreground">Add a video, document or notes and Memberry builds a quiz you can review.</p>
+              <div className="flex justify-center">
+                <Button onClick={() => window.dispatchEvent(new CustomEvent("yu:add-source", { detail: {} }))}><Plus className="mr-1 h-4 w-4" /> Add source</Button>
+              </div>
+            </>
+          )}
+          {state === "nothing-in-review" && (
+            <>
+              <h2 className="text-xl font-semibold">Choose what you'd like to remember.</h2>
+              <p className="text-sm text-muted-foreground">Open a study pack and add questions to your reviews. Memberry also adds a few new items each day automatically.</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button asChild><Link to="/library">Browse study packs</Link></Button>
+                {addMore}
+              </div>
+            </>
+          )}
+          {state === "caught-up" && (
+            <>
+              <h2 className="text-xl font-semibold">You're caught up for now.</h2>
+              {nextLine}
+              <div className="flex flex-wrap justify-center gap-2">{dashBtn}{bonusBtn}{addMore}</div>
+              {bonusBtn && <p className="text-xs text-muted-foreground">Bonus rounds are practice only and don't change your schedule.</p>}
+            </>
+          )}
+          {state !== "filtered" && empty.unreviewed > 10 && (
             <button type="button" className="text-xs text-muted-foreground underline" onClick={() => addNow(true)}>
               Add everything ({empty.unreviewed})
             </button>
           )}
-          <p className="text-xs text-muted-foreground">Bonus rounds are practice only and don't change your schedule.</p>
         </Card>
       </div>
     );
