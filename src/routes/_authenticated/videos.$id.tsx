@@ -117,6 +117,7 @@ function VideoPage() {
   useTutorPageContext({ key: `source:${id}`, kind: "source", sourceId: id, sourceTitle: video?.title ?? null });
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
+  const [answered, setAnswered] = useState<Record<string, boolean>>({});
   const [pendingCount, setPendingCount] = useState(0);
   const [addingAll, setAddingAll] = useState(false);
   const [tags, setTags] = useState<Tag[]>([]);
@@ -584,7 +585,7 @@ function VideoPage() {
                 <Card className="p-4">
                   <h2 className="font-semibold">Review</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {Object.keys(remembered).length} of {questions.length} questions saved to review. The quiz here is practice; saved items come back on your review schedule so you remember them long-term.
+                    {Object.keys(remembered).length} of {questions.length} questions in your reviews. A quiz helps you practice; your reviews bring saved items back over time. Memberry also adds a few new items to your reviews each day automatically.
                   </p>
                   <Button variant="outline" size="sm" className="mt-3 gap-1.5" disabled={addingAll || pendingCount === 0} onClick={addAllToReview}>
                     <Check className="h-4 w-4" />
@@ -605,7 +606,7 @@ function VideoPage() {
 
         <TabsContent value="quiz" className="mt-4">
           <p className="text-sm text-muted-foreground">
-            Try each question. Toggle <em>Remember this</em> on the ones worth keeping — only those enter your review queue.
+            A quiz helps you practice this source. Your reviews bring saved items back over time. Memberry also adds a few new items to your reviews each day automatically.
           </p>
         <div className="mt-4 space-y-3">
           {questions.length === 0 ? (
@@ -642,10 +643,24 @@ function VideoPage() {
                 }
                 remembered={!!remembered[q.id]}
                 onToggle={(on) => toggleRemember(q, on)}
+                onAnswered={(ok) => setAnswered((a) => ({ ...a, [q.id]: ok }))}
               />
             ))
           )}
         </div>
+
+        {questions.length > 0 && (
+          <QuizNextStep
+            total={questions.length}
+            answered={questions.filter((q) => q.id in answered).length}
+            correct={questions.filter((q) => answered[q.id]).length}
+            inReview={questions.filter((q) => remembered[q.id]).length}
+            pending={pendingCount}
+            adding={addingAll}
+            onAddAll={addAllToReview}
+            onBack={() => setTab("overview")}
+          />
+        )}
 
         {questions.length > 0 && (
           <SuggestQuestion
@@ -985,7 +1000,29 @@ function NotesEditor({ value, onSave }: { value: string; onSave: (val: string) =
   );
 }
 
-function QuestionCard({ q, remembered, onToggle, onAsk }: { q: Q; remembered: boolean; onToggle: (on: boolean) => void; onAsk: (revealed: boolean, picked: string | null) => void }) {
+function QuizNextStep({ total, answered, correct, inReview, pending, adding, onAddAll, onBack }: {
+  total: number; answered: number; correct: number; inReview: number; pending: number; adding: boolean; onAddAll: () => void; onBack: () => void;
+}) {
+  const done = answered >= total;
+  return (
+    <Card className="mt-4 p-4" aria-live="polite">
+      <h2 className="font-semibold">{done ? `You got ${correct} of ${total} right` : `${answered} of ${total} answered`}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {inReview} of {total} in your reviews. Keep these ideas fresh by adding them to your reviews.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {pending > 0 && (
+          <Button size="sm" className="gap-1.5" disabled={adding} onClick={onAddAll}>
+            <Check className="h-4 w-4" /> {adding ? "Adding…" : `Add all to review (${pending})`}
+          </Button>
+        )}
+        <Button size="sm" variant={pending > 0 ? "outline" : "default"} onClick={onBack}>Back to study pack</Button>
+      </div>
+    </Card>
+  );
+}
+
+function QuestionCard({ q, remembered, onToggle, onAsk, onAnswered }: { q: Q; remembered: boolean; onToggle: (on: boolean) => void; onAsk: (revealed: boolean, picked: string | null) => void; onAnswered?: (correct: boolean) => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const choices = q.choices ?? [];
   const correct = q.correct_index ?? -1;
@@ -1006,7 +1043,7 @@ function QuestionCard({ q, remembered, onToggle, onAsk }: { q: Q; remembered: bo
                 key={i}
                 type="button"
                 disabled={revealed}
-                onClick={() => setPicked(i)}
+                onClick={() => { setPicked(i); onAnswered?.(i === correct); }}
                 className={cn(
                   "flex items-start gap-2 rounded-md border p-3 text-left text-sm transition-colors",
                   !revealed && "hover:bg-accent",
@@ -1030,14 +1067,17 @@ function QuestionCard({ q, remembered, onToggle, onAsk }: { q: Q; remembered: bo
         </div>
       )}
       <div className="mt-3 flex items-center gap-2">
-        <Switch id={`r-${q.id}`} checked={remembered} onCheckedChange={onToggle} />
-        <Label htmlFor={`r-${q.id}`} className="text-sm">Remember this</Label>
+        <Switch id={`r-${q.id}`} checked={remembered} onCheckedChange={onToggle} aria-describedby={`rh-${q.id}`} />
+        <Label htmlFor={`r-${q.id}`} className="text-sm">{remembered ? "In your reviews" : "Add to review"}</Label>
         {revealed && (
           <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setPicked(null)}>
             Try again
           </Button>
         )}
       </div>
+      {!remembered && (
+        <p id={`rh-${q.id}`} className="mt-1 text-xs text-muted-foreground">Add this to your reviews to practice it again over time.</p>
+      )}
     </Card>
   );
 }
