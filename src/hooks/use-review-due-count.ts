@@ -8,10 +8,9 @@ export function useReviewDueCount() {
   const query = useQuery({
     queryKey: ["review-due-count"],
     queryFn: () => loadDueReviewCount(supabase),
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: "always",
-    refetchInterval: 30_000,
+    staleTime: 30_000,
+    refetchInterval: 300_000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
   });
   useEffect(() => {
@@ -19,5 +18,5 @@ export function useReviewDueCount() {
     window.addEventListener("yu:refresh", refresh);
     return () => window.removeEventListener("yu:refresh", refresh);
   }, [queryClient]);
-  return query.isFetching || query.isError ? undefined : query.data;
+  return query.isError ? undefined : query.data;
 }
