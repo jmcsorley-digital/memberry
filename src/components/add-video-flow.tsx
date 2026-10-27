@@ -83,7 +83,7 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
     () => [
       { key: "fetch", label: "Reading content", status: "pending" },
       { key: "questions", label: "Writing quiz", status: "pending" },
-      { key: "tags", label: "Tagging", status: "pending" },
+      { key: "tags", label: "Organizing (category & topics)", status: "pending" },
       { key: "summary", label: "Summarizing", status: "pending" },
       { key: "flashcards", label: "Making flashcards", status: "pending" },
       { key: "workbook", label: "Building workbook", status: "pending" },
@@ -187,8 +187,9 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
       const s3 = await genT({ data: { video_id: videoId } });
       updateStep("tags", {
         status: "done",
-        detail: s3.tags.length ? s3.tags.map((t) => t.label).join(", ") : "No tags detected",
+        detail: s3.uncertain ? "Not sure how to organize this one yet. You can retry later from the source page." : `${s3.category} · ${s3.tags.map((t) => t.label).join(", ")}`,
       });
+      window.dispatchEvent(new Event("memberry:library-changed"));
       return true;
     } catch (e) {
       updateStep("tags", { status: "error", error: e instanceof Error ? e.message : "Failed", onRetry: () => void retryPart("tags", () => runTags(videoId)) });
@@ -301,7 +302,7 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
   const docSteps = (): ProgressStep[] => [
       { key: "fetch", label: "Reading content", status: "running" },
       { key: "questions", label: "Writing quiz", status: "pending" },
-      { key: "tags", label: "Tagging", status: "pending" },
+      { key: "tags", label: "Organizing (category & topics)", status: "pending" },
       { key: "summary", label: "Summarizing", status: "pending" },
       { key: "flashcards", label: "Making flashcards", status: "pending" },
       { key: "workbook", label: "Building workbook", status: "pending" },
