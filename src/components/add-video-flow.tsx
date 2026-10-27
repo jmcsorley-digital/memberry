@@ -410,7 +410,7 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
 
   if (steps.length === 0) {
     const tabs: { id: Mode; label: string; icon: React.ReactNode }[] = [
-      { id: "youtube", label: "YouTube link", icon: <Youtube className="h-7 w-7 text-auth-raspberry" aria-hidden /> },
+      { id: "youtube", label: "YouTube link", icon: <Youtube className="h-7 w-7 text-primary" aria-hidden /> },
       { id: "file", label: "Upload file", icon: <FileUp className="h-7 w-7" aria-hidden /> },
       { id: "text", label: "Paste text", icon: <FileText className="h-7 w-7" aria-hidden /> },
     ];
@@ -444,11 +444,11 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
                 onClick={() => switchMode(t.id)}
                 onKeyDown={(e) => onTabKey(e, i)}
                 className={`relative flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3 text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:min-h-[112px] sm:gap-3 sm:text-base ${
-                  sel ? "border-auth-raspberry bg-auth-blush text-foreground" : "border-border bg-card text-foreground hover:bg-accent"
+                  sel ? "border-primary bg-auth-blush text-foreground" : "border-border bg-card text-foreground hover:bg-accent"
                 }`}
               >
                 {sel && (
-                  <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-auth-raspberry text-primary-foreground" aria-hidden>
+                  <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground" aria-hidden>
                     <Check className="h-3 w-3" />
                   </span>
                 )}
@@ -484,7 +484,7 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
                 <button
                   type="button"
                   onClick={() => switchMode("text")}
-                  className="inline-flex min-h-[44px] items-center gap-1 self-start font-medium text-auth-raspberry underline underline-offset-2 sm:min-h-0"
+                  className="inline-flex min-h-[44px] items-center gap-1 self-start font-medium text-primary underline underline-offset-2 sm:min-h-0"
                 >
                   Have a transcript? Paste it instead <ArrowRight className="h-3 w-3" aria-hidden />
                 </button>
@@ -512,7 +512,7 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
                   onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
                   onDragLeave={() => setDragging(false)}
                   onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]); }}
-                  className={`flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-5 text-center text-sm text-muted-foreground ${dragging ? "border-auth-raspberry bg-auth-blush" : "border-border"}`}
+                  className={`flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-5 text-center text-sm text-muted-foreground ${dragging ? "border-primary bg-auth-blush" : "border-border"}`}
                 >
                   <FileUp className="h-7 w-7" aria-hidden />
                   <p className="font-medium text-foreground">Drag a file here, or</p>
