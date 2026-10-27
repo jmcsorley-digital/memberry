@@ -18,3 +18,4 @@
 - Sidebar and full-page Ask Memberry reuse TutorProvider and TutorBody; keep earlier Learn chat as a linked archive and source conversations in the shared picker, without migrating scopes — preserves history and existing retrieval behavior.
 - The navigation review badge counts due_at-eligible quiz and flashcard joins via the shared review-due helper and refresh event — matches the unfiltered queue without changing FSRS intake.
 - Routine edits autosave through `useAutosave` with inline `SaveStatus` (no toasts); per-field saves are serialized so older requests never mark newer text saved.
+- Sources get one broad category (fixed list in `src/lib/classification.ts`) plus specific topic tags; `video_tags.source` and `videos.category_source` mark AI vs manual so reclassifying replaces only AI-managed assignments.
