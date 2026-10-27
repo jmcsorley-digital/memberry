@@ -140,7 +140,7 @@ function AffirmationsPage() {
       <section aria-live="polite" className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-secondary/70 via-card to-accent/40 px-6 py-12 shadow-sm sm:px-12 sm:py-16">
         <div aria-hidden className="pointer-events-none absolute -left-16 bottom-0 hidden h-64 w-64 rounded-full bg-primary/5 blur-2xl sm:block" />
         <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 hidden h-56 w-56 rounded-full bg-accent/40 blur-2xl sm:block" />
-        <img src={reading.url} alt="" aria-hidden className="pointer-events-none absolute bottom-2 right-2 h-20 w-auto opacity-90 sm:bottom-6 sm:right-8 sm:h-40 lg:h-56" />
+        <img src={reading.url} alt="" aria-hidden className="pointer-events-none absolute bottom-6 right-6 hidden h-32 w-auto opacity-90 md:block xl:h-48" />
         {listQ.isPending ? (
           <div className="mx-auto max-w-2xl space-y-4"><Skeleton className="mx-auto h-8 w-28 rounded-full" /><Skeleton className="h-24 w-full" /></div>
         ) : listQ.isError ? (
@@ -152,7 +152,7 @@ function AffirmationsPage() {
             <Button onClick={() => void addStarter()} disabled={addingStarter}>{addingStarter ? "Adding…" : "Add starter pack"}</Button>
           </div>
         ) : (
-          <div key={current.id} className="relative mx-auto flex max-w-3xl flex-col items-center gap-5 text-center motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
+          <div key={current.id} className="relative mx-auto flex max-w-2xl flex-col items-center gap-5 text-center motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
             <span className="rounded-full bg-secondary px-4 py-1.5 text-sm font-medium text-primary">{cap(current.category)}</span>
             <Quote className="h-8 w-8 text-primary" aria-hidden />
             <blockquote className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl">{current.text}</blockquote>

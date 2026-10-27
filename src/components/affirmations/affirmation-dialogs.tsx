@@ -178,7 +178,7 @@ export function FromSourceDialog({ open, onOpenChange, sources, onSaved }: {
             {drafts.map((d, i) => (
               <div key={i} className={cn("flex items-center gap-3 rounded-lg border p-3", d.on ? "border-primary/50 bg-secondary/60" : "border-border bg-card")}>
                 <Checkbox checked={d.on} aria-label={`Keep suggestion ${i + 1}`} onCheckedChange={(v) => setDrafts((ds) => ds.map((x, j) => (j === i ? { ...x, on: v === true } : x)))} />
-                <Input value={d.text} maxLength={200} aria-label={`Suggestion ${i + 1} wording`} className="border-0 bg-transparent px-1 shadow-none focus-visible:ring-1"
+                <Textarea value={d.text} maxLength={200} rows={2} aria-label={`Suggestion ${i + 1} wording`} className="min-h-0 resize-none border-0 bg-transparent px-1 py-1 shadow-none focus-visible:ring-1"
                   onChange={(e) => setDrafts((ds) => ds.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
                 <PenLine className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               </div>
