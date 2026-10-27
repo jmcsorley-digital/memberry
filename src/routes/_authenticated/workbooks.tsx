@@ -43,7 +43,7 @@ async function load(): Promise<WbItem[]> {
 }
 
 function WorkbooksPage() {
-  const { data, loading, error, retry } = useAsyncLoad(load, [] as WbItem[]);
+  const { data, loading, error, retry } = useAsyncLoad("workbooks", load, [] as WbItem[]);
   const { filtered, ui, hasFilter } = useCollectionFilters(data);
   return (
     <CollectionShell

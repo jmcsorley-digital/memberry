@@ -48,6 +48,35 @@ type VideoRow = {
   classified_at: string | null;
 };
 
+async function loadLibrarySources(): Promise<VideoRow[]> {
+  const { data, error } = await supabase
+    .from("videos")
+    .select("id, title, channel, youtube_url, video_id, created_at, category, classified_at, questions(count)")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((row: any) => ({
+    id: row.id,
+    title: row.title,
+    channel: row.channel,
+    youtube_url: row.youtube_url,
+    video_id: row.video_id,
+    created_at: row.created_at,
+    question_count: Array.isArray(row.questions) ? Number(row.questions[0]?.count ?? 0) : 0,
+    category: row.category ?? null,
+    classified_at: row.classified_at ?? null,
+  }));
+}
+
+async function loadLibraryTags() {
+  const [t, l] = await Promise.all([
+    supabase.from("tags").select("id, label").order("label"),
+    supabase.from("video_tags").select("tag_id, video_id"),
+  ]);
+  if (t.error) throw t.error;
+  if (l.error) throw l.error;
+  return { tags: t.data ?? [], links: l.data ?? [] };
+}
+
 function Library() {
   const removeVideo = useServerFn(deleteVideo);
   const prep = useServerFn(prepareExistingVideo);
