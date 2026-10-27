@@ -246,32 +246,25 @@ function NodeDetails({ node, onClose }: { node: MapNode; onClose: () => void }) 
   const p = node.progress;
   const levelName = node.level === "category" ? "Category" : node.level === "topic" ? "Topic" : "Concept";
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <Badge variant="secondary">{levelName}</Badge>
-          <h2 className="mt-1 text-lg font-semibold">{node.label}</h2>
-          {node.level !== "category" && <p className="text-xs text-muted-foreground">{node.category}</p>}
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] lg:items-start">
+      <div className="space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <Badge variant="secondary">{levelName}</Badge>
+            <h2 className="mt-1 text-lg font-semibold">{node.label}</h2>
+            {node.level !== "category" && <p className="text-xs text-muted-foreground">{node.category === UNCATEGORIZED_ID ? "Uncategorized" : node.category}</p>}
+          </div>
+          <Button size="icon" variant="ghost" aria-label="Close details" onClick={onClose} className="hidden lg:hidden"><X className="h-4 w-4" /></Button>
         </div>
-        <Button size="icon" variant="ghost" aria-label="Close details" onClick={onClose} className="hidden lg:inline-flex"><X className="h-4 w-4" /></Button>
+        {node.summary && <p className="text-sm">{node.summary}</p>}
+        <div className="rounded-lg bg-muted/50 p-3 text-sm">
+          <p className="font-medium">{p.percent === null ? STATUS_LABEL[p.status] : `${p.percent}% mastered`}</p>
+          <p className="text-xs text-muted-foreground">{node.sources.length} {node.sources.length === 1 ? "source" : "sources"} · {p.items} study items · {p.started} practiced · {p.due} due now</p>
+        </div>
       </div>
-      {node.summary && <p className="text-sm">{node.summary}</p>}
-      <div className="rounded-lg bg-muted/50 p-3 text-sm">
-        <p className="font-medium">{p.percent === null ? STATUS_LABEL[p.status] : `${p.percent}% mastered`}</p>
-        <p className="text-xs text-muted-foreground">{p.items} study items · {p.started} practiced · {p.due} due now</p>
-      </div>
-      {node.category === UNCATEGORIZED_ID && (
-        <Button asChild size="sm" variant="outline" className="w-full"><Link to="/library" search={{ category: "none" }}><Sparkles className="h-4 w-4" />Organize these sources</Link></Button>
-      )}
-      {p.due > 0 && node.tagId && (
-        <Button asChild size="sm" className="w-full"><Link to="/review" search={{ tag: node.tagId }}>Review this topic</Link></Button>
-      )}
-      {p.due > 0 && !node.tagId && (
-        <Button asChild size="sm" className="w-full"><Link to="/review">Review due cards</Link></Button>
-      )}
       <div>
-        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Sources</p>
-        <ul className="space-y-1">
+        <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Study packs</p>
+        <ul className="grid gap-1 sm:grid-cols-2">
           {node.sources.slice(0, 12).map((s) => (
             <li key={s.id}>
               <Link to="/videos/$id" params={{ id: s.id }} className="block rounded-md px-2 py-1 text-sm hover:bg-muted">
@@ -282,6 +275,21 @@ function NodeDetails({ node, onClose }: { node: MapNode; onClose: () => void }) 
           ))}
           {node.sources.length > 12 && <li className="px-2 text-xs text-muted-foreground">+{node.sources.length - 12} more</li>}
         </ul>
+      </div>
+      <div className="flex flex-col gap-2 lg:w-48">
+        {node.sources.length === 1 && (
+          <Button asChild size="sm" variant="outline"><Link to="/videos/$id" params={{ id: node.sources[0].id }}>Open study pack</Link></Button>
+        )}
+        {p.due > 0 && node.tagId && (
+          <Button asChild size="sm"><Link to="/review" search={{ tag: node.tagId }}>Review this topic<ArrowRight className="h-4 w-4" /></Link></Button>
+        )}
+        {p.due > 0 && !node.tagId && (
+          <Button asChild size="sm"><Link to="/review">Review due cards</Link></Button>
+        )}
+        {node.category === UNCATEGORIZED_ID && (
+          <Button asChild size="sm" variant="outline"><Link to="/library" search={{ category: "none" }}><Sparkles className="h-4 w-4" />Organize these sources</Link></Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={onClose}><X className="h-4 w-4" />Close</Button>
       </div>
     </div>
   );
