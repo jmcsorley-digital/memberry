@@ -9,6 +9,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppTopbar } from "@/components/app-topbar";
 import { ThemeProvider } from "@/components/theme-provider";
+import { needsPolicyAcceptance } from "@/lib/legal/config";
 
 const SIDEBAR_STORAGE_KEY = "yu:sidebar";
 
@@ -40,10 +41,15 @@ function AuthedLayout() {
       if (!user) { setReady(true); return; }
       const { data } = await supabase
         .from("profiles")
-        .select("onboarded_at")
+        .select("onboarded_at, terms_version, privacy_version, eligibility_confirmed_at")
         .eq("user_id", user.id)
         .maybeSingle();
-      if (!data?.onboarded_at && pathname !== "/onboarding") {
+      if (needsPolicyAcceptance(data) && pathname !== "/accept-terms") {
+        navigate({ to: "/accept-terms", replace: true });
+        setReady(true);
+        return;
+      }
+      if (!data?.onboarded_at && pathname !== "/accept-terms" && pathname !== "/onboarding") {
         navigate({ to: "/onboarding", replace: true });
         setReady(true);
         return;
@@ -62,7 +68,7 @@ function AuthedLayout() {
     return <ThemeProvider><div className="min-h-screen bg-background" /></ThemeProvider>;
   }
 
-  const isOnboarding = pathname === "/onboarding";
+  const isOnboarding = pathname === "/onboarding" || pathname === "/accept-terms";
 
   if (isOnboarding) {
     return (
