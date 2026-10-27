@@ -246,6 +246,7 @@ function SettingsPage() {
             min={0}
             max={50}
             className="w-20"
+            aria-label="New cards per day"
             value={profile.new_cards_per_day}
             onChange={(e) => setProfile({ ...profile, new_cards_per_day: Math.max(0, Math.min(50, Number(e.target.value) || 0)) })}
           />
@@ -307,6 +308,7 @@ function SettingsPage() {
             </p>
           </div>
           <Switch
+            aria-label="Email reminders"
             checked={profile.reminder_enabled}
             onCheckedChange={(v) => setProfile({ ...profile, reminder_enabled: v })}
           />
@@ -319,7 +321,7 @@ function SettingsPage() {
                 value={String(profile.reminder_hour)}
                 onValueChange={(v) => setProfile({ ...profile, reminder_hour: Number(v) })}
               >
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Reminder send time"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Array.from({ length: 24 }, (_, h) => (
                     <SelectItem key={h} value={String(h)}>

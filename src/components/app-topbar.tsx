@@ -172,10 +172,10 @@ export function AppTopbar() {
                   <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Add source</span>
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-[680px] overflow-y-auto rounded-2xl bg-auth-cream p-5 shadow-xl sm:p-8">
+              <DialogContent className="max-h-[92dvh] w-[calc(100vw-1.5rem)] max-w-[680px] overflow-y-auto rounded-2xl bg-background p-5 shadow-xl sm:p-8">
                 <DialogHeader className="flex-row items-center gap-4 space-y-0 text-left">
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-auth-lavender sm:h-16 sm:w-16" aria-hidden>
-                    <Sparkles className="h-6 w-6 text-auth-raspberry sm:h-7 sm:w-7" />
+                    <Sparkles className="h-6 w-6 text-primary sm:h-7 sm:w-7" />
                   </span>
                   <div>
                     <DialogTitle className="text-2xl font-extrabold sm:text-3xl">What are you learning?</DialogTitle>

@@ -148,7 +148,7 @@ function AffirmationsPage() {
           <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="I am..." rows={2} />
           <div className="flex gap-2">
             <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-40" aria-label="Affirmation category"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {AFFIRMATION_CATEGORIES.map((c) => <SelectItem key={c} value={c} className="capitalize">{c}</SelectItem>)}
               </SelectContent>
@@ -161,7 +161,7 @@ function AffirmationsPage() {
           <p className="text-sm text-muted-foreground">Turn a lesson into 3 personal affirmations.</p>
           <div className="flex gap-2">
             <Select value={videoId} onValueChange={setVideoId}>
-              <SelectTrigger className="flex-1"><SelectValue placeholder="Pick a source" /></SelectTrigger>
+              <SelectTrigger className="flex-1" aria-label="Source to turn into affirmations"><SelectValue placeholder="Pick a source" /></SelectTrigger>
               <SelectContent>
                 {videos.map((v) => <SelectItem key={v.id} value={v.id}>{v.title ?? "Untitled"}</SelectItem>)}
               </SelectContent>
