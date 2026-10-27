@@ -27,7 +27,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     }
 
     // 2. Tables not cascaded from the auth user.
-    for (const table of ["affirmations", "motivation_clips", "tags"] as const) {
+    for (const table of ["affirmations", "motivation_clips", "tags", "categories"] as const) {
       const { error } = await supabaseAdmin.from(table).delete().eq("user_id", userId);
       if (error) {
         console.error("deleteMyAccount", table, error);

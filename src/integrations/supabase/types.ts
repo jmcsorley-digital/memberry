@@ -127,6 +127,33 @@ export type Database = {
           },
         ]
       }
+      categories: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          slug: string
+          sort_order: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          slug: string
+          sort_order?: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          slug?: string
+          sort_order?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       chat_messages: {
         Row: {
           created_at: string
@@ -667,6 +694,7 @@ export type Database = {
       }
       tags: {
         Row: {
+          category_id: string | null
           created_at: string
           id: string
           label: string
@@ -674,6 +702,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          category_id?: string | null
           created_at?: string
           id?: string
           label: string
@@ -681,13 +710,22 @@ export type Database = {
           user_id: string
         }
         Update: {
+          category_id?: string | null
           created_at?: string
           id?: string
           label?: string
           slug?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "tags_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       video_chunks: {
         Row: {
@@ -919,6 +957,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      default_category_labels: { Args: never; Returns: string[] }
       match_video_chunks: {
         Args: {
           match_count?: number

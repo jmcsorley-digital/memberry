@@ -23,6 +23,16 @@ export function isCategory(v: unknown): v is Category {
 
 export const MAX_TAGS = 5;
 
+/** A person's own category labels in display order; falls back to the defaults. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function loadCategoryLabels(client: any, userId?: string): Promise<string[]> {
+  let q = client.from("categories").select("label, sort_order").order("sort_order").order("label");
+  if (userId) q = q.eq("user_id", userId);
+  const { data } = await q;
+  const labels = ((data ?? []) as { label: string }[]).map((r) => r.label);
+  return labels.length ? labels : [...CATEGORIES];
+}
+
 /** Labels that describe the medium or nothing at all. */
 const GENERIC = new Set([
   "video", "videos", "pdf", "document", "text", "content", "markdown", "article", "source", "interesting",
