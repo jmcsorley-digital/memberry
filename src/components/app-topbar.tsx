@@ -61,6 +61,11 @@ function useHeader(): Header {
     return { title: "Settings", subtitle: "Account, reminders, and cadence" };
   if (pathname.startsWith("/videos/"))
     return { title: "Source", subtitle: "Quiz, tags, and details" };
+  if (pathname === "/quizzes") return { title: "Quizzes" };
+  if (pathname.startsWith("/flashcards")) return { title: "Flashcards" };
+  if (pathname.startsWith("/workbook")) return { title: "Workbooks" };
+  if (pathname.startsWith("/motivation")) return { title: "Motivation", subtitle: "A little spark, when you need it." };
+  if (pathname.startsWith("/affirmations")) return { title: "Affirmations" };
   return { title: "Memberry" };
 }
 
