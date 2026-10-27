@@ -131,11 +131,65 @@ async function fetchViaMobileClient(videoId: string): Promise<YouTubeMeta | null
   return null;
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function fetchViaOembed(videoId: string): Promise<{ title: string | null; channel: string | null }> {
+  try {
+    const res = await fetch(
+      `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`,
+    );
+    if (!res.ok) return { title: null, channel: null };
+    const j: any = await res.json();
+    return { title: j.title ?? null, channel: j.author_name ?? null };
+  } catch {
+    return { title: null, channel: null };
+  }
+}
+
+async function fetchViaSupadata(videoId: string): Promise<YouTubeMeta | null> {
+  const key = process.env.SUPADATA_API_KEY;
+  if (!key) throw new Error("SUPADATA_API_KEY not configured");
+  const url = `https://api.supadata.ai/v1/youtube/transcript?videoId=${encodeURIComponent(videoId)}&text=true`;
+  let res = await fetch(url, { headers: { "x-api-key": key } });
+  if (res.status === 429 || res.status >= 500) {
+    await sleep(1500);
+    res = await fetch(url, { headers: { "x-api-key": key } });
+  }
+  if (!res.ok) throw new Error(`Supadata HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const j: any = await res.json();
+  const content = j.content;
+  const transcript = (typeof content === "string"
+    ? content
+    : Array.isArray(content) ? content.map((c: any) => c.text).join(" ") : ""
+  ).replace(/\s+/g, " ").trim();
+  if (!transcript) return null;
+  const meta = await fetchViaOembed(videoId);
+  return { transcript, ...meta };
+}
+
 export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
-  const viaMobile = await fetchViaMobileClient(videoId);
-  if (viaMobile) return viaMobile;
+  const { runTranscriptChain, BLOCKED_MESSAGE } = await import("./transcript-chain");
+  const result = await runTranscriptChain<YouTubeMeta>([
+    { name: "watch", run: () => fetchViaWatchPage(videoId) },
+    { name: "mobile", run: () => fetchViaMobileClient(videoId) },
+    { name: "supadata", run: () => fetchViaSupadata(videoId) },
+  ]);
+  if (result.ok) {
+    if (!result.value.title) Object.assign(result.value, await fetchViaOembed(videoId));
+    return result.value;
+  }
+  console.warn("[youtube] all transcript methods failed", result.failures);
+  const noCaptions = result.failures.some((f) => f.includes("no captions"));
+  const blocked = result.failures.some((f) => f.includes("429"));
+  if (noCaptions && !blocked) {
+    throw new Error("This video has no captions available. Paste the transcript instead.");
+  }
+  throw new Error(BLOCKED_MESSAGE);
+}
+
+async function fetchViaWatchPage(videoId: string): Promise<YouTubeMeta | null> {
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&hl=en`;
-  const res = await fetch(watchUrl, {
+  const load = () => fetch(watchUrl, {
     headers: {
       // A desktop UA reliably returns the watch page with ytInitialPlayerResponse.
       "User-Agent":
@@ -143,6 +197,11 @@ export async function fetchYouTubeMeta(videoId: string): Promise<YouTubeMeta> {
       "Accept-Language": "en-US,en;q=0.9",
     },
   });
+  let res = await load();
+  if (res.status === 429) {
+    await sleep(1200);
+    res = await load();
+  }
   if (!res.ok) throw new Error(`Could not load the YouTube page (HTTP ${res.status}).`);
   const html = await res.text();
   const player = extractPlayerResponse(html);
