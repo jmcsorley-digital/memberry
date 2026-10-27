@@ -7,7 +7,8 @@ import {
   Map as MapIcon,
   Lightbulb,
   PanelLeft,
-  Bot,
+  ListChecks,
+  NotebookPen,
   Flame,
   Quote,
   BarChart3,
@@ -33,7 +34,6 @@ import { WhatsNew } from "@/components/whats-new";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { BrandMark } from "@/components/brand-mark";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { useTutor } from "@/components/tutor/tutor-provider";
 import { useReviewDueCount } from "@/hooks/use-review-due-count";
 
 type Item = { title: string; url: string; icon: React.ComponentType<{ className?: string }> };
@@ -47,7 +47,9 @@ const primary: Item[] = [
 ];
 
 const study: Item[] = [
+  { title: "Quizzes", url: "/quizzes", icon: ListChecks },
   { title: "Flashcards", url: "/flashcards", icon: Layers },
+  { title: "Workbooks", url: "/workbooks", icon: NotebookPen },
 ];
 const mindset: Item[] = [
   { title: "Motivation", url: "/motivation", icon: Flame },
@@ -56,7 +58,6 @@ const mindset: Item[] = [
 
 export function AppSidebar() {
   const { state, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
-  const tutor = useTutor();
   const dueCount = useReviewDueCount();
   const collapsed = state === "collapsed" && !isMobile;
   const pathname = useRouterState({ select: (r) => r.location.pathname });
@@ -102,15 +103,6 @@ export function AppSidebar() {
           {!collapsed && <SidebarGroupLabel className="uppercase">Study</SidebarGroupLabel>}
           <SidebarGroupContent>
             {renderItems(study)}
-            <SidebarMenu className="mt-1">
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild tooltip="Ask Memberry" isActive={tutor.open || isActive("/agent") || isActive("/learn")} className="h-10 rounded-xl px-3 font-medium data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground">
-                  <Button variant="ghost" className="justify-start gap-3" aria-label="Ask Memberry" onClick={() => { closeMobile(); tutor.setOpen(true); }}>
-                    <Bot className="h-[18px] w-[18px]" />{!collapsed && <span>Ask Memberry</span>}
-                  </Button>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
