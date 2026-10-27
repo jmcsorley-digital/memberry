@@ -12,16 +12,24 @@ export type CollectionSource = { id: string; title: string; category: string | n
 export async function loadSourceMeta(ids: string[]): Promise<Map<string, CollectionSource>> {
   const out = new Map<string, CollectionSource>();
   if (ids.length === 0) return out;
-  const { data } = await supabase
-    .from("videos")
-    .select("id, title, category, video_tags(tags(name))")
-    .in("id", ids);
+  const [{ data, error }, { data: links }, { data: tags }] = await Promise.all([
+    supabase.from("videos").select("id, title, category").in("id", ids),
+    supabase.from("video_tags").select("video_id, tag_id").in("video_id", ids),
+    supabase.from("tags").select("id, name"),
+  ]);
+  if (error) throw error;
+  const tagName = new Map((tags ?? []).map((t: any) => [t.id, t.name as string]));
+  const topics = new Map<string, string[]>();
+  for (const l of links ?? []) {
+    const n = tagName.get(l.tag_id);
+    if (n) topics.set(l.video_id, [...(topics.get(l.video_id) ?? []), n]);
+  }
   for (const v of (data ?? []) as any[]) {
     out.set(v.id, {
       id: v.id,
       title: v.title ?? "Untitled source",
       category: v.category ?? null,
-      topics: (v.video_tags ?? []).map((t: any) => t.tags?.name).filter(Boolean),
+      topics: topics.get(v.id) ?? [],
     });
   }
   return out;
