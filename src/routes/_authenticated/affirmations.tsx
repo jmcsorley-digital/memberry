@@ -1,26 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import { Heart, Shuffle, Trash2, Sparkles, Plus, Quote } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ArrowLeft, ArrowRight, Heart, PenLine, Quote, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { AFFIRMATION_CATEGORIES, STARTER_AFFIRMATIONS, pickDaily } from "@/lib/mindset";
-import { generateAffirmationsFromVideo } from "@/lib/affirmations.functions";
+import { STARTER_AFFIRMATIONS, nextIndex, pickDaily } from "@/lib/mindset";
+import { cn } from "@/lib/utils";
+import reading from "@/assets/memberry-reading.png.asset.json";
+import { FavoritesSheet, FromSourceDialog, WriteOwnDialog, type Affirmation, type SourceOption } from "@/components/affirmations/affirmation-dialogs";
 
 export const Route = createFileRoute("/_authenticated/affirmations")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Affirmations — Memberry" },
-      { name: "description", content: "Daily affirmations grounded in what you learn." },
+      { name: "description", content: "A moment for yourself: one affirmation at a time, grounded in what you learn." },
       { property: "og:title", content: "Affirmations — Memberry" },
-      { property: "og:description", content: "Daily affirmations grounded in what you learn." },
+      { property: "og:description", content: "One affirmation at a time, grounded in what you learn." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -28,179 +26,165 @@ export const Route = createFileRoute("/_authenticated/affirmations")({
   component: AffirmationsPage,
 });
 
-type Affirmation = { id: string; text: string; category: string; source: string; is_favorite: boolean };
+const KEY = ["affirmations", "list"];
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+async function loadAffirmations(): Promise<Affirmation[]> {
+  const { data, error } = await supabase.from("affirmations").select("id, text, category, source, is_favorite, video_id").order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as Affirmation[];
+}
+async function loadSources(): Promise<SourceOption[]> {
+  const { data, error } = await supabase.from("videos").select("id, title, video_id").order("created_at", { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
 
 function AffirmationsPage() {
-  const [items, setItems] = useState<Affirmation[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [current, setCurrent] = useState<Affirmation | null>(null);
-  const [filter, setFilter] = useState<string>("all");
-  const [text, setText] = useState("");
-  const [category, setCategory] = useState("general");
-  const [videos, setVideos] = useState<{ id: string; title: string | null }[]>([]);
-  const [videoId, setVideoId] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    const { data } = await supabase
-      .from("affirmations")
-      .select("id, text, category, source, is_favorite")
-      .order("created_at", { ascending: false });
-    setItems((data ?? []) as Affirmation[]);
-    setLoaded(true);
-  }, []);
+  const qc = useQueryClient();
+  const listQ = useQuery({ queryKey: KEY, queryFn: loadAffirmations });
+  const sourcesQ = useQuery({ queryKey: ["affirmations", "sources"], queryFn: loadSources });
+  const items = listQ.data ?? [];
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [history, setHistory] = useState<string[]>([]);
+  const [favOpen, setFavOpen] = useState(false);
+  const [writeOpen, setWriteOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [pendingShow, setPendingShow] = useState<string | null>(null);
+  const [addingStarter, setAddingStarter] = useState(false);
 
   useEffect(() => {
-    load();
-    supabase.from("videos").select("id, title").order("created_at", { ascending: false })
-      .then(({ data }) => setVideos(data ?? []));
-  }, [load]);
+    if (pendingShow && items.some((a) => a.id === pendingShow)) { show(pendingShow); setPendingShow(null); return; }
+    if (items.length && (!currentId || !items.some((a) => a.id === currentId))) setCurrentId(pickDaily(items)?.id ?? null);
+  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const current = items.find((a) => a.id === currentId) ?? null;
+  const favorites = useMemo(() => items.filter((a) => a.is_favorite), [items]);
+  const sourceTitle = current?.video_id ? sourcesQ.data?.find((s) => s.id === current.video_id)?.title : null;
+  const attribution = current ? (sourceTitle ? `Inspired by ${sourceTitle}` : current.source === "starter" ? "Starter collection" : "From your collection") : "";
+
+  const show = (id: string) => { if (currentId) setHistory((h) => [...h.slice(-20), currentId]); setCurrentId(id); };
+  const next = () => {
+    if (items.length < 2) return;
+    const i = items.findIndex((a) => a.id === currentId);
+    show(items[nextIndex(items.length, i)].id);
+  };
+  const prev = () => {
+    const h = [...history];
+    let id = h.pop();
+    while (id && !items.some((a) => a.id === id)) id = h.pop();
+    setHistory(h);
+    if (id) setCurrentId(id);
+  };
+
+  // Arrow keys, but never while typing or inside a dialog.
+  const anyDialog = favOpen || writeOpen || sourceOpen;
   useEffect(() => {
-    if (!current && items.length) setCurrent(pickDaily(items));
-  }, [items, current]);
+    const onKey = (e: KeyboardEvent) => {
+      if (anyDialog || e.altKey || e.metaKey || e.ctrlKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.closest("[role=dialog]"))) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); next(); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
-  const visible = useMemo(
-    () => items.filter((a) => filter === "all" || (filter === "favorites" ? a.is_favorite : a.category === filter)),
-    [items, filter],
-  );
+  const patch = (id: string, change: Partial<Affirmation> | null) =>
+    qc.setQueryData<Affirmation[]>(KEY, (old) => (old ?? []).flatMap((a) => (a.id !== id ? [a] : change ? [{ ...a, ...change }] : [])));
 
-  const userId = async () => (await supabase.auth.getUser()).data.user?.id;
-
+  const toggleFavorite = async (a: Affirmation) => {
+    const to = !a.is_favorite;
+    patch(a.id, { is_favorite: to });
+    const { error } = await supabase.from("affirmations").update({ is_favorite: to }).eq("id", a.id);
+    if (error) { patch(a.id, { is_favorite: !to }); toast.error("Couldn't update favorites. Try again."); }
+  };
+  const editText = async (a: Affirmation, text: string) => {
+    const { error } = await supabase.from("affirmations").update({ text }).eq("id", a.id);
+    if (error) { toast.error("Couldn't save the new wording."); return false; }
+    patch(a.id, { text });
+    return true;
+  };
+  const remove = async (a: Affirmation) => {
+    const { error } = await supabase.from("affirmations").delete().eq("id", a.id);
+    if (error) { toast.error("Couldn't delete it. Try again."); return; }
+    patch(a.id, null);
+  };
   const addStarter = async () => {
-    const uid = await userId(); if (!uid) return;
-    const { error } = await supabase.from("affirmations").insert(
-      STARTER_AFFIRMATIONS.map((a) => ({ ...a, user_id: uid, source: "starter" })),
-    );
-    if (error) return toast.error(error.message);
-    toast.success("Starter pack added");
-    load();
+    setAddingStarter(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = user ? await supabase.from("affirmations").insert(STARTER_AFFIRMATIONS.map((a) => ({ ...a, user_id: user.id, source: "starter" }))) : { error: true };
+    setAddingStarter(false);
+    if (error) { toast.error("Couldn't add the starter pack."); return; }
+    await qc.invalidateQueries({ queryKey: KEY });
   };
-
-  const add = async () => {
-    const t = text.trim(); if (!t) return;
-    const uid = await userId(); if (!uid) return;
-    const { error } = await supabase.from("affirmations").insert({ user_id: uid, text: t, category });
-    if (error) return toast.error(error.message);
-    setText("");
-    load();
-  };
-
-  const toggleFav = async (a: Affirmation) => {
-    setItems((xs) => xs.map((x) => (x.id === a.id ? { ...x, is_favorite: !x.is_favorite } : x)));
-    if (current?.id === a.id) setCurrent({ ...a, is_favorite: !a.is_favorite });
-    await supabase.from("affirmations").update({ is_favorite: !a.is_favorite }).eq("id", a.id);
-  };
-
-  const remove = async (id: string) => {
-    await supabase.from("affirmations").delete().eq("id", id);
-    if (current?.id === id) setCurrent(null);
-    load();
-  };
-
-  const shuffle = () => {
-    const pool = items.filter((a) => a.id !== current?.id);
-    if (pool.length) setCurrent(pool[Math.floor(Math.random() * pool.length)]);
-  };
-
-  const fromVideo = async () => {
-    if (!videoId) return;
-    setBusy(true);
-    try {
-      const res = await generateAffirmationsFromVideo({ data: { video_id: videoId } });
-      toast.success(`Added ${res.affirmations.length} affirmations`);
-      load();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong");
-    } finally {
-      setBusy(false);
-    }
+  const savedNew = async (ids: string[]) => {
+    setPendingShow(ids[0] ?? null);
+    await qc.invalidateQueries({ queryKey: KEY });
   };
 
   return (
-    <div className="space-y-6">
-      <Card className="relative overflow-hidden bg-gradient-to-br from-primary/10 via-background to-accent p-10 text-center">
-        <Quote className="mx-auto mb-4 h-8 w-8 text-primary/60" />
-        {current ? (
-          <>
-            <p className="mx-auto max-w-2xl text-2xl font-medium leading-snug sm:text-3xl">{current.text}</p>
-            <div className="mt-6 flex justify-center gap-2">
-              <Button variant="outline" onClick={() => toggleFav(current)} className="gap-2">
-                <Heart className={current.is_favorite ? "h-4 w-4 fill-primary text-primary" : "h-4 w-4"} />
-                {current.is_favorite ? "Favorited" : "Favorite"}
-              </Button>
-              <Button variant="outline" onClick={shuffle} className="gap-2" disabled={items.length < 2}>
-                <Shuffle className="h-4 w-4" /> Another
-              </Button>
-            </div>
-          </>
-        ) : loaded ? (
-          <div className="space-y-4">
-            <p className="text-lg text-muted-foreground">No affirmations yet.</p>
-            <Button onClick={addStarter} className="gap-2"><Plus className="h-4 w-4" /> Add starter pack</Button>
-          </div>
-        ) : null}
-      </Card>
+    <div className="mx-auto max-w-6xl space-y-6 pb-20">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-5xl">A moment for yourself.</h1>
+          <p className="mt-2 text-lg text-muted-foreground sm:text-2xl">Pause. Take it in. Carry it with you.</p>
+        </div>
+        <Button variant="outline" className="h-11 gap-2 rounded-2xl bg-card px-4 shadow-sm" onClick={() => setFavOpen(true)}>
+          <Heart className="h-5 w-5" />Your favorites
+          <span className="rounded-md bg-secondary px-1.5 text-sm font-semibold text-primary">{favorites.length}</span>
+        </Button>
+      </header>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="space-y-3 p-5">
-          <h2 className="font-semibold">Write your own</h2>
-          <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="I am..." rows={2} />
-          <div className="flex gap-2">
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger className="w-40" aria-label="Affirmation category"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {AFFIRMATION_CATEGORIES.map((c) => <SelectItem key={c} value={c} className="capitalize">{c}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Button onClick={add} disabled={!text.trim()}>Add</Button>
+      <section aria-live="polite" className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-secondary/70 via-card to-accent/40 px-6 py-12 shadow-sm sm:px-12 sm:py-16">
+        <div aria-hidden className="pointer-events-none absolute -left-16 bottom-0 hidden h-64 w-64 rounded-full bg-primary/5 blur-2xl sm:block" />
+        <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 hidden h-56 w-56 rounded-full bg-accent/40 blur-2xl sm:block" />
+        <img src={reading.url} alt="" aria-hidden className="pointer-events-none absolute bottom-2 right-2 h-20 w-auto opacity-90 sm:bottom-6 sm:right-8 sm:h-40 lg:h-56" />
+        {listQ.isPending ? (
+          <div className="mx-auto max-w-2xl space-y-4"><Skeleton className="mx-auto h-8 w-28 rounded-full" /><Skeleton className="h-24 w-full" /></div>
+        ) : listQ.isError ? (
+          <p className="text-center text-muted-foreground">Couldn't load your affirmations. <Button variant="link" onClick={() => void listQ.refetch()}>Try again</Button></p>
+        ) : !current ? (
+          <div className="relative mx-auto max-w-xl space-y-4 text-center">
+            <p className="text-xl font-semibold text-foreground">Your collection is empty.</p>
+            <p className="text-muted-foreground">Start with a few kind words, or add our starter pack.</p>
+            <Button onClick={() => void addStarter()} disabled={addingStarter}>{addingStarter ? "Adding…" : "Add starter pack"}</Button>
           </div>
-        </Card>
-        <Card className="space-y-3 p-5">
-          <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-primary" /> From something you learned</h2>
-          <p className="text-sm text-muted-foreground">Turn a lesson into 3 personal affirmations.</p>
-          <div className="flex gap-2">
-            <Select value={videoId} onValueChange={setVideoId}>
-              <SelectTrigger className="flex-1" aria-label="Source to turn into affirmations"><SelectValue placeholder="Pick a source" /></SelectTrigger>
-              <SelectContent>
-                {videos.map((v) => <SelectItem key={v.id} value={v.id}>{v.title ?? "Untitled"}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Button onClick={fromVideo} disabled={!videoId || busy}>{busy ? "Creating…" : "Create"}</Button>
+        ) : (
+          <div key={current.id} className="relative mx-auto flex max-w-3xl flex-col items-center gap-5 text-center motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
+            <span className="rounded-full bg-secondary px-4 py-1.5 text-sm font-medium text-primary">{cap(current.category)}</span>
+            <Quote className="h-8 w-8 text-primary" aria-hidden />
+            <blockquote className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl">{current.text}</blockquote>
+            <p className="text-sm text-muted-foreground">{attribution}</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-3">
+              <Button variant="outline" size="lg" className="h-12 gap-2 rounded-xl bg-card px-6" aria-pressed={current.is_favorite} onClick={() => void toggleFavorite(current)}>
+                <Heart className={cn("h-5 w-5", current.is_favorite && "fill-primary text-primary")} />{current.is_favorite ? "Saved" : "Save to favorites"}
+              </Button>
+              <Button size="lg" className="h-12 gap-2 rounded-xl px-6" onClick={next} disabled={items.length < 2}>Next affirmation<ArrowRight className="h-5 w-5" /></Button>
+            </div>
           </div>
-        </Card>
+        )}
+      </section>
+
+      <div className="space-y-3 text-center">
+        <p className="text-sm text-muted-foreground">Make it personal</p>
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-6">
+          <Button variant="ghost" className="gap-2 text-base" onClick={() => setWriteOpen(true)}><PenLine className="h-5 w-5" />Write your own</Button>
+          <span aria-hidden className="hidden h-6 w-px bg-border sm:block" />
+          <Button variant="ghost" className="gap-2 text-base" onClick={() => setSourceOpen(true)}><Sparkles className="h-5 w-5" />From a source</Button>
+        </div>
+        {items.length > 1 && (
+          <div className="flex items-center justify-center gap-4 pt-2 text-sm">
+            <Button variant="link" size="sm" className="text-muted-foreground" onClick={prev} disabled={!history.length}><ArrowLeft className="h-4 w-4" />Previous</Button>
+            <Button variant="link" size="sm" className="text-muted-foreground" onClick={next}>Next<ArrowRight className="h-4 w-4" /></Button>
+          </div>
+        )}
       </div>
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          {["all", "favorites", ...AFFIRMATION_CATEGORIES].map((c) => (
-            <Button key={c} size="sm" variant={filter === c ? "default" : "outline"} onClick={() => setFilter(c)} className="capitalize">
-              {c}
-            </Button>
-          ))}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((a) => (
-            <Card key={a.id} className="flex flex-col justify-between gap-3 p-4">
-              <p className="text-sm leading-relaxed">{a.text}</p>
-              <div className="flex items-center justify-between">
-                <div className="flex gap-1">
-                  <Badge variant="secondary" className="capitalize">{a.category}</Badge>
-                  {a.source === "ai" && <Badge variant="outline">From your library</Badge>}
-                </div>
-                <div className="flex">
-                  <Button size="icon" variant="ghost" onClick={() => toggleFav(a)} aria-label="Favorite">
-                    <Heart className={a.is_favorite ? "h-4 w-4 fill-primary text-primary" : "h-4 w-4"} />
-                  </Button>
-                  <Button size="icon" variant="ghost" onClick={() => remove(a.id)} aria-label="Delete">
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </section>
+      <FavoritesSheet open={favOpen} onOpenChange={setFavOpen} items={favorites} onShow={(a) => show(a.id)} onToggleFavorite={(a) => void toggleFavorite(a)} onEdit={editText} onDelete={(a) => void remove(a)} />
+      <WriteOwnDialog open={writeOpen} onOpenChange={setWriteOpen} onSaved={(id) => void savedNew([id])} />
+      <FromSourceDialog open={sourceOpen} onOpenChange={setSourceOpen} sources={sourcesQ.data ?? []} onSaved={(ids) => void savedNew(ids)} />
     </div>
   );
 }
