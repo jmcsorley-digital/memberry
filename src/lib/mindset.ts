@@ -70,6 +70,31 @@ export function pickDaily<T>(items: T[], date = new Date()): T | null {
   return items[h % items.length];
 }
 
+export function localDayKey(date = new Date()): string {
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${m}-${d}`;
+}
+
+/** Same order all day for the same person; a fresh order each local day. */
+export function dailyShuffle<T extends { id: string }>(items: T[], seed: string, date = new Date()): T[] {
+  const arr = [...items].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  let h = 2166136261;
+  for (const c of `${localDayKey(date)}|${seed}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const rand = () => {
+    h = (h + 0x6d2b79f5) >>> 0;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 /** Next random index that is never the current one when more than one exists. */
 export function nextIndex(len: number, current: number, rand: () => number = Math.random): number {
   if (len <= 1) return 0;

@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { ArrowRight, ExternalLink, Heart, MoreHorizontal, PenLine, Quote, Sparkles, Sprout } from "lucide-react";
 import { toast } from "sonner";
-import { nextIndex } from "@/lib/mindset";
+import { dailyShuffle, localDayKey } from "@/lib/mindset";
 import { playSound } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { reminderLink, reminderText, type Reminder } from "@/lib/motivation";
@@ -51,6 +51,11 @@ function MotivationPage() {
   const listQ = useQuery({ queryKey: KEY, queryFn: loadReminders });
   const sourcesQ = useQuery({ queryKey: ["motivation", "sources"], queryFn: loadSources });
   const items = listQ.data ?? [];
+  const [seedUser, setSeedUser] = useState("");
+  useEffect(() => { void supabase.auth.getSession().then(({ data }) => setSeedUser(data.session?.user.id ?? "")); }, []);
+  const [dayKey, setDayKey] = useState(() => localDayKey());
+  useEffect(() => { const t = setInterval(() => setDayKey(localDayKey()), 60_000); return () => clearInterval(t); }, []);
+  const ordered = useMemo(() => dailyShuffle(items, seedUser), [items, seedUser, dayKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [favOpen, setFavOpen] = useState(false);
   const [writeOpen, setWriteOpen] = useState(false);
@@ -61,9 +66,10 @@ function MotivationPage() {
   const [favBusy, setFavBusy] = useState(false);
 
   useEffect(() => {
+    if (!seedUser) return;
     if (pendingShow && items.some((r) => r.id === pendingShow)) { setCurrentId(pendingShow); setPendingShow(null); return; }
-    if (items.length && (!currentId || !items.some((r) => r.id === currentId))) setCurrentId(items[0].id);
-  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (items.length && (!currentId || !items.some((r) => r.id === currentId))) setCurrentId(ordered[0]?.id ?? null);
+  }, [items, seedUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = items.find((r) => r.id === currentId) ?? null;
   const favorites = useMemo(() => items.filter((r) => r.is_favorite), [items]);
@@ -74,8 +80,8 @@ function MotivationPage() {
 
   const next = () => {
     if (items.length < 2) return;
-    const i = items.findIndex((r) => r.id === currentId);
-    setCurrentId(items[nextIndex(items.length, i)].id);
+    const i = ordered.findIndex((r) => r.id === currentId);
+    setCurrentId(ordered[(i + 1) % ordered.length].id);
   };
 
   const anyDialog = favOpen || writeOpen || sourceOpen || confirmDelete;
