@@ -1,2 +1,6 @@
 - [x] Add branded admin signup notifications and verify feedback notifications.
 - [x] Test fixed recipients and signup trigger rules (11 passing tests); verify feedback submission and sent event end-to-end.
+- [ ] Simplify sidebar groups, bottom utilities, and product updates; hide extension promotion.
+- [ ] Unify assistant entry points while preserving both conversation histories and old links.
+- [ ] Add Library topic filters / tag management and a synchronized Review due badge.
+- [ ] Verify navigation, histories, counts, dismissal, collapse, and mobile layouts.
