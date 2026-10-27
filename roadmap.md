@@ -1,6 +1,6 @@
 - [x] Add branded admin signup notifications and verify feedback notifications.
 - [x] Test fixed recipients and signup trigger rules (11 passing tests); verify feedback submission and sent event end-to-end.
-- [ ] Simplify sidebar groups, bottom utilities, and product updates; hide extension promotion.
-- [ ] Unify assistant entry points while preserving both conversation histories and old links.
-- [ ] Add Library topic filters / tag management and a synchronized Review due badge.
-- [ ] Verify navigation, histories, counts, dismissal, collapse, and mobile layouts.
+- [x] Simplify sidebar groups, bottom utilities, and product updates; hide extension promotion.
+- [x] Unify assistant entry points while preserving both conversation histories and old links; earlier Learn stays a linked archive with its original behavior.
+- [x] Add Library topic filters / tag management and a synchronized Review due badge.
+- [x] Verify navigation, saved agent/Learn histories, real count 18 → 17 → 18 after grade/undo, dismissal persistence, collapse, short-screen utilities, and mobile layouts; 25 focused tests passed.
