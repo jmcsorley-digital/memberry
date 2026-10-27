@@ -45,6 +45,6 @@ describe("learning map layout", () => {
     expect(collapsed.bounds).toEqual(boundsOf(collapsed.nodes));
     const v = fitView(collapsed.bounds, 1200, 800);
     expect(v.z).toBeLessThanOrEqual(1.1);
-    expect(v.z).toBeGreaterThanOrEqual(0.7);
+    expect(v.z).toBeGreaterThanOrEqual(0.85);
   });
 });

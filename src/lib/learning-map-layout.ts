@@ -3,13 +3,14 @@
 import type { MapNode } from "@/lib/learning-map-tree";
 
 export const LAYOUT = {
-  col: 290,
+  col: 340,
   stagger: 22,
   gap: 18,
   bandGap: 44,
   pad: 32,
   moreLimit: 6,
-  charsPerLine: { category: 18, topic: 22, concept: 24 },
+  charsPerLine: { category: 16, topic: 18, concept: 18 },
+  maxWidth: 280,
   width: { category: 210, topic: 220, concept: 220, more: 160 },
   height: { one: 46, two: 64, category: 56, categoryTwo: 72 },
 } as const;
@@ -46,8 +47,12 @@ export function labelLines(label: string, level: MapNode["level"]): 1 | 2 {
   return label.length > LAYOUT.charsPerLine[level] ? 2 : 1;
 }
 
-function size(level: MapNode["level"] | "more", lines: 1 | 2) {
-  const w = LAYOUT.width[level];
+function size(level: MapNode["level"] | "more", lines: 1 | 2, label = "") {
+  let w: number = LAYOUT.width[level];
+  if (level !== "more") {
+    const over = label.length - LAYOUT.charsPerLine[level] * 2;
+    if (over > 0) w = Math.min(LAYOUT.maxWidth, w + over * 4);
+  }
   if (level === "category") return { w, h: lines === 2 ? LAYOUT.height.categoryTwo : LAYOUT.height.category };
   return { w, h: lines === 2 ? LAYOUT.height.two : LAYOUT.height.one };
 }
@@ -72,7 +77,7 @@ export function layoutMap(roots: MapNode[], expanded: Set<string>, showAll: Set<
   const place = (n: MapNode | null, more: { parentId: string; hidden: number } | null, depth: number, index: number, parentId: string | null, band: number): LaidNode => {
     const start = nodes.length;
     const lines = n ? labelLines(n.label, n.level) : 1;
-    const { w, h } = size(n ? n.level : "more", lines);
+    const { w, h } = size(n ? n.level : "more", lines, n?.label);
     const kids = n ? sortSiblings(n.children) : [];
     const open = !!n && expanded.has(n.id) && kids.length > 0;
     const me: LaidNode = {
@@ -152,7 +157,7 @@ export function branchOf(layout: MapLayout, id: string | null): Set<string> | nu
 }
 
 /** Zoom/offset that frames the bounds inside a viewport, never below a readable zoom. */
-export function fitView(b: Bounds, vw: number, vh: number, minZ = 0.7, maxZ = 1.1) {
+export function fitView(b: Bounds, vw: number, vh: number, minZ = 0.85, maxZ = 1.1) {
   const margin = 24;
   const raw = Math.min((vw - margin * 2) / Math.max(1, b.w), (vh - margin * 2) / Math.max(1, b.h));
   const z = Math.min(maxZ, Math.max(minZ, raw));
