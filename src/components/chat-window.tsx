@@ -30,10 +30,13 @@ type Props = {
   compact?: boolean;
   /** Ask Memberry: show citation chips and proposal cards. */
   actions?: boolean;
+  /** One-shot prompt to send automatically once ready. */
+  autoPrompt?: { id: number; text: string } | null;
+  onAutoPromptSent?: () => void;
 };
 
 export function ChatWindow({
-  threadId, onThreadCreated, lazyCreate, placeholder, emptyHint, className, getContext, onStatus, suggestions, compact, actions,
+  threadId, onThreadCreated, lazyCreate, placeholder, emptyHint, className, getContext, onStatus, suggestions, compact, actions, autoPrompt, onAutoPromptSent,
 }: Props) {
   const loadMessages = useServerFn(getThreadMessages);
   const create = useServerFn(createThread);
@@ -196,6 +199,15 @@ export function ChatWindow({
       kind: "source", source_id: sourceId, question_label: sourceTitle ? `Practice · ${sourceTitle}` : "Practice",
       question_text: questionText, correct_answer: null, student_answer: null, revealed: false,
     });
+
+  const autoSentRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!autoPrompt || loading || sendingRef.current || autoSentRef.current === autoPrompt.id) return;
+    autoSentRef.current = autoPrompt.id;
+    onAutoPromptSent?.();
+    void send(autoPrompt.text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPrompt, loading]);
 
   return (
     <div className={cn("flex flex-col h-full min-h-0", className)}>

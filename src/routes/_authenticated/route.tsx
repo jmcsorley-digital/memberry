@@ -10,6 +10,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { AppTopbar } from "@/components/app-topbar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { needsPolicyAcceptance } from "@/lib/legal/config";
+import { useFocusMode, setFocusMode } from "@/lib/focus-mode";
 
 const SIDEBAR_STORAGE_KEY = "yu:sidebar";
 
@@ -30,6 +31,8 @@ function AuthedLayout() {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const focus = useFocusMode();
+  useEffect(() => { if (pathname !== "/review") setFocusMode(false); }, [pathname]);
 
   useEffect(() => {
     const stored = typeof localStorage !== "undefined" ? localStorage.getItem(SIDEBAR_STORAGE_KEY) : null;
@@ -85,9 +88,9 @@ function AuthedLayout() {
       <TutorProvider>
         <SidebarProvider open={sidebarOpen} onOpenChange={handleOpenChange}>
           <div className="flex min-h-screen w-full bg-background">
-            <AppSidebar />
+            {!focus && <AppSidebar />}
             <TutorAwareInset>
-              <AppTopbar />
+              {!focus && <AppTopbar />}
               <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
                 <Outlet />
               </main>

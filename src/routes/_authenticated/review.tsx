@@ -14,10 +14,13 @@ import {
 } from "@/lib/review-formats";
 import type { Grade } from "ts-fsrs";
 import { toast } from "sonner";
-import { Check, X, Sparkles, Plus, Shuffle } from "lucide-react";
+import { Check, X, Plus, Shuffle, Lightbulb, ArrowRight, Focus, FileText, Sparkles, Minimize2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTutorPageContext, useTutor } from "@/components/tutor/tutor-provider";
-import { AskMemberryButton } from "@/components/tutor/tutor-panel";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ReviewMascot } from "@/components/review/review-mascot";
+import { reviewReaction } from "@/lib/review-reaction";
+import { setFocusMode, useFocusMode } from "@/lib/focus-mode";
 import type { TutorContext } from "@/lib/tutor-context";
 import celebratingMascot from "@/assets/memberry-celebrating.png.asset.json";
 
@@ -64,6 +67,8 @@ type DueCard = {
 };
 
 type TagOpt = { id: string; label: string };
+type SourceOpt = { id: string; title: string; category: string | null };
+export type ReviewFilters = { category: string | null; tag: string | null; source: string | null };
 const CARD_COLS = "id, ease_factor, interval, next_review_date, stability, difficulty, reps, lapses, fsrs_state, last_review, due_at";
 
 function build(c: any): DueCard | null {
@@ -90,7 +95,15 @@ function Review() {
   const [loading, setLoading] = useState(true);
   const [tagOptions, setTagOptions] = useState<TagOpt[]>([]);
   const initialTag = Route.useSearch().tag ?? null;
-  const [selectedTagId, setSelectedTagId] = useState<string | null>(initialTag);
+  const [filters, setFilters] = useState<ReviewFilters>({ category: null, tag: initialTag, source: null });
+  const [sources, setSources] = useState<SourceOpt[]>([]);
+  const [total, setTotal] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const savingRef = useRef(false);
+  const focus = useFocusMode();
+  useEffect(() => () => setFocusMode(false), []);
   const [retention, setRetention] = useState(0.9);
   const [perDay, setPerDay] = useState(DEFAULT_NEW_PER_DAY);
   const [bonus, setBonus] = useState(false);
@@ -105,7 +118,7 @@ function Review() {
   const lastRef = useRef<{ card: DueCard; reviewId: string | null } | null>(null);
   const userIdRef = useRef<string | null>(null);
 
-  const resetCard = () => { setPicked(null); setTfPick(null); setTyped(""); setRevealed(false); setCorrect(null); };
+  const resetCard = () => { setPicked(null); setTfPick(null); setTyped(""); setRevealed(false); setCorrect(null); setSaveError(false); };
 
   const loadEmptyInfo = async (uid: string) => {
     const [{ data: next }, cands, { count: sources }, { count: cardTotal }] = await Promise.all([
@@ -117,12 +130,13 @@ function Review() {
     setEmpty({ nextDue: next?.due_at ?? null, unreviewed: cands.length, sources: sources ?? 0, cards: cardTotal ?? 0 });
   };
 
-  const load = useCallback(async (tagId: string | null, opts: { topUp?: boolean } = {}) => {
+  const load = useCallback(async (flt: ReviewFilters, opts: { topUp?: boolean } = {}) => {
     setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     userIdRef.current = user.id;
-    const { data: prof } = await supabase.from("profiles").select("target_retention, new_cards_per_day").maybeSingle();
+    const { data: prof } = await supabase.from("profiles").select("target_retention, new_cards_per_day, current_streak").maybeSingle();
+    setStreak(prof?.current_streak ?? 0);
     if (prof?.target_retention) setRetention(Number(prof.target_retention));
     const pd = prof?.new_cards_per_day ?? DEFAULT_NEW_PER_DAY;
     setPerDay(pd);
@@ -136,11 +150,17 @@ function Review() {
     const { data: tRows } = await supabase.from("tags").select("id, label").order("label");
     setTagOptions((tRows ?? []) as TagOpt[]);
 
+    const { data: vRows } = await supabase.from("videos").select("id, title, category").order("title");
+    const srcList = (vRows ?? []) as SourceOpt[];
+    setSources(srcList);
     let srcFilter: string[] | null = null;
-    if (tagId) {
-      const { data: vt } = await supabase.from("video_tags").select("video_id").eq("tag_id", tagId);
-      srcFilter = (vt ?? []).map((r) => r.video_id);
+    const narrow = (ids: string[]) => { srcFilter = srcFilter ? srcFilter.filter((x) => ids.includes(x)) : ids; };
+    if (flt.tag) {
+      const { data: vt } = await supabase.from("video_tags").select("video_id").eq("tag_id", flt.tag);
+      narrow((vt ?? []).map((r) => r.video_id));
     }
+    if (flt.category) narrow(srcList.filter((v) => v.category === flt.category).map((v) => v.id));
+    if (flt.source) narrow([flt.source]);
     const now = new Date().toISOString();
     let q = supabase.from("cards")
       .select(`${CARD_COLS}, questions!inner(question_text, answer, talking_point, choices, correct_index, video_id)`)
@@ -148,14 +168,18 @@ function Review() {
     let f = supabase.from("cards")
       .select(`${CARD_COLS}, flashcards!inner(front, back, flashcard_decks!inner(video_id))`)
       .lte("due_at", now).order("due_at");
-    if (srcFilter) {
-      q = q.in("questions.video_id", srcFilter.length ? srcFilter : ["00000000-0000-0000-0000-000000000000"]);
-      f = f.in("flashcards.flashcard_decks.video_id", srcFilter.length ? srcFilter : ["00000000-0000-0000-0000-000000000000"]);
+    const ids = srcFilter as string[] | null;
+    if (ids) {
+      q = q.in("questions.video_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+      f = f.in("flashcards.flashcard_decks.video_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     }
     const [qr, fr] = await Promise.all([q, f]);
     if (qr.error) toast.error(qr.error.message);
     const cards = [...(qr.data ?? []), ...(fr.data ?? [])].map(build).filter(Boolean) as DueCard[];
     setQueue(cards);
+    setTotal(cards.length);
+    setSession({ done: 0, correct: 0 });
+    lastRef.current = null;
     window.dispatchEvent(new CustomEvent("yu:refresh"));
     setBonus(false);
     resetCard();
@@ -163,7 +187,7 @@ function Review() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { load(selectedTagId); }, [load, selectedTagId]);
+  useEffect(() => { load(filters); }, [load, filters]);
 
   const startBonus = async () => {
     setLoading(true);
@@ -187,6 +211,7 @@ function Review() {
     });
     if (picked10.length === 0) { toast("Add some cards to review first"); setLoading(false); return; }
     setQueue(picked10);
+    setTotal(picked10.length);
     setBonus(true);
     setSession({ done: 0, correct: 0 });
     resetCard();
@@ -198,7 +223,7 @@ function Review() {
     try {
       const r = await replenish(supabase, userIdRef.current, perDay, all ? { all: true } : { extra: 10 });
       toast.success(r.added ? `Added ${r.added} card${r.added === 1 ? "" : "s"}` : "Nothing new to add");
-      await load(selectedTagId, { topUp: false });
+      await load(filters, { topUp: false });
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't add cards"); }
   };
 
@@ -230,17 +255,30 @@ function Review() {
 
   const grade = async (rating: Grade) => {
     const current = queue[0];
-    if (!current) return;
+    if (!current || !revealed || savingRef.current) return;
     const wasCorrect = correct ?? rating > 1;
     if (bonus) { advance(wasCorrect); return; }
+    savingRef.current = true; setSaving(true); setSaveError(false);
+    try { await gradeInner(current, rating, wasCorrect); }
+    catch (e) { console.error(e); setSaveError(true); }
+    finally { savingRef.current = false; setSaving(false); }
+  };
+
+  const gradeInner = async (current: DueCard, rating: Grade, wasCorrect: boolean) => {
     const now = new Date();
     const next = scheduler(retention).next(toFsrsCard(current.row, now), now, rating).card;
     const { error: uErr } = await supabase.from("cards").update(toRowPatch(next)).eq("id", current.id);
-    if (uErr) { toast.error(uErr.message); return; }
-    const { data: rev } = await supabase
+    if (uErr) { setSaveError(true); return; }
+    const { data: rev, error: rErr } = await supabase
       .from("reviews")
       .insert({ card_id: current.id, result: rating === 1 ? "missed_it" : "got_it", rating, scheduled_days: next.scheduled_days })
       .select("id").single();
+    if (rErr) {
+      // Roll the schedule back so a failed review record can't half-apply.
+      const r = current.row;
+      await supabase.from("cards").update({ stability: r.stability, difficulty: r.difficulty, reps: r.reps, lapses: r.lapses, fsrs_state: r.fsrs_state, last_review: r.last_review, due_at: r.due_at, next_review_date: r.next_review_date, interval: r.interval }).eq("id", current.id);
+      setSaveError(true); return;
+    }
     lastRef.current = { card: current, reviewId: rev?.id ?? null };
     const uid = userIdRef.current;
     if (uid) {
@@ -253,6 +291,7 @@ function Review() {
         let streak = p?.current_streak ?? 0;
         if (last !== today) streak = last === y.toISOString().slice(0, 10) ? streak + 1 : 1;
         patch.current_streak = streak;
+        setStreak(streak);
         patch.longest_streak = Math.max(p?.longest_streak ?? 0, streak);
         patch.streak_last_day = today;
       }
@@ -285,22 +324,29 @@ function Review() {
     reveal(fuzzyMatch(typed, target));
   };
 
+  const checkAnswer = () => {
+    if (!current || revealed) return;
+    if (current.format === "mcq" && picked != null) reveal(picked === current.question.correct_index);
+    if (current.format === "truefalse" && tfPick != null) reveal(tfPick === current.tf!.isTrue);
+  };
+
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
+    if (e.key === "Escape" && focus) { setFocusMode(false); return; }
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
     if (e.key === "z" || e.key === "Z") { void undo(); return; }
     if (!current) return;
     if (!revealed) {
       if (e.key === " " && current.format === "flip") { e.preventDefault(); reveal(null); }
       if (current.format === "mcq" && ["1", "2", "3", "4"].includes(e.key)) {
-        const i = Number(e.key) - 1; setPicked(i); reveal(i === current.question.correct_index);
+        const i = Number(e.key) - 1; if (i < (current.question.choices?.length ?? 0)) setPicked(i);
       }
-      if (current.format === "truefalse" && (e.key === "t" || e.key === "f")) {
-        const v = e.key === "t"; setTfPick(v); reveal(v === current.tf!.isTrue);
-      }
+      if (current.format === "truefalse" && (e.key === "t" || e.key === "f")) setTfPick(e.key === "t");
+      if (e.key === "Enter") { e.preventDefault(); checkAnswer(); }
       return;
     }
+    if (e.key === "Escape" && focus) { setFocusMode(false); return; }
     if (["1", "2", "3", "4"].includes(e.key)) void grade(Number(e.key) as Grade);
   };
   useEffect(() => {
@@ -309,25 +355,61 @@ function Review() {
     return () => window.removeEventListener("keydown", h);
   }, []);
 
-  const filterBar = !bonus && tagOptions.length > 0 && (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1 text-xs text-muted-foreground">Filter:</span>
-      <button type="button" onClick={() => setSelectedTagId(null)}>
-        <Badge variant={selectedTagId === null ? "default" : "outline"}>All</Badge>
-      </button>
-      {tagOptions.map((t) => (
-        <button key={t.id} type="button" onClick={() => setSelectedTagId(t.id)}>
-          <Badge variant={selectedTagId === t.id ? "default" : "outline"}>{t.label}</Badge>
-        </button>
+  const tagLabel = tagOptions.find((t) => t.id === filters.tag)?.label;
+  const sourceMap = new Map(sources.map((s) => [s.id, s]));
+  const categories = Array.from(new Set(sources.map((s) => s.category).filter(Boolean))) as string[];
+  const filtered = !!(filters.category || filters.tag || filters.source);
+  const setF = (k: keyof ReviewFilters, v: string) => setFilters((f) => ({ ...f, [k]: v === "all" ? null : v }));
+
+  const filterBar = !bonus && !focus && (
+    <div className="grid gap-3 sm:grid-cols-3">
+      <Select value={filters.category ?? "all"} onValueChange={(v) => setF("category", v)}>
+        <SelectTrigger aria-label="Filter by category" className="h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All categories</SelectItem>
+          {categories.sort().map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={filters.tag ?? "all"} onValueChange={(v) => setF("tag", v)}>
+        <SelectTrigger aria-label="Filter by topic" className="h-11 rounded-xl bg-card"><SelectValue placeholder={tagLabel} /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All topics</SelectItem>
+          {tagOptions.map((t) => <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={filters.source ?? "all"} onValueChange={(v) => setF("source", v)}>
+        <SelectTrigger aria-label="Filter by source" className="h-11 rounded-xl bg-card"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">All sources</SelectItem>
+          {sources.map((s) => <SelectItem key={s.id} value={s.id}>{s.title}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
+  const header = (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+      <div className="min-w-0">
+        {!focus && <h1 className="text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">A little practice. A stronger memory.</h1>}
+        {!focus && <p className="mt-1 text-base text-muted-foreground sm:text-lg">Bring what you've learned back to mind, one card at a time.</p>}
+      </div>
+      {current && (focus ? (
+        <Button variant="outline" className="h-11 gap-2 rounded-xl" onClick={() => setFocusMode(false)}>
+          <Minimize2 className="h-4 w-4" /> Exit focus
+        </Button>
+      ) : (
+        <Button variant="outline" className="h-11 gap-2 rounded-xl" onClick={() => setFocusMode(true)}>
+          <Focus className="h-4 w-4" /> Focus mode
+        </Button>
       ))}
     </div>
   );
 
-  if (loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (loading) return <div className="mx-auto max-w-6xl space-y-6">{header}<p className="text-sm text-muted-foreground">Loading…</p></div>;
 
   if (!current) {
     const nextLabel = empty.nextDue ? formatInterval(new Date(empty.nextDue).getTime() - Date.now()) : null;
-    const state = reviewEmptyState({ sources: empty.sources, cards: empty.cards, filtered: !!selectedTagId, sessionDone: session.done });
+    const state = reviewEmptyState({ sources: empty.sources, cards: empty.cards, filtered, sessionDone: session.done });
     const nextLine = nextLabel ? <p className="text-sm text-muted-foreground">Your next card is due in {nextLabel}.</p> : null;
     const addMore = empty.unreviewed > 0 && (
       <Button variant="outline" onClick={() => addNow(false)}><Plus className="mr-1 h-4 w-4" /> Add {Math.min(10, empty.unreviewed)} more cards</Button>
@@ -337,9 +419,10 @@ function Review() {
     );
     const dashBtn = <Button asChild><Link to="/dashboard">Back to dashboard</Link></Button>;
     return (
-      <div className="mx-auto max-w-xl space-y-4">
+      <div className="mx-auto max-w-6xl space-y-6">
+        {header}
         {filterBar}
-        <Card className="space-y-4 p-8 text-center">
+        <Card className="mx-auto max-w-xl space-y-4 rounded-3xl p-8 text-center">
           <img src={celebratingMascot.url} alt="" aria-hidden="true" width={160} height={160} className="mx-auto h-40 w-40 object-contain" />
           {state === "session-done" && (
             <>
@@ -354,8 +437,8 @@ function Review() {
           )}
           {state === "filtered" && (
             <>
-              <h2 className="text-xl font-semibold">Nothing due in this topic.</h2>
-              <div className="flex justify-center"><Button onClick={() => setSelectedTagId(null)}>View all reviews</Button></div>
+              <h2 className="text-xl font-semibold">Nothing due for these filters.</h2>
+              <div className="flex justify-center"><Button onClick={() => setFilters({ category: null, tag: null, source: null })}>View all reviews</Button></div>
             </>
           )}
           {state === "no-sources" && (
@@ -400,124 +483,171 @@ function Review() {
   const previews = previewIntervals(toFsrsCard(current.row), retention);
   const suggested: Grade = correct === false ? 1 : 3;
   const isTypeIn = current.format === "typed" || current.format === "blank";
+  const reaction = reviewReaction({ revealed, correct, error: saveError });
+  const src = current.sourceId ? sourceMap.get(current.sourceId) : undefined;
+  const totalCards = Math.max(total, session.done + queue.length);
+  const pct = totalCards ? Math.round((session.done / totalCards) * 100) : 0;
+  const canCheck = (current.format === "mcq" && picked != null) || (current.format === "truefalse" && tfPick != null);
+  const instruction = current.format === "mcq" ? "Choose the best answer." : current.format === "truefalse" ? "Is this statement true or false?" : current.format === "flip" ? "Recall the answer, then reveal it." : "Type what you remember.";
+
+  const hint = () => { if (tutorCtx) tutor.ask(tutorCtx, "Give me a hint"); };
+
+  const optionRow = (key: string | number, letter: string, label: string, selected: boolean, isC: boolean, onClick: () => void) => (
+    <button
+      key={key}
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={revealed}
+      onClick={onClick}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-2xl sm:gap-4 border bg-card p-2 pr-4 text-left text-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        !revealed && !selected && "border-border hover:bg-accent/60",
+        !revealed && selected && "border-primary bg-accent",
+        revealed && isC && "border-primary bg-primary/10",
+        revealed && selected && !isC && "border-destructive bg-destructive/10",
+        revealed && !isC && !selected && "opacity-60",
+      )}
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted font-semibold text-foreground sm:h-10 sm:w-10">{letter}</span>
+      <span aria-hidden="true" className={cn("hidden h-6 w-6 sm:grid shrink-0 place-items-center rounded-full border-2", selected ? "border-primary" : "border-border")}>
+        {selected && <span className="h-3 w-3 rounded-full bg-primary" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-foreground">{label}</span>
+      {revealed && isC && <span className="mt-1 flex items-center gap-1 text-sm font-semibold text-primary"><Check className="h-4 w-4" /> Correct answer</span>}
+      {revealed && selected && !isC && <span className="mt-1 flex items-center gap-1 text-sm font-semibold text-destructive"><X className="h-4 w-4" /> Your answer</span>}
+      </span>
+    </button>
+  );
 
   return (
-    <div className="mx-auto max-w-xl space-y-4">
-      {filterBar}
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>{bonus ? "Bonus round · " : ""}{queue.length} card{queue.length === 1 ? "" : "s"} left</span>
-        {session.done > 0 && <span>{session.correct}/{session.done} remembered</span>}
-      </div>
-      <Card className="p-6">
-        <div className="mb-3 flex items-center gap-2">
-          <Badge variant="secondary">{FORMAT_LABEL[current.format]}</Badge>
-          {current.mastered && <Badge variant="outline">Mastered</Badge>}
-          {tutorCtx && <AskMemberryButton className="ml-auto h-7 gap-1.5 text-xs" onClick={() => tutor.openWith(tutorCtx)} />}
-        </div>
-
-        {current.format === "truefalse" ? (
-          <>
-            <p className="text-sm text-muted-foreground">{current.question.question_text}</p>
-            <p className="mt-3 text-lg font-medium">"{current.tf!.statement}"</p>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {[true, false].map((v) => (
-                <Button
-                  key={String(v)}
-                  variant="outline"
-                  disabled={revealed}
-                  className={cn(revealed && v === current.tf!.isTrue && "border-primary", revealed && tfPick === v && v !== current.tf!.isTrue && "border-destructive")}
-                  onClick={() => { setTfPick(v); reveal(v === current.tf!.isTrue); }}
-                >
-                  {v ? "True (T)" : "False (F)"}
-                </Button>
-              ))}
+    <div className={cn("mx-auto space-y-5", focus ? "max-w-3xl" : "max-w-6xl")}>
+      {header}
+      <div className={cn("grid gap-6", !focus && "lg:grid-cols-[minmax(0,1fr)_300px]")}>
+        <div className="min-w-0 space-y-4">
+          {filterBar}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-card px-5 py-3">
+            <span className="font-bold text-foreground">{bonus ? "Bonus round" : "Today's review"}</span>
+            <div className="h-2.5 min-w-[120px] flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={totalCards} aria-valuenow={session.done}>
+              <div className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
             </div>
-          </>
-        ) : current.format === "blank" && current.blank ? (
-          <>
-            <p className="text-sm text-muted-foreground">{current.question.question_text}</p>
-            <p className="mt-3 text-lg font-medium">{blankOut(current.question.answer, current.blank)}</p>
-          </>
-        ) : (
-          <p className="text-lg font-medium">{current.question.question_text}</p>
-        )}
-
-        {current.format === "mcq" && (
-          <div className="mt-4 grid gap-2">
-            {choices.map((c, i) => {
-              const isC = i === correctIdx;
-              const isP = i === picked;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  disabled={revealed}
-                  onClick={() => { setPicked(i); reveal(i === correctIdx); }}
-                  className={cn(
-                    "flex items-start gap-2 rounded-md border p-3 text-left text-sm transition-colors",
-                    !revealed && "hover:bg-accent",
-                    revealed && isC && "border-primary bg-primary/10",
-                    revealed && isP && !isC && "border-destructive bg-destructive/10",
-                    revealed && !isC && !isP && "opacity-60",
-                  )}
-                >
-                  {revealed && isC && <Check className="mt-0.5 h-4 w-4 text-primary" />}
-                  {revealed && isP && !isC && <X className="mt-0.5 h-4 w-4 text-destructive" />}
-                  <span>{c}</span>
-                </button>
-              );
-            })}
+            <span className="text-sm text-muted-foreground">{session.done} of {totalCards} reviewed <span aria-hidden="true">|</span> {queue.length} remaining</span>
           </div>
-        )}
 
-        {isTypeIn && !revealed && (
-          <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); submitTyped(); }}>
-            <Input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={current.format === "blank" ? "Missing word…" : "Type what you remember…"} />
-            <Button type="submit" disabled={!typed.trim()}>Check</Button>
-            <Button type="button" variant="ghost" onClick={() => reveal(false)}>Show</Button>
-          </form>
-        )}
+          {!focus && <div className="lg:hidden"><ReviewMascot reaction={reaction} streak={streak} compact /></div>}
+          {focus && <div className="sr-only" role="status" aria-live="polite">{reaction !== "idle" ? reaction : ""}</div>}
 
-        {current.format === "flip" && !revealed && (
-          <Button variant="outline" className="mt-4" onClick={() => reveal(null)}>Reveal answer</Button>
-        )}
-
-        {revealed && (
-          <div className="mt-4 space-y-2 rounded-md bg-muted p-4 text-sm">
-            {correct !== null && (
-              <p className={cn("font-semibold", correct ? "text-primary" : "text-destructive")}>
-                {correct ? "Nice — you got it." : "Not quite."}
+          <Card className="rounded-3xl border-t-4 border-t-review-panel p-5 sm:p-7">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary" className="gap-1 rounded-lg px-3 py-1 text-sm"><Sparkles className="h-3.5 w-3.5" />{FORMAT_LABEL[current.format]}</Badge>
+              {src?.category && <Badge variant="outline" className="rounded-lg px-3 py-1 text-sm">{src.category}</Badge>}
+              {current.mastered && <Badge variant="outline" className="rounded-lg">Mastered</Badge>}
+              <span className="ml-auto text-sm text-muted-foreground">Card {Math.min(session.done + 1, totalCards)} of {totalCards}</span>
+            </div>
+            {src && (
+              <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
+                <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">From: <Link to="/videos/$id" params={{ id: src.id }} className="text-foreground hover:underline">{src.title}</Link></span>
               </p>
             )}
-            {isTypeIn && typed && <p className="text-muted-foreground">You wrote: {typed}</p>}
-            <p><span className="font-semibold">Answer:</span> {current.question.answer}</p>
-            {current.question.talking_point && <p className="text-muted-foreground">{current.question.talking_point}</p>}
-          </div>
-        )}
-      </Card>
 
-      {revealed && (
-        bonus ? (
-          <Button className="w-full" onClick={() => grade(correct === false ? 1 : 3)}>Next</Button>
-        ) : (
-          <div className="grid grid-cols-4 gap-2">
-            {GRADES.map((g) => (
-              <Button
-                key={g.grade}
-                variant={g.grade === suggested ? "default" : "outline"}
-                className="flex h-auto flex-col py-2"
-                onClick={() => grade(g.grade)}
-              >
-                <span>{g.label}</span>
-                <span className="text-xs opacity-90">{previews[g.grade]} · {g.key}</span>
-              </Button>
-            ))}
+            {current.format === "truefalse" ? (
+              <>
+                <p className="mt-5 text-sm text-muted-foreground">{current.question.question_text}</p>
+                <h2 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">"{current.tf!.statement}"</h2>
+              </>
+            ) : current.format === "blank" && current.blank ? (
+              <>
+                <p className="mt-5 text-sm text-muted-foreground">{current.question.question_text}</p>
+                <h2 className="mt-2 text-2xl font-bold text-foreground sm:text-3xl">{blankOut(current.question.answer, current.blank)}</h2>
+              </>
+            ) : (
+              <h2 className="mt-5 text-2xl font-bold text-foreground sm:text-3xl">{current.question.question_text}</h2>
+            )}
+            <p className="mt-2 text-base text-muted-foreground">{instruction}</p>
+
+            {current.format === "mcq" && (
+              <div className="mt-5 grid gap-3" role="radiogroup" aria-label="Answer choices">
+                {choices.map((c, i) => optionRow(i, String.fromCharCode(65 + i), c, picked === i, i === correctIdx, () => setPicked(i)))}
+              </div>
+            )}
+            {current.format === "truefalse" && (
+              <div className="mt-5 grid gap-3" role="radiogroup" aria-label="True or false">
+                {[true, false].map((v) => optionRow(String(v), v ? "T" : "F", v ? "True" : "False", tfPick === v, v === current.tf!.isTrue, () => setTfPick(v)))}
+              </div>
+            )}
+
+            {isTypeIn && !revealed && (
+              <form className="mt-5 flex gap-2" onSubmit={(e) => { e.preventDefault(); submitTyped(); }}>
+                <Input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={current.format === "blank" ? "Missing word…" : "Type what you remember…"} className="h-11" />
+                <Button type="submit" className="h-11" disabled={!typed.trim()}>Check</Button>
+                <Button type="button" variant="ghost" className="h-11" onClick={() => reveal(false)}>Show</Button>
+              </form>
+            )}
+
+            {revealed && (
+              <div className="mt-5 space-y-2 rounded-2xl bg-muted p-4 text-sm">
+                {isTypeIn && typed && <p className="text-muted-foreground">You wrote: {typed}</p>}
+                <p><span className="font-semibold">Answer:</span> {current.question.answer}</p>
+                {current.question.talking_point && <p className="text-muted-foreground">{current.question.talking_point}</p>}
+              </div>
+            )}
+            {saveError && (
+              <p role="alert" className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                We couldn't save that review. Nothing was recorded — please try rating again.
+              </p>
+            )}
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+              {!revealed ? (
+                <Button variant="outline" className="h-11 gap-2 rounded-xl" onClick={hint} disabled={!tutorCtx}>
+                  <Lightbulb className="h-4 w-4" /> Get a hint
+                </Button>
+              ) : <span />}
+              {!revealed && current.format === "flip" && (
+                <Button className="h-11 gap-2 rounded-xl px-6" onClick={() => reveal(null)}>Reveal answer <ArrowRight className="h-4 w-4" /></Button>
+              )}
+              {!revealed && (current.format === "mcq" || current.format === "truefalse") && (
+                <Button className="h-11 gap-2 rounded-xl px-6" disabled={!canCheck} onClick={checkAnswer}>Check answer <ArrowRight className="h-4 w-4" /></Button>
+              )}
+            </div>
+
+            {revealed && (
+              bonus ? (
+                <Button className="mt-4 h-11 w-full rounded-xl" onClick={() => grade(correct === false ? 1 : 3)}>Continue</Button>
+              ) : (
+                <div className="mt-2">
+                  <p className="mb-2 text-sm text-muted-foreground">How well did you remember it?</p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {GRADES.map((g) => (
+                      <Button
+                        key={g.grade}
+                        variant={g.grade === suggested ? "default" : "outline"}
+                        className="flex h-auto flex-col rounded-xl py-2"
+                        disabled={saving}
+                        onClick={() => grade(g.grade)}
+                      >
+                        <span>{g.label}</span>
+                        <span className="text-xs opacity-90">{previews[g.grade]} · {g.key}</span>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )
+            )}
+          </Card>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>1–4 select or grade · Enter check · Space flip · Z undo{focus ? " · Esc exit focus" : ""}</span>
+            <Link to="/dashboard" onClick={() => setFocusMode(false)} className="underline">End session</Link>
           </div>
-        )
-      )}
-      <p className="text-center text-xs text-muted-foreground">
-        Space to flip · 1–4 to pick or grade · T/F for true or false · Z to undo
-      </p>
+        </div>
+        {!focus && (
+          <aside className="hidden lg:block">
+            <ReviewMascot reaction={reaction} streak={streak} />
+          </aside>
+        )}
+      </div>
     </div>
   );
 }
