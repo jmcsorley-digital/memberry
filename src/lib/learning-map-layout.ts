@@ -3,16 +3,16 @@
 import type { MapNode } from "@/lib/learning-map-tree";
 
 export const LAYOUT = {
-  col: 340,
+  col: 360,
   stagger: 22,
   gap: 18,
   bandGap: 44,
   pad: 32,
   moreLimit: 6,
   charsPerLine: { category: 16, topic: 18, concept: 18 },
-  maxWidth: 280,
+  maxWidth: 300,
   width: { category: 210, topic: 220, concept: 220, more: 160 },
-  height: { one: 46, two: 64, category: 56, categoryTwo: 72 },
+  height: { one: 46, two: 64, three: 82, category: 56, categoryTwo: 72 },
 } as const;
 
 export type LaidNode = {
@@ -28,7 +28,7 @@ export type LaidNode = {
   y: number;
   w: number;
   h: number;
-  lines: 1 | 2;
+  lines: 1 | 2 | 3;
   hasKids: boolean;
   open: boolean;
 };
@@ -43,18 +43,19 @@ export function sortSiblings(nodes: MapNode[]): MapNode[] {
   return [...nodes].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 }
 
-export function labelLines(label: string, level: MapNode["level"]): 1 | 2 {
-  return label.length > LAYOUT.charsPerLine[level] ? 2 : 1;
+export function labelLines(label: string, level: MapNode["level"]): 1 | 2 | 3 {
+  const max = level === "category" ? 2 : 3;
+  return Math.min(max, Math.max(1, Math.ceil(label.length / LAYOUT.charsPerLine[level]))) as 1 | 2 | 3;
 }
 
-function size(level: MapNode["level"] | "more", lines: 1 | 2, label = "") {
+function size(level: MapNode["level"] | "more", lines: 1 | 2 | 3, label = "") {
   let w: number = LAYOUT.width[level];
   if (level !== "more") {
-    const over = label.length - LAYOUT.charsPerLine[level] * 2;
-    if (over > 0) w = Math.min(LAYOUT.maxWidth, w + over * 4);
+    const over = label.length - LAYOUT.charsPerLine[level] * (level === "category" ? 2 : 3);
+    if (over > 0) w = Math.min(LAYOUT.maxWidth, w + Math.ceil(over / 3) * 8);
   }
   if (level === "category") return { w, h: lines === 2 ? LAYOUT.height.categoryTwo : LAYOUT.height.category };
-  return { w, h: lines === 2 ? LAYOUT.height.two : LAYOUT.height.one };
+  return { w, h: lines === 3 ? LAYOUT.height.three : lines === 2 ? LAYOUT.height.two : LAYOUT.height.one };
 }
 
 export function layoutMap(roots: MapNode[], expanded: Set<string>, showAll: Set<string> = new Set()): MapLayout {

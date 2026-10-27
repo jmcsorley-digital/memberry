@@ -234,7 +234,7 @@ function NodeView({ p, tone, selected, faded, setRef, onActivate, onToggle, onKe
           <span className={cn("flex shrink-0 items-center justify-center rounded-full", isCat ? cn("h-10 w-10", tone.badge) : cn("h-8 w-8 border-2 bg-card", tone.ring))}>
             <Icon className={isCat ? "h-5 w-5" : "h-4 w-4 text-foreground/70"} />
           </span>
-          <span className={cn("min-w-0 flex-1 leading-tight", isCat ? "text-[15px]" : "text-sm", "line-clamp-2")}>{n.label}</span>
+          <span className={cn("min-w-0 flex-1 leading-tight", isCat ? "text-[15px]" : "text-sm", isCat ? "line-clamp-2" : "line-clamp-3")}>{n.label}</span>
           {due > 0 && (
             <span className="flex shrink-0 items-center gap-0.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
               <CalendarClock className="h-3 w-3" />{due}
