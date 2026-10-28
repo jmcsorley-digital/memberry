@@ -3,7 +3,7 @@ import { SoundToggle } from "@/components/sound-toggle";
 import { SourceCategory } from "@/components/source-category";
 import { SaveStatus } from "@/components/save-status";
 import type { SaveState } from "@/hooks/use-autosave";
-import { useTutor, useTutorPageContext } from "@/components/tutor/tutor-provider";
+import { useTutorPageContext } from "@/components/tutor/tutor-provider";
 import { createFileRoute, Link, useNavigate, useBlocker } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -117,7 +117,6 @@ function VideoPage() {
   const [summary, setSummary] = useState<string | null>(null);
   const [deckId, setDeckId] = useState<string | null>(null);
   const [video, setVideo] = useState<V | null>(null);
-  const tutor = useTutor();
   useTutorPageContext({ key: `source:${id}`, kind: "source", sourceId: id, sourceTitle: video?.title ?? null });
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
@@ -634,7 +633,7 @@ function VideoPage() {
               )}
             </Card>
           ) : (
-            questions.map((q, qi) => (
+            questions.map((q) => (
               <QuestionCard
                 key={q.id}
                 q={q}
