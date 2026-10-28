@@ -236,11 +236,3 @@ export function TutorLauncher() {
   );
 }
 
-/** Contextual entry point placed near quiz/review content. */
-export function AskMemberryButton({ onClick, className }: { onClick: () => void; className?: string }) {
-  return (
-    <Button type="button" variant="ghost" size="sm" onClick={onClick} className={className ?? "h-7 gap-1.5 text-xs"}>
-      <TutorMascot status="idle" className="h-5 w-5" /> Ask Memberry
-    </Button>
-  );
-}
