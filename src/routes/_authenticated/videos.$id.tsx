@@ -4,7 +4,6 @@ import { SourceCategory } from "@/components/source-category";
 import { SaveStatus } from "@/components/save-status";
 import type { SaveState } from "@/hooks/use-autosave";
 import { useTutor, useTutorPageContext } from "@/components/tutor/tutor-provider";
-import { AskMemberryButton } from "@/components/tutor/tutor-panel";
 import { createFileRoute, Link, useNavigate, useBlocker } from "@tanstack/react-router";
 import { useEffect, useState, useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -358,7 +357,7 @@ function VideoPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-20 md:pb-0">
       <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -519,7 +518,6 @@ function VideoPage() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <AskMemberryButton className="gap-1.5" onClick={() => tutor.openWith({ key: `source:${id}`, kind: "source", sourceId: id, sourceTitle: video?.title ?? null })} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="icon" aria-label="More actions"><MoreHorizontal className="h-4 w-4" /></Button>
@@ -640,19 +638,6 @@ function VideoPage() {
               <QuestionCard
                 key={q.id}
                 q={q}
-                onAsk={(revealed, pickedText) =>
-                  tutor.openWith({
-                    key: `source:${id}:q:${q.id}`,
-                    kind: "source",
-                    sourceId: id,
-                    sourceTitle: video?.title ?? null,
-                    questionLabel: `Question ${qi + 1}`,
-                    questionText: q.question_text,
-                    correctAnswer: q.answer,
-                    studentAnswer: pickedText,
-                    revealed,
-                  })
-                }
                 remembered={!!remembered[q.id]}
                 onToggle={(on) => toggleRemember(q, on)}
                 onAnswered={(ok) => {
@@ -1055,7 +1040,7 @@ function QuizNextStep({ total, answered, correct, inReview, pending, adding, onA
   );
 }
 
-function QuestionCard({ q, remembered, onToggle, onAsk, onAnswered }: { q: Q; remembered: boolean; onToggle: (on: boolean) => void; onAsk: (revealed: boolean, picked: string | null) => void; onAnswered?: (correct: boolean) => void }) {
+function QuestionCard({ q, remembered, onToggle, onAnswered }: { q: Q; remembered: boolean; onToggle: (on: boolean) => void; onAnswered?: (correct: boolean) => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const choices = q.choices ?? [];
   const correct = q.correct_index ?? -1;
@@ -1064,7 +1049,6 @@ function QuestionCard({ q, remembered, onToggle, onAsk, onAnswered }: { q: Q; re
     <Card className="p-4">
       <div className="flex items-start justify-between gap-2">
         <p className="font-medium">{q.question_text}</p>
-        <AskMemberryButton className="h-7 shrink-0 gap-1.5 text-xs" onClick={() => onAsk(revealed, picked !== null ? (choices[picked] ?? null) : null)} />
       </div>
       {choices.length === 4 ? (
         <div className="mt-3 grid gap-2">
