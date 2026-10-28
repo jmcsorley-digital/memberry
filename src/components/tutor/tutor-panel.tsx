@@ -228,7 +228,7 @@ export function TutorLauncher() {
     <button
       type="button"
       onClick={() => t.setOpen(true)}
-      className="fixed bottom-4 right-4 z-40 hidden md:flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-4 text-sm font-medium text-foreground shadow-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pl-1.5 pr-4 text-sm font-medium text-foreground shadow-md hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <TutorMascot status={t.status} className="h-9 w-9" />
       Ask Memberry
