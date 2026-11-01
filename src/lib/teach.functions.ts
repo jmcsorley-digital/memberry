@@ -119,14 +119,12 @@ export const saveTeachDraft = createServerFn({ method: "POST" })
 
 const feedbackSchema = z.object({
   well: z.array(z.string()),
-  revisit: z.array(z.preprocess((v) => {
-    const o = (v ?? {}) as Record<string, unknown>;
-    return { ...o, point: o.point ?? o.feedback ?? o.text ?? "" };
-  }, z.object({
-    point: z.string(),
-    kind: z.enum(["missing", "contradicts", "unclear_in_source"]),
-    passages: z.array(z.number().int()),
-  }))),
+  revisit: z.array(z.object({
+    point: z.string().optional(),
+    feedback: z.string().optional(),
+    kind: z.enum(["missing", "contradicts", "unclear_in_source"]).catch("missing"),
+    passages: z.array(z.number().int()).catch([]),
+  })),
   follow_up: z.string(),
 });
 
@@ -180,7 +178,11 @@ Respond with a JSON object.`;
     let feedback: TeachFeedback;
     try {
       const { output } = await generateText({ model: model(), output: Output.object({ schema: feedbackSchema }), prompt });
-      feedback = filterCitations(output, passages.map((p) => p.n));
+      feedback = filterCitations({
+        well: output.well,
+        follow_up: output.follow_up,
+        revisit: output.revisit.map((r) => ({ point: r.point ?? r.feedback ?? "", kind: r.kind, passages: r.passages })),
+      }, passages.map((p) => p.n));
     } catch (e) {
       console.error("teach feedback", e);
       throw new Error("Feedback isn't available right now. Your explanation is saved — try again.");
