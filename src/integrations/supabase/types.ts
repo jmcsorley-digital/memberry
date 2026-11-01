@@ -738,6 +738,110 @@ export type Database = {
           },
         ]
       }
+      teach_attempts: {
+        Row: {
+          answer: string
+          created_at: string
+          feedback: Json | null
+          id: string
+          section_id: string
+          status: string
+          updated_at: string
+          used_hint: boolean
+          used_source: boolean
+          user_id: string
+          video_id: string
+        }
+        Insert: {
+          answer?: string
+          created_at?: string
+          feedback?: Json | null
+          id?: string
+          section_id: string
+          status?: string
+          updated_at?: string
+          used_hint?: boolean
+          used_source?: boolean
+          user_id: string
+          video_id: string
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          feedback?: Json | null
+          id?: string
+          section_id?: string
+          status?: string
+          updated_at?: string
+          used_hint?: boolean
+          used_source?: boolean
+          user_id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teach_attempts_section_id_fkey"
+            columns: ["section_id"]
+            isOneToOne: false
+            referencedRelation: "teach_sections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teach_attempts_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teach_sections: {
+        Row: {
+          content_version: string
+          created_at: string
+          hint: string
+          id: string
+          passages: Json
+          position: number
+          prompt: string
+          title: string
+          user_id: string
+          video_id: string
+        }
+        Insert: {
+          content_version: string
+          created_at?: string
+          hint?: string
+          id?: string
+          passages?: Json
+          position: number
+          prompt: string
+          title: string
+          user_id: string
+          video_id: string
+        }
+        Update: {
+          content_version?: string
+          created_at?: string
+          hint?: string
+          id?: string
+          passages?: Json
+          position?: number
+          prompt?: string
+          title?: string
+          user_id?: string
+          video_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teach_sections_video_id_fkey"
+            columns: ["video_id"]
+            isOneToOne: false
+            referencedRelation: "videos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       video_chunks: {
         Row: {
           chunk_index: number
