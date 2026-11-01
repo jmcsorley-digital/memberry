@@ -99,6 +99,13 @@
       "when": 1793123580262,
       "tag": "0013_more_starter_affirmations_and_motivation",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1793562152142,
+      "tag": "0014_teach_sections",
+      "breakpoints": true
     }
   ]
 }
