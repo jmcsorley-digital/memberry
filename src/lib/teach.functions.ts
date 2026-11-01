@@ -8,7 +8,7 @@ import {
   type TeachFeedback, type TeachPassage,
 } from "@/lib/teach";
 
-const MODEL = "google/gemini-3.5-flash";
+const MODEL = "openai/gpt-6-astra";
 
 function model() {
   const apiKey = process.env["LOVABLE_API_KEY"];
