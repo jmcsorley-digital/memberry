@@ -1,4 +1,4 @@
-import { MessageSquareText, Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home,
   Library,
@@ -14,7 +14,7 @@ import {
   BarChart3,
   Settings,
   CircleHelp,
-} from "lucide-react";
+, MessageSquareText } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
