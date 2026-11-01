@@ -42,6 +42,7 @@ import { Route as AuthenticatedFlashcardsDeckIdRouteImport } from './routes/_aut
 import { Route as AuthenticatedLearnIndexRouteImport } from './routes/_authenticated/learn.index'
 import { Route as AuthenticatedLearnThreadIdRouteImport } from './routes/_authenticated/learn.$threadId'
 import { Route as AuthenticatedTeachIndexRouteImport } from './routes/_authenticated/teach.index'
+import { Route as AuthenticatedTeachVideoIdRouteImport } from './routes/_authenticated/teach.$videoId'
 import { Route as AuthenticatedVideosIdRouteImport } from './routes/_authenticated/videos.$id'
 import { Route as AuthenticatedWorkbookVideoIdRouteImport } from './routes/_authenticated/workbook.$videoId'
 import { Route as ApiPublicHooksReviewRemindersRouteImport } from './routes/api/public/hooks/review-reminders'
@@ -219,6 +220,12 @@ const AuthenticatedTeachIndexRoute = AuthenticatedTeachIndexRouteImport.update({
   path: '/teach/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTeachVideoIdRoute =
+  AuthenticatedTeachVideoIdRouteImport.update({
+    id: '/teach/$videoId',
+    path: '/teach/$videoId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVideosIdRoute = AuthenticatedVideosIdRouteImport.update({
   id: '/videos/$id',
   path: '/videos/$id',
@@ -282,6 +289,7 @@ export interface FileRoutesByFullPath {
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/flashcards/$deckId': typeof AuthenticatedFlashcardsDeckIdRoute
   '/learn/$threadId': typeof AuthenticatedLearnThreadIdRoute
+  '/teach/$videoId': typeof AuthenticatedTeachVideoIdRoute
   '/videos/$id': typeof AuthenticatedVideosIdRoute
   '/workbook/$videoId': typeof AuthenticatedWorkbookVideoIdRoute
   '/agent/': typeof AuthenticatedAgentIndexRoute
@@ -320,6 +328,7 @@ export interface FileRoutesByTo {
   '/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/flashcards/$deckId': typeof AuthenticatedFlashcardsDeckIdRoute
   '/learn/$threadId': typeof AuthenticatedLearnThreadIdRoute
+  '/teach/$videoId': typeof AuthenticatedTeachVideoIdRoute
   '/videos/$id': typeof AuthenticatedVideosIdRoute
   '/workbook/$videoId': typeof AuthenticatedWorkbookVideoIdRoute
   '/agent': typeof AuthenticatedAgentIndexRoute
@@ -362,6 +371,7 @@ export interface FileRoutesById {
   '/_authenticated/agent/$threadId': typeof AuthenticatedAgentThreadIdRoute
   '/_authenticated/flashcards/$deckId': typeof AuthenticatedFlashcardsDeckIdRoute
   '/_authenticated/learn/$threadId': typeof AuthenticatedLearnThreadIdRoute
+  '/_authenticated/teach/$videoId': typeof AuthenticatedTeachVideoIdRoute
   '/_authenticated/videos/$id': typeof AuthenticatedVideosIdRoute
   '/_authenticated/workbook/$videoId': typeof AuthenticatedWorkbookVideoIdRoute
   '/_authenticated/agent/': typeof AuthenticatedAgentIndexRoute
@@ -404,6 +414,7 @@ export interface FileRouteTypes {
     | '/agent/$threadId'
     | '/flashcards/$deckId'
     | '/learn/$threadId'
+    | '/teach/$videoId'
     | '/videos/$id'
     | '/workbook/$videoId'
     | '/agent/'
@@ -442,6 +453,7 @@ export interface FileRouteTypes {
     | '/agent/$threadId'
     | '/flashcards/$deckId'
     | '/learn/$threadId'
+    | '/teach/$videoId'
     | '/videos/$id'
     | '/workbook/$videoId'
     | '/agent'
@@ -483,6 +495,7 @@ export interface FileRouteTypes {
     | '/_authenticated/agent/$threadId'
     | '/_authenticated/flashcards/$deckId'
     | '/_authenticated/learn/$threadId'
+    | '/_authenticated/teach/$videoId'
     | '/_authenticated/videos/$id'
     | '/_authenticated/workbook/$videoId'
     | '/_authenticated/agent/'
@@ -744,6 +757,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeachIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/teach/$videoId': {
+      id: '/_authenticated/teach/$videoId'
+      path: '/teach/$videoId'
+      fullPath: '/teach/$videoId'
+      preLoaderRoute: typeof AuthenticatedTeachVideoIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/videos/$id': {
       id: '/_authenticated/videos/$id'
       path: '/videos/$id'
@@ -834,6 +854,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTagsRoute: typeof AuthenticatedTagsRoute
   AuthenticatedWorkbooksRoute: typeof AuthenticatedWorkbooksRoute
   AuthenticatedFlashcardsDeckIdRoute: typeof AuthenticatedFlashcardsDeckIdRoute
+  AuthenticatedTeachVideoIdRoute: typeof AuthenticatedTeachVideoIdRoute
   AuthenticatedVideosIdRoute: typeof AuthenticatedVideosIdRoute
   AuthenticatedWorkbookVideoIdRoute: typeof AuthenticatedWorkbookVideoIdRoute
   AuthenticatedFlashcardsIndexRoute: typeof AuthenticatedFlashcardsIndexRoute
@@ -859,6 +880,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTagsRoute: AuthenticatedTagsRoute,
   AuthenticatedWorkbooksRoute: AuthenticatedWorkbooksRoute,
   AuthenticatedFlashcardsDeckIdRoute: AuthenticatedFlashcardsDeckIdRoute,
+  AuthenticatedTeachVideoIdRoute: AuthenticatedTeachVideoIdRoute,
   AuthenticatedVideosIdRoute: AuthenticatedVideosIdRoute,
   AuthenticatedWorkbookVideoIdRoute: AuthenticatedWorkbookVideoIdRoute,
   AuthenticatedFlashcardsIndexRoute: AuthenticatedFlashcardsIndexRoute,

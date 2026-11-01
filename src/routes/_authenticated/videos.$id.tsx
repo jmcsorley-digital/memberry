@@ -588,6 +588,7 @@ function VideoPage() {
                   <ReadyRow label="Workbook" ready={hasWorkbook} detail={hasWorkbook ? "Ready" : "Created when you open it"}
                     action={video?.transcript ? <Button asChild size="sm" variant="ghost"><Link to="/workbook/$videoId" params={{ videoId: id }}>Open</Link></Button> : null} />
                 </ul>
+                {video?.transcript && <Link to="/teach/$videoId" params={{ videoId: id }} className="mt-2 inline-block text-sm font-medium text-primary hover:underline">Teach this source</Link>}
               </Card>
 
               {questions.length > 0 && (

@@ -175,6 +175,7 @@ function TeachSession() {
     setSubmitting(true); setSubmitError(null);
     try {
       await submitFn({ data: { section_id: cur.id, answer: draft.trim() } });
+      setDrafts((d) => ({ ...d, [cur.id]: "" }));
       await refetch();
       void qc.invalidateQueries({ queryKey: ["collection", "teach"] });
     } catch (e) { setSubmitError(e instanceof Error ? e.message : "Feedback isn't available right now. Your text is kept."); }

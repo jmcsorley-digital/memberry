@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { MessageSquareText, Link, useRouterState } from "@tanstack/react-router";
 import {
   Home,
   Library,
@@ -48,6 +48,7 @@ const primary: Item[] = [
 
 const study: Item[] = [
   { title: "Quizzes", url: "/quizzes", icon: ListChecks },
+  { title: "Teach", url: "/teach", icon: MessageSquareText },
   { title: "Flashcards", url: "/flashcards", icon: Layers },
   { title: "Workbooks", url: "/workbooks", icon: NotebookPen },
 ];
