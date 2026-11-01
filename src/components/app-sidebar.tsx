@@ -14,7 +14,8 @@ import {
   BarChart3,
   Settings,
   CircleHelp,
-, MessageSquareText } from "lucide-react";
+  MessageSquareText,
+ } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
