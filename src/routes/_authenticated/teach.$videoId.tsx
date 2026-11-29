@@ -133,7 +133,7 @@ function TeachSession() {
     <div className="space-y-1">
       <Link to="/teach" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="h-4 w-4" />Teach</Link>
       <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl [overflow-wrap:anywhere]">{video.title}</h1>
-      <Link to="/videos/$id" params={{ id: video.id }} className="text-sm font-medium text-primary hover:underline">Open study pack</Link>
+      <Link to="/videos/$id" params={{ id: video.id }} search={{ from: "teach" }} className="text-sm font-medium text-primary hover:underline">Open study pack</Link>
     </div>
   );
 

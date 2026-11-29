@@ -58,7 +58,20 @@ export function useAutosave(save: (key: string, value: string) => Promise<void>,
 
   const hasUnsaved = useCallback(() => pending.current.size > 0, []);
 
-  useEffect(() => () => timers.current.forEach((t) => clearTimeout(t)), []);
+  const flushAll = useCallback(() => {
+    const keys = [...timers.current.keys()];
+    for (const k of keys) {
+      clearTimeout(timers.current.get(k));
+      void flushKey(k);
+    }
+  }, [flushKey]);
 
-  return { state, schedule, retry, hasUnsaved };
+  useEffect(() => () => {
+    for (const [k, t] of timers.current.entries()) {
+      clearTimeout(t);
+      void flushKey(k);
+    }
+  }, [flushKey]);
+
+  return { state, schedule, retry, hasUnsaved, flushAll };
 }

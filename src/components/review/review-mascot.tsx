@@ -36,8 +36,26 @@ function Icon({ r }: { r: ReviewReaction }) {
   return null;
 }
 
-export function ReviewMascot({ reaction, streak, compact }: { reaction: ReviewReaction; streak: number; compact?: boolean }) {
-  const copy = REACTION_COPY[reaction];
+const QUIZ_COPY: Record<ReviewReaction, { title: string; body: string }> = {
+  idle: { title: "Give it a shot.", body: "Pick an answer, then check how close you were." },
+  correct: { title: "Nice recall!", body: "Check the explanation, then move on when you're ready." },
+  incorrect: { title: "Not quite — that's how it sticks.", body: "Review the answer below, then keep going." },
+  "self-rated": { title: "Compare your answer.", body: "See how well it matched, then move to the next one." },
+  error: REACTION_COPY.error,
+};
+
+export function ReviewMascot({
+  reaction,
+  streak,
+  compact,
+  mode = "review",
+}: {
+  reaction: ReviewReaction;
+  streak?: number;
+  compact?: boolean;
+  mode?: "review" | "quiz";
+}) {
+  const copy = mode === "quiz" ? QUIZ_COPY[reaction] : REACTION_COPY[reaction];
   const live = (
     <div role="status" aria-live="polite" className="min-w-0">
       <p className={cn("flex items-start gap-2 font-bold text-foreground", compact ? "text-sm" : "text-2xl leading-tight")}>
@@ -60,17 +78,29 @@ export function ReviewMascot({ reaction, streak, compact }: { reaction: ReviewRe
       <div className="rounded-3xl border border-border bg-review-panel p-6">
         <Character reaction={reaction} className="mx-auto h-56 w-56" />
         <div className="mt-4">{live}</div>
-        <div className="mt-5 flex items-center gap-2 border-t border-border pt-4 text-sm font-semibold text-primary">
-          <Flame className="h-5 w-5" aria-hidden="true" /> {streak} day streak
-        </div>
+        {typeof streak === "number" && (
+          <div className="mt-5 flex items-center gap-2 border-t border-border pt-4 text-sm font-semibold text-primary">
+            <Flame className="h-5 w-5" aria-hidden="true" /> {streak} day streak
+          </div>
+        )}
       </div>
-      <div className="flex gap-3 rounded-2xl border border-border bg-card p-4 text-sm">
-        <CalendarDays className="h-6 w-6 shrink-0 text-foreground" aria-hidden="true" />
-        <div>
-          <p className="font-semibold text-foreground">Cards return when they're due.</p>
-          <p className="text-muted-foreground">Your next review adapts to how well you remember.</p>
+      {mode === "review" ? (
+        <div className="flex gap-3 rounded-2xl border border-border bg-card p-4 text-sm">
+          <CalendarDays className="h-6 w-6 shrink-0 text-foreground" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-foreground">Cards return when they're due.</p>
+            <p className="text-muted-foreground">Your next review adapts to how well you remember.</p>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex gap-3 rounded-2xl border border-border bg-card p-4 text-sm">
+          <CalendarDays className="h-6 w-6 shrink-0 text-foreground" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-foreground">Practice at your own pace.</p>
+            <p className="text-muted-foreground">Toggle "Add to review" on any question to bring it back later.</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

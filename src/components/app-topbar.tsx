@@ -60,7 +60,7 @@ function useHeader(): Header {
   if (pathname.startsWith("/settings"))
     return { title: "Settings", subtitle: "Account, reminders, and cadence" };
   if (pathname.startsWith("/videos/"))
-    return { title: "Source", subtitle: "Quiz, tags, and details" };
+    return { title: "Study pack", subtitle: "Learn from your saved material" };
   if (pathname === "/quizzes") return { title: "Quizzes" };
   if (pathname.startsWith("/flashcards")) return { title: "Flashcards" };
   if (pathname.startsWith("/workbook")) return { title: "Workbooks" };
