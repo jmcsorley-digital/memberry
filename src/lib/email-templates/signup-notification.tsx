@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Body, Container, Head, Heading, Html, Img, Preview, Section, Text } from '@react-email/components'
 import type { TemplateEntry } from './registry'
-import { ADMIN_NOTIFICATION_EMAIL } from './admin-recipient'
+import { getAdminNotificationEmail } from './admin-recipient'
 
 interface Props { userEmail?: string }
 
@@ -31,7 +31,7 @@ export const template = {
   component: SignupNotificationEmail,
   subject: '[Memberry] New signup',
   displayName: 'Admin signup notification',
-  to: ADMIN_NOTIFICATION_EMAIL,
+  to: getAdminNotificationEmail,
   previewData: { userEmail: 'learner@example.com' },
 } satisfies TemplateEntry
 

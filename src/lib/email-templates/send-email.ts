@@ -51,7 +51,12 @@ export async function sendTemplateEmail(
 
   // Template-level `to` takes precedence — notification templates always
   // send to their fixed address.
-  const recipient = template.to || to
+  const recipient =
+    template.to !== undefined
+      ? typeof template.to === 'function'
+        ? template.to()
+        : template.to
+      : to
   if (!recipient) {
     throw new Error('Recipient is required (the template defines no fixed recipient)')
   }

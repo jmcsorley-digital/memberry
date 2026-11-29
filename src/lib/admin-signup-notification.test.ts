@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleAuthWithAdminNotification } from './admin-signup-notification.server'
 import { TEMPLATES } from './email-templates/registry'
 
@@ -10,21 +10,44 @@ const request = (action_type = 'signup', email = 'learner@example.com') => new R
 })
 
 describe('admin notifications', () => {
-  beforeEach(() => { send.mockReset(); send.mockResolvedValue({ sent: true }) })
+  const prevAdminEmail = process.env['ADMIN_NOTIFICATION_EMAIL']
+
+  beforeEach(() => {
+    process.env['ADMIN_NOTIFICATION_EMAIL'] = 'admin@example.com'
+    send.mockReset()
+    send.mockResolvedValue({ sent: true })
+  })
+
+  afterEach(() => {
+    if (prevAdminEmail === undefined) delete process.env['ADMIN_NOTIFICATION_EMAIL']
+    else process.env['ADMIN_NOTIFICATION_EMAIL'] = prevAdminEmail
+  })
 
   it('sends signup alerts to the requested admin after successful auth handling', async () => {
     const response = await handleAuthWithAdminNotification(request(), async () => Response.json({ sent: true }))
     expect(response.status).toBe(200)
-    expect(send).toHaveBeenCalledWith('signup-notification', 'josh@mymaverickmarketer.com', expect.objectContaining({ templateData: { userEmail: 'learner@example.com' } }))
+    expect(send).toHaveBeenCalledWith('signup-notification', 'admin@example.com', expect.objectContaining({ templateData: { userEmail: 'learner@example.com' } }))
     expect(JSON.stringify(send.mock.calls)).not.toContain('private-token')
   })
 
+  it('skips admin mail and logs a warning without crashing signup when ADMIN_NOTIFICATION_EMAIL is unset', async () => {
+    delete process.env['ADMIN_NOTIFICATION_EMAIL']
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const response = await handleAuthWithAdminNotification(request(), async () => Response.json({ sent: true }))
+    expect(response.status).toBe(200)
+    expect(send).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('fixes feedback alerts to the requested admin address', () => {
-    expect(TEMPLATES['feedback-notification'].to).toBe('josh@mymaverickmarketer.com')
+    const to = TEMPLATES['feedback-notification']?.to
+    expect(typeof to === 'function' ? to() : to).toBe('admin@example.com')
   })
 
   it('fixes signup alerts to the requested admin address', () => {
-    expect(TEMPLATES['signup-notification'].to).toBe('josh@mymaverickmarketer.com')
+    const to = TEMPLATES['signup-notification']?.to
+    expect(typeof to === 'function' ? to() : to).toBe('admin@example.com')
   })
 
   it('does not send admin mail when auth verification fails', async () => {

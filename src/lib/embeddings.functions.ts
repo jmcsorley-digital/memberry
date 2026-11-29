@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { chunkTranscript, embedTexts } from "@/lib/embeddings.server";
+import { AI_MAX_EMBED_CHARS, capSourceText } from "@/lib/ai-limits";
 
 // Index (or re-index) a single video's transcript into video_chunks.
 export const indexVideo = createServerFn({ method: "POST" })
@@ -22,8 +23,11 @@ export const indexVideo = createServerFn({ method: "POST" })
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) throw new Error("LOVABLE_API_KEY not configured");
 
-    const chunks = chunkTranscript(video.transcript);
+    const chunks = chunkTranscript(capSourceText(video.transcript, AI_MAX_EMBED_CHARS));
     if (chunks.length === 0) return { chunks: 0, skipped: true as const };
+
+    const { enforceAiRateLimit } = await import("@/lib/ai-rate-limit.server");
+    await enforceAiRateLimit(userId, "indexVideo");
 
     // Batch embedding requests (<= 96 per call to stay safely under caps).
     const BATCH = 96;
@@ -74,8 +78,10 @@ export const backfillIndex = createServerFn({ method: "POST" })
         .eq("video_id", v.id);
       if ((count ?? 0) > 0) continue;
 
-      const chunks = chunkTranscript(v.transcript!);
+      const chunks = chunkTranscript(capSourceText(v.transcript!, AI_MAX_EMBED_CHARS));
       if (chunks.length === 0) continue;
+      const { enforceAiRateLimit } = await import("@/lib/ai-rate-limit.server");
+      await enforceAiRateLimit(userId, "backfillIndex");
       const BATCH = 96;
       const vectors: number[][] = [];
       for (let i = 0; i < chunks.length; i += BATCH) {

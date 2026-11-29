@@ -6,6 +6,7 @@ import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { loadCategoryLabels, slugify } from "@/lib/classification";
 import { isMastered } from "@/lib/review-formats";
 import { buildTree, type ItemState, type MapNode } from "@/lib/learning-map-tree";
+import { capSourceText } from "@/lib/ai-limits";
 
 export type LearningMapPayload = {
   tree: MapNode[];
@@ -68,6 +69,10 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
 
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
+    if (targets.length > 0) {
+      const { enforceAiRateLimit } = await import("@/lib/ai-rate-limit.server");
+      await enforceAiRateLimit(userId, "rebuildLearningMap");
+    }
     const model = createLovableAiGatewayProvider(apiKey)("google/gemini-3.5-flash");
 
     let conceptTotal = 0;
@@ -95,7 +100,7 @@ export const rebuildLearningMap = createServerFn({ method: "POST" })
           }).join("\n")),
         ].join("\n\n");
         try {
-          const res = await generateText({ model, prompt: prompt + '\n\nReturn ONLY raw JSON: {"concepts":[{"tag_id":"","label":"","summary":"","video_ids":[""]}]}' });
+          const res = await generateText({ model, prompt: capSourceText(prompt) + '\n\nReturn ONLY raw JSON: {"concepts":[{"tag_id":"","label":"","summary":"","video_ids":[""]}]}' });
           concepts = parseConcepts(res.text);
         } catch (e) { console.warn("[learning-map] concept generation failed", cat, e); return; }
       }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { generateText } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { capSourceText } from "@/lib/ai-limits";
 
 // Suggest up to 3 first-person affirmations inspired by a source. Nothing is saved here.
 export const generateAffirmationsFromVideo = createServerFn({ method: "POST" })
@@ -17,6 +18,9 @@ export const generateAffirmationsFromVideo = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!video || video.user_id !== userId) throw new Error("Source not found");
     if (!video.transcript?.trim()) throw new Error("This source has no readable text yet, so Memberry can't draw from it.");
+
+    const { enforceAiRateLimit } = await import("@/lib/ai-rate-limit.server");
+    await enforceAiRateLimit(userId, "generateAffirmationsFromVideo");
 
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("LOVABLE_API_KEY is not configured");
@@ -34,7 +38,7 @@ Rules:
 
 Lesson${video.title ? ` (${video.title})` : ""}:
 """
-${video.transcript.slice(0, 30000)}
+${capSourceText(video.transcript, 30_000)}
 """`;
 
     const result = await generateText({ model, prompt });

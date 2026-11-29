@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ADMIN_NOTIFICATION_EMAIL } from './email-templates/admin-recipient'
+import { getAdminNotificationEmail } from './email-templates/admin-recipient'
 import { sendTemplateEmail } from './email-templates/send-email'
 
 const signupEvent = z.object({
@@ -19,12 +19,17 @@ export async function handleAuthWithAdminNotification(
   try {
     const parsed = signupEvent.safeParse(await notificationRequest.json())
     if (!parsed.success) return response
+    const adminEmail = getAdminNotificationEmail()
+    if (!adminEmail) {
+      console.warn('[admin-signup] ADMIN_NOTIFICATION_EMAIL is not configured; skipping signup alert.')
+      return response
+    }
     const email = parsed.data.data.email.trim().toLowerCase()
     // Never put email addresses or confirmation tokens in deduplication keys.
     // Confirmation resends should not produce a second signup alert.
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email))
     const emailKey = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
-    await sendTemplateEmail('signup-notification', ADMIN_NOTIFICATION_EMAIL, {
+    await sendTemplateEmail('signup-notification', adminEmail, {
       idempotencyKey: `admin-signup-${emailKey}`,
       templateData: { userEmail: email },
     })

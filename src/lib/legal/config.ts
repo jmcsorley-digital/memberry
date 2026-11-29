@@ -12,8 +12,8 @@ export const PRIVACY_VERSION = "2026-10-27.1";
 
 export const OPERATOR = "Maverick Marketer LLC";
 export const OPERATOR_LOCATION = "Southington, Connecticut, United States";
-export const PRIVACY_EMAIL = "privacy@memberry.co";
-export const SUPPORT_EMAIL = "support@memberry.co";
+export const PRIVACY_EMAIL = "open@memberry.co";
+export const SUPPORT_EMAIL = "open@memberry.co";
 export const ELIGIBILITY_TEXT = "adults aged 18 or older who are located in the United States";
 
 /** Signup is allowed only when eligibility is confirmed and the agreement is ticked. */

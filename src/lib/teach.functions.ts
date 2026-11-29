@@ -7,6 +7,7 @@ import {
   TEACH_ANSWER_MAX, chunkSource, contentVersion, filterCitations, sectionCountFor,
   type TeachFeedback, type TeachPassage,
 } from "@/lib/teach";
+import { capSourceText } from "@/lib/ai-limits";
 
 const MODEL = "openai/gpt-6-astra";
 
@@ -42,7 +43,10 @@ export const startTeaching = createServerFn({ method: "POST" })
       .eq("video_id", video.id).eq("content_version", version).limit(1);
     if (existing && existing.length) return { version, created: false };
 
-    const chunks = chunkSource(text.slice(0, 120000));
+    const { enforceAiRateLimit } = await import("@/lib/ai-rate-limit.server");
+    await enforceAiRateLimit(userId, "startTeaching");
+
+    const chunks = chunkSource(capSourceText(text));
     const count = sectionCountFor(text.length);
     const numbered = chunks.map((c) => `[P${c.n}] ${c.text}`).join("\n\n");
     const prompt = `You are designing a "teach it back" exercise. The learner will explain ideas from the material in their own words.
@@ -150,6 +154,9 @@ export const submitTeachExplanation = createServerFn({ method: "POST" })
         .insert({ user_id: userId, section_id: sec.id, video_id: sec.video_id, status: "draft", answer }).select("id").single();
       draftId = ins?.id;
     }
+
+    const { enforceAiRateLimit } = await import("@/lib/ai-rate-limit.server");
+    await enforceAiRateLimit(userId, "submitTeachExplanation");
 
     const prompt = `You are a kind, curious learning partner giving feedback on a learner's explanation.
 

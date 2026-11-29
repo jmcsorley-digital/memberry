@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { AI_MAX_PDF_EXTRACT_CHARS, capSourceText } from "@/lib/ai-limits";
 
 // Read an uploaded PDF (already in the user's private "sources" folder),
 // extract its text page by page, and save it as a learning source.
@@ -30,7 +31,7 @@ export const ingestPdf = createServerFn({ method: "POST" })
       /* metadata is optional */
     }
     const pages = (text as string[]).map((t, i) => `[[p.${i + 1}]] ${t.replace(/\s+/g, " ").trim()}`);
-    const content = pages.join("\n\n");
+    const content = capSourceText(pages.join("\n\n"), AI_MAX_PDF_EXTRACT_CHARS);
     const plainLen = (text as string[]).join(" ").replace(/\s+/g, "").length;
     if (plainLen < 200) {
       throw new Error(

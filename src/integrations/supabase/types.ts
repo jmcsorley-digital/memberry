@@ -55,6 +55,27 @@ export type Database = {
           },
         ]
       }
+      ai_usage: {
+        Row: {
+          created_at: string
+          endpoint: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          endpoint: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          endpoint?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       cards: {
         Row: {
           created_at: string
@@ -1072,6 +1093,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      consume_ai_quota: {
+        Args: {
+          p_daily_limit?: number
+          p_endpoint: string
+          p_hourly_limit?: number
+          p_user_id: string
+        }
+        Returns: Json
+      }
       default_affirmations: {
         Args: never
         Returns: {

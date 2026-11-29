@@ -7,6 +7,8 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { parseWireContext, buildTutorContextBlock, TUTOR_SYSTEM } from "@/lib/tutor-context";
 import { ACTIONS_PROMPT, type CitedSource } from "@/lib/tutor-actions";
+import { AI_MAX_CHAT_HISTORY_MESSAGES, validateChatMessage } from "@/lib/ai-limits";
+import { consumeAiQuota } from "@/lib/ai-rate-limit.server";
 
 type Body = {
   thread_id: string;
@@ -49,6 +51,10 @@ export const Route = createFileRoute("/api/chat")({
         if (!body?.thread_id || !body?.message?.trim()) {
           return new Response("Bad request", { status: 400 });
         }
+        const msgError = validateChatMessage(body.message);
+        if (msgError) {
+          return new Response(msgError, { status: 400 });
+        }
 
         // Load thread + verify ownership
         const { data: thread } = await userClient
@@ -58,6 +64,11 @@ export const Route = createFileRoute("/api/chat")({
           .maybeSingle();
         if (!thread || thread.user_id !== user.id) {
           return new Response("Thread not found", { status: 404 });
+        }
+
+        const quota = await consumeAiQuota(user.id, `chat:${thread.scope}`);
+        if (!quota.allowed) {
+          return new Response(quota.message, { status: 429 });
         }
 
         // Load prior messages
@@ -84,7 +95,7 @@ export const Route = createFileRoute("/api/chat")({
         const last = history[history.length - 1];
         const isRetry = !!last && last.role === "user" && last.content === body.message;
         if (isRetry) history.pop();
-        const boundedHistory = isTutor ? history.slice(-TUTOR_HISTORY) : history;
+        const boundedHistory = history.slice(-(isTutor ? TUTOR_HISTORY : AI_MAX_CHAT_HISTORY_MESSAGES));
 
         // Tutor: verify the client-supplied source belongs to the caller before reading it.
         const tutorCtx = isTutor ? parseWireContext(body.context) : null;
