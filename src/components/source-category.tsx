@@ -6,7 +6,17 @@ import { generateTags } from "@/lib/quiz.functions";
 import { loadCategoryLabels } from "@/lib/classification";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
+
+/** Radix Select reserves "" for "no value", so the uncategorized choice needs its own key. */
+const UNCATEGORIZED = "__uncategorized__";
 
 /** Category picker + "Organize again" for one source. Manual picks are kept on reclassify. */
 export function SourceCategory({ sourceId, onChanged }: { sourceId: string; onChanged: () => void }) {
@@ -24,11 +34,12 @@ export function SourceCategory({ sourceId, onChanged }: { sourceId: string; onCh
   useEffect(() => { void load(); }, [sourceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = async (value: string) => {
+    const next = value === UNCATEGORIZED ? "" : value;
     const prev = category;
-    setCategory(value);
+    setCategory(next);
     const { error: e } = await supabase
       .from("videos")
-      .update({ category: value || null, category_source: value ? "manual" : "ai" })
+      .update({ category: next || null, category_source: next ? "manual" : "ai" })
       .eq("id", sourceId);
     if (e) { setCategory(prev); toast.error("Couldn't save the category."); return; }
     window.dispatchEvent(new Event("memberry:library-changed"));
@@ -50,18 +61,24 @@ export function SourceCategory({ sourceId, onChanged }: { sourceId: string; onCh
     }
   };
 
+  const labels = [...(cats.data ?? []), ...(category && !(cats.data ?? []).includes(category) ? [category] : [])];
+
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
       <label htmlFor={`cat-${sourceId}`} className="text-muted-foreground">Category</label>
-      <select
-        id={`cat-${sourceId}`}
-        value={category}
-        onChange={(e) => void pick(e.target.value)}
-        className="h-8 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <option value="">Uncategorized</option>
-        {[...(cats.data ?? []), ...(category && !(cats.data ?? []).includes(category) ? [category] : [])].map((c) => <option key={c} value={c}>{c}</option>)}
-      </select>
+      <Select value={category || UNCATEGORIZED} onValueChange={(v) => void pick(v)}>
+        <SelectTrigger
+          id={`cat-${sourceId}`}
+          aria-label="Category"
+          className="h-8 w-auto min-w-[10rem] gap-2 rounded-full bg-card py-0 pr-3 text-sm"
+        >
+          <SelectValue placeholder="Uncategorized" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={UNCATEGORIZED}>Uncategorized</SelectItem>
+          {labels.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+        </SelectContent>
+      </Select>
       <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5" disabled={busy} onClick={() => void organize()}>
         <RefreshCw className="h-3.5 w-3.5 motion-safe:data-[busy=true]:animate-spin" data-busy={busy} />
         {busy ? "Organizing…" : category ? "Organize again" : "Organize"}
