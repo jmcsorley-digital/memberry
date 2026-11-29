@@ -15,6 +15,7 @@ import {
   Settings,
   CircleHelp,
   MessageSquareText,
+  Check,
  } from "lucide-react";
 import {
   Sidebar,
@@ -60,7 +61,7 @@ const mindset: Item[] = [
 
 export function AppSidebar() {
   const { state, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
-  const dueCount = useReviewDueCount();
+  const reviewStatus = useReviewDueCount();
   const collapsed = state === "collapsed" && !isMobile;
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const isActive = (url: string) => pathname === url || pathname.startsWith(url + "/") || (url === "/library" && pathname === "/tags");
@@ -79,8 +80,13 @@ export function AppSidebar() {
             <Link to={item.url} aria-label={item.title} onClick={closeMobile} className="flex items-center gap-3">
               <item.icon className="h-[18px] w-[18px]" />
               {!collapsed && <span>{item.title}</span>}
-              {item.url === "/review" && dueCount !== undefined && dueCount > 0 && (
-                <span aria-label={`${dueCount} reviews due`} className={collapsed ? "sr-only" : "ml-auto min-w-6 rounded-md bg-sidebar-accent px-1.5 text-center text-xs font-semibold tabular-nums text-sidebar-accent-foreground"}>{dueCount}</span>
+              {item.url === "/review" && reviewStatus?.doneToday && (
+                <span aria-label="Today's review done" className={collapsed ? "sr-only" : "ml-auto grid h-5 w-5 place-items-center rounded-md bg-primary/15 text-primary"}>
+                  <Check className="h-3.5 w-3.5" />
+                </span>
+              )}
+              {item.url === "/review" && reviewStatus && !reviewStatus.doneToday && reviewStatus.remaining > 0 && (
+                <span aria-label={`${reviewStatus.remaining} left in today's session`} className={collapsed ? "sr-only" : "ml-auto min-w-6 rounded-md bg-sidebar-accent px-1.5 text-center text-xs font-semibold tabular-nums text-sidebar-accent-foreground"}>{reviewStatus.remaining}</span>
               )}
             </Link>
           </SidebarMenuButton>

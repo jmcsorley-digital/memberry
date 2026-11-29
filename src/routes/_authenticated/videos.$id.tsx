@@ -31,6 +31,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { slugify } from "@/lib/onboarding-tags";
 import { ChatWindow } from "@/components/chat-window";
 import { replenish, loadCandidates } from "@/lib/review-intake";
+import { autoAddMissedQuestion } from "@/lib/review-intake.functions";
+import { shouldAutoAddMissedQuestion } from "@/lib/review-session";
 import { listThreads } from "@/lib/chat.functions";
 import { MessageSquare } from "lucide-react";
 import { generateFlashcards } from "@/lib/flashcards.functions";
@@ -120,7 +122,9 @@ function VideoPage() {
   useTutorPageContext({ key: `source:${id}`, kind: "source", sourceId: id, sourceTitle: video?.title ?? null });
   const [questions, setQuestions] = useState<Q[]>([]);
   const [remembered, setRemembered] = useState<Record<string, string>>({});
+  const [autoAdded, setAutoAdded] = useState<Record<string, boolean>>({});
   const [answered, setAnswered] = useState<Record<string, boolean>>({});
+  const autoAddMissedFn = useServerFn(autoAddMissedQuestion);
   const [quizSoundSession] = useState(() => Date.now());
   const [pendingCount, setPendingCount] = useState(0);
   const [addingAll, setAddingAll] = useState(false);
@@ -261,6 +265,7 @@ function VideoPage() {
           .single();
         if (error) throw error;
         setRemembered((r) => ({ ...r, [q.id]: data.id }));
+        window.dispatchEvent(new CustomEvent("yu:refresh"));
       } else {
         const cardId = remembered[q.id];
         if (!cardId) return;
@@ -270,9 +275,29 @@ function VideoPage() {
           const { [q.id]: _, ...rest } = r;
           return rest;
         });
+        setAutoAdded((a) => {
+          if (!a[q.id]) return a;
+          const { [q.id]: _, ...rest } = a;
+          return rest;
+        });
+        window.dispatchEvent(new CustomEvent("yu:refresh"));
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed");
+    }
+  };
+
+  const handleAutoAddMissed = async (q: Q) => {
+    try {
+      const res = await autoAddMissedFn({ data: { questionId: q.id } });
+      setRemembered((r) => ({ ...r, [q.id]: res.cardId }));
+      if (res.created) {
+        setAutoAdded((a) => ({ ...a, [q.id]: true }));
+        setPendingCount((c) => Math.max(0, c - 1));
+      }
+      window.dispatchEvent(new CustomEvent("yu:refresh"));
+    } catch (err) {
+      console.error("autoAddMissedQuestion failed", err);
     }
   };
 
@@ -639,11 +664,16 @@ function VideoPage() {
                 key={q.id}
                 q={q}
                 remembered={!!remembered[q.id]}
+                autoAdded={!!autoAdded[q.id]}
                 onToggle={(on) => toggleRemember(q, on)}
                 onAnswered={(ok) => {
-                  if (q.id in answered) return;
+                  const isFirstAttempt = !(q.id in answered);
+                  if (!isFirstAttempt) return;
                   const next = { ...answered, [q.id]: ok };
                   setAnswered(next);
+                  if (shouldAutoAddMissedQuestion({ isFirstAttempt, isCorrect: ok, alreadyInReview: !!remembered[q.id] })) {
+                    void handleAutoAddMissed(q);
+                  }
                   const allDone = questions.every((x) => x.id in next);
                   if (allDone) playSound("complete", `quiz-complete:${id}:${quizSoundSession}`);
                   else playSound(ok ? "correct" : "tryAgain", `quiz-answer:${id}:${q.id}:${quizSoundSession}`);
@@ -1040,7 +1070,7 @@ function QuizNextStep({ total, answered, correct, inReview, pending, adding, onA
   );
 }
 
-function QuestionCard({ q, remembered, onToggle, onAnswered }: { q: Q; remembered: boolean; onToggle: (on: boolean) => void; onAnswered?: (correct: boolean) => void }) {
+function QuestionCard({ q, remembered, autoAdded, onToggle, onAnswered }: { q: Q; remembered: boolean; autoAdded?: boolean; onToggle: (on: boolean) => void; onAnswered?: (correct: boolean) => void }) {
   const [picked, setPicked] = useState<number | null>(null);
   const choices = q.choices ?? [];
   const correct = q.correct_index ?? -1;
@@ -1086,6 +1116,9 @@ function QuestionCard({ q, remembered, onToggle, onAnswered }: { q: Q; remembere
       <div className="mt-3 flex items-center gap-2">
         <Switch id={`r-${q.id}`} checked={remembered} onCheckedChange={onToggle} aria-describedby={`rh-${q.id}`} />
         <Label htmlFor={`r-${q.id}`} className="text-sm">{remembered ? "In your reviews" : "Add to review"}</Label>
+        {autoAdded && remembered && (
+          <span className="text-xs font-medium text-primary">Added to your reviews</span>
+        )}
         {revealed && (
           <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setPicked(null)}>
             Try again

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { nextReviewDate } from "@/lib/sm2";
+import { DAILY_GOAL_META, normalizeDailyGoal, type DailyGoal } from "@/lib/review-session";
 import { useTheme, type ThemePreference } from "@/components/theme-provider";
 import { DeleteAccountCard } from "@/components/delete-account-card";
 
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
 
 type Profile = {
   review_cadence_days: number;
+  daily_goal: DailyGoal;
   reminder_enabled: boolean;
   reminder_hour: number;
   timezone: string;
@@ -60,12 +62,13 @@ function SettingsPage() {
       setEmail(user.email ?? "");
       const { data } = await supabase
         .from("profiles")
-        .select("review_cadence_days, reminder_enabled, reminder_hour, timezone, last_reviewed_on, first_name, last_name, new_cards_per_day")
+        .select("review_cadence_days, daily_goal, reminder_enabled, reminder_hour, timezone, last_reviewed_on, first_name, last_name, new_cards_per_day")
         .eq("user_id", user.id)
         .maybeSingle();
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
       setProfile({
         review_cadence_days: data?.review_cadence_days ?? 1,
+        daily_goal: normalizeDailyGoal(data?.daily_goal),
         reminder_enabled: data?.reminder_enabled ?? false,
         reminder_hour: data?.reminder_hour ?? 9,
         timezone: data?.timezone ?? tz,
@@ -88,6 +91,7 @@ function SettingsPage() {
         {
           user_id: user.id,
           review_cadence_days: profile.review_cadence_days,
+          daily_goal: profile.daily_goal,
           reminder_enabled: profile.reminder_enabled,
           reminder_hour: profile.reminder_hour,
           timezone: profile.timezone,
@@ -97,6 +101,7 @@ function SettingsPage() {
       );
     setSaving(false);
     if (error) { toast.error(error.message); return; }
+    window.dispatchEvent(new CustomEvent("yu:refresh"));
     toast.success("Settings saved");
   };
 
@@ -230,6 +235,34 @@ function SettingsPage() {
             {savingPassword ? "Updating…" : "Update password"}
           </Button>
         </div>
+      </Card>
+
+      <Card className="space-y-5 p-6">
+        <div>
+          <h2 className="text-base font-semibold">Daily review goal</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            How many cards make up one daily review session.
+          </p>
+        </div>
+        <RadioGroup
+          value={String(profile.daily_goal)}
+          onValueChange={(v) => setProfile({ ...profile, daily_goal: normalizeDailyGoal(Number(v)) })}
+          className="gap-3"
+        >
+          {DAILY_GOAL_META.map((opt) => (
+            <Label
+              key={opt.value}
+              htmlFor={`goal-${opt.value}`}
+              className="flex cursor-pointer items-start gap-3 rounded-md border p-3 hover:bg-accent"
+            >
+              <RadioGroupItem id={`goal-${opt.value}`} value={String(opt.value)} className="mt-0.5" />
+              <div>
+                <p className="text-sm font-medium">{opt.label}</p>
+                <p className="text-xs text-muted-foreground">{opt.hint}</p>
+              </div>
+            </Label>
+          ))}
+        </RadioGroup>
       </Card>
 
       <Card className="space-y-5 p-6">

@@ -1,5 +1,6 @@
 // Daily intake: moves library items (quiz questions + flashcards) that aren't
 // in review yet into the review list, a few per day.
+import { DEFAULT_DAILY_GOAL, intakeAllowance } from "./review-session";
 
 export type Candidate = { kind: "question" | "flashcard"; id: string; sourceId: string; sourceCreatedAt: string };
 
@@ -88,12 +89,31 @@ export async function insertCards(client: any, userId: string, picks: Candidate[
 }
 
 /** Daily top-up. `extra` adds on top of today's allowance (e.g. "Add 10 now"). */
-export async function replenish(client: any, userId: string, perDay: number, opts: { extra?: number; sourceId?: string; deckId?: string; all?: boolean } = {}) {
+export async function replenish(
+  client: any,
+  userId: string,
+  perDay: number,
+  opts: { extra?: number; sourceId?: string; deckId?: string; all?: boolean; dailyGoal?: number; dueCount?: number } = {},
+) {
   const candidates = await loadCandidates(client, userId, opts.sourceId, opts.deckId);
   let limit: number;
   if (opts.all) limit = candidates.length;
   else if (opts.extra) limit = opts.extra;
-  else limit = intakeRemaining(perDay, await countAddedToday(client, userId));
+  else {
+    const addedToday = await countAddedToday(client, userId);
+    let dueCount: number;
+    if (opts.dueCount !== undefined) {
+      dueCount = opts.dueCount;
+    } else {
+      const { count } = await client
+        .from("cards")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .lte("due_at", new Date().toISOString());
+      dueCount = count ?? 0;
+    }
+    limit = intakeAllowance(perDay, addedToday, dueCount, opts.dailyGoal ?? DEFAULT_DAILY_GOAL);
+  }
   const picks = pickIntake(candidates, limit);
   const added = await insertCards(client, userId, picks);
   return { added, remaining: candidates.length - added };

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { ArrowRight, FileText, Link2, Plus, Quote, Upload, CheckCircle2 } from "lucide-react";
 import { sourceType, SOURCE_TYPE_LABEL } from "@/lib/text-source";
 import { youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/sm2";
+import { computeSessionStatus, estimateSessionMinutes } from "@/lib/review-session";
 import { pickDaily } from "@/lib/mindset";
 import { cn } from "@/lib/utils";
 import heroAsset from "@/assets/memberry-study-hero.png.asset.json";
@@ -53,7 +54,7 @@ async function loadDashboard() {
         .order("created_at", { ascending: false })
         .limit(3),
       supabase.auth.getUser(),
-      supabase.from("cards").select("id", { count: "exact", head: true }).lte("next_review_date", todayISO()),
+      supabase.from("cards").select("id", { count: "exact", head: true }).lte("due_at", new Date().toISOString()),
       supabase.from("affirmations").select("text"),
       supabase.from("reviews").select("reviewed_at").gte("reviewed_at", weekStart.toISOString()),
       supabase.from("cards").select("id", { count: "exact", head: true }).eq("fsrs_state", 2).gte("stability", 21),
@@ -71,19 +72,28 @@ async function loadDashboard() {
     if (idx >= 0 && idx < 7) weekDays[idx] = true;
   }
   let cadenceDays = 1, nextReviewOn = todayISO(), currentStreak = 0, firstName: string | null = null;
+  let session = computeSessionStatus({ dueCount: count ?? 0, today: todayISO() });
   if (user) {
     const { data: prof } = await supabase
       .from("profiles")
-      .select("first_name, review_cadence_days, last_reviewed_on, current_streak")
+      .select("first_name, review_cadence_days, last_reviewed_on, current_streak, daily_goal, session_done_on, session_progress, session_day")
       .eq("user_id", user.id)
       .maybeSingle();
     cadenceDays = prof?.review_cadence_days ?? 1;
     nextReviewOn = nextReviewDate(prof?.last_reviewed_on ?? null, cadenceDays);
     currentStreak = prof?.current_streak ?? 0;
     firstName = prof?.first_name?.trim() || null;
+    session = computeSessionStatus({
+      dailyGoal: prof?.daily_goal,
+      sessionDoneOn: prof?.session_done_on,
+      sessionProgress: prof?.session_progress,
+      sessionDay: prof?.session_day,
+      dueCount: count ?? 0,
+      today: todayISO(),
+    });
   }
   return {
-    videos, dueCount: count ?? 0, mastered: m ?? 0,
+    videos, dueCount: count ?? 0, session, mastered: m ?? 0,
     affirmation: pickDaily((aff ?? []).map((a) => a.text)) as string | null,
     weekDays, cadenceDays, nextReviewOn, currentStreak, firstName,
   };
@@ -93,6 +103,7 @@ function Dashboard() {
   const { data, isSuccess: loaded } = useQuery({ queryKey: ["dashboard"], queryFn: loadDashboard });
   const videos = data?.videos ?? [];
   const dueCount = data?.dueCount ?? 0;
+  const session = data?.session ?? computeSessionStatus({ dueCount: 0, today: todayISO() });
   const nextReviewOn = data?.nextReviewOn ?? todayISO();
   const cadenceDays = data?.cadenceDays ?? 1;
   const firstName = data?.firstName ?? null;
@@ -102,7 +113,7 @@ function Dashboard() {
   const affirmation = data?.affirmation ?? null;
   const [link, setLink] = useState("");
 
-  const canReview = dueCount > 0 && todayISO() >= nextReviewOn;
+  const canReview = !session.doneToday && session.remaining > 0 && todayISO() >= nextReviewOn;
   const weeklyTarget = Math.max(1, Math.ceil(7 / Math.max(1, cadenceDays)));
   const weeklyDone = weekDays.filter(Boolean).length;
   const weeklyPct = Math.min(100, Math.round((weeklyDone / weeklyTarget) * 100));
@@ -136,7 +147,7 @@ function Dashboard() {
                   Ready to make it stick{firstName ? `, ${firstName}` : ""}?
                 </h2>
                 <p className="mt-1 text-muted-foreground sm:text-lg">
-                  {dueCount} review{dueCount === 1 ? "" : "s"} waiting.
+                  Your {estimateSessionMinutes(session.remaining)} review is ready — {session.remaining} card{session.remaining === 1 ? "" : "s"}.
                 </p>
                 <Button asChild size="lg" className="mt-5 h-12 gap-2 rounded-xl px-6 text-base">
                   <Link to="/review">Start review <ArrowRight className="h-4 w-4" /></Link>
@@ -146,10 +157,10 @@ function Dashboard() {
               <>
                 <h2 className="mt-3 flex items-center gap-2 text-2xl font-extrabold sm:text-3xl">
                   <CheckCircle2 className="h-7 w-7 text-primary" />
-                  You're all caught up{firstName ? `, ${firstName}` : ""}!
+                  {session.doneToday ? `Done for today${firstName ? `, ${firstName}` : ""}!` : `You're all caught up${firstName ? `, ${firstName}` : ""}!`}
                 </h2>
                 <p className="mt-1 text-muted-foreground sm:text-lg">
-                  {dueCount > 0 ? `Next review on ${nextReviewOn}.` : "No reviews due right now."} Add something new or revisit your library.
+                  {session.doneToday ? "You finished today's review session." : dueCount > 0 ? `Next review on ${nextReviewOn}.` : "No reviews due right now."} Add something new or revisit your library.
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2">
                   <Button size="lg" className="h-12 gap-2 rounded-xl px-6" onClick={() => openAdd()}>

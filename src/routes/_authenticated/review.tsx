@@ -10,13 +10,14 @@ import { Input } from "@/components/ui/input";
 import { todayISO } from "@/lib/sm2";
 import { toFsrsCard, scheduler, previewIntervals, toRowPatch, GRADES, formatInterval, type CardRow } from "@/lib/fsrs";
 import { replenish, loadCandidates, DEFAULT_NEW_PER_DAY } from "@/lib/review-intake";
+import { pickSession, normalizeDailyGoal, DEFAULT_DAILY_GOAL, type DailyGoal } from "@/lib/review-session";
 import { reviewEmptyState } from "@/lib/review-empty-state";
 import {
   pickFormat, FORMAT_LABEL, isMastered, blankWord, blankOut, buildTrueFalse, fuzzyMatch, type ReviewFormat,
 } from "@/lib/review-formats";
 import type { Grade } from "ts-fsrs";
 import { toast } from "sonner";
-import { Check, X, Plus, Shuffle, Lightbulb, ArrowRight, Focus, FileText, Sparkles, Minimize2 } from "lucide-react";
+import { Check, X, Plus, Shuffle, Lightbulb, ArrowRight, Focus, FileText, Sparkles, Minimize2, Flame } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTutorPageContext, useTutor } from "@/components/tutor/tutor-provider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -112,6 +113,9 @@ function Review() {
   useEffect(() => () => setFocusMode(false), []);
   const [retention, setRetention] = useState(0.9);
   const [perDay, setPerDay] = useState(DEFAULT_NEW_PER_DAY);
+  const [dailyGoal, setDailyGoal] = useState<DailyGoal>(DEFAULT_DAILY_GOAL);
+  const [doneToday, setDoneToday] = useState(false);
+  const [hasMoreDue, setHasMoreDue] = useState(false);
   const [bonus, setBonus] = useState(false);
   const [session, setSession] = useState({ done: 0, correct: 0 });
   const [empty, setEmpty] = useState<{ nextDue: string | null; unreviewed: number; sources: number; cards: number }>({ nextDue: null, unreviewed: 0, sources: 0, cards: 0 });
@@ -123,32 +127,46 @@ function Review() {
   const [correct, setCorrect] = useState<boolean | null>(null);
   const lastRef = useRef<{ card: DueCard; reviewId: string | null } | null>(null);
   const userIdRef = useRef<string | null>(null);
+  const completedTodayRef = useRef(0);
 
   const resetCard = () => { setPicked(null); setTfPick(null); setTyped(""); setRevealed(false); setCorrect(null); setSaveError(false); };
 
   const loadEmptyInfo = async (uid: string) => {
-    const [{ data: next }, cands, { count: sources }, { count: cardTotal }] = await Promise.all([
-      supabase.from("cards").select("due_at").gt("due_at", new Date().toISOString()).order("due_at").limit(1).maybeSingle(),
+    const nowIso = new Date().toISOString();
+    const [{ data: next }, { data: moreDue }, cands, { count: sources }, { count: cardTotal }] = await Promise.all([
+      supabase.from("cards").select("due_at").gt("due_at", nowIso).order("due_at").limit(1).maybeSingle(),
+      supabase.from("cards").select("id").lte("due_at", nowIso).limit(1).maybeSingle(),
       loadCandidates(supabase, uid),
       supabase.from("videos").select("id", { count: "exact", head: true }),
       supabase.from("cards").select("id", { count: "exact", head: true }),
     ]);
+    setHasMoreDue(!!moreDue);
     setEmpty({ nextDue: next?.due_at ?? null, unreviewed: cands.length, sources: sources ?? 0, cards: cardTotal ?? 0 });
   };
 
-  const load = useCallback(async (flt: ReviewFilters, opts: { topUp?: boolean } = {}) => {
+  const load = useCallback(async (flt: ReviewFilters, opts: { topUp?: boolean; extraRound?: boolean } = {}) => {
     setLoading(true);
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     userIdRef.current = user.id;
-    const { data: prof } = await supabase.from("profiles").select("target_retention, new_cards_per_day, current_streak").maybeSingle();
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("target_retention, new_cards_per_day, current_streak, daily_goal, session_done_on, session_progress, session_day")
+      .maybeSingle();
     setStreak(prof?.current_streak ?? 0);
     if (prof?.target_retention) setRetention(Number(prof.target_retention));
     const pd = prof?.new_cards_per_day ?? DEFAULT_NEW_PER_DAY;
     setPerDay(pd);
+    const goal = normalizeDailyGoal(prof?.daily_goal);
+    setDailyGoal(goal);
+    const today = todayISO();
+    const alreadyDoneToday = prof?.session_done_on === today;
+    setDoneToday(alreadyDoneToday);
+    const completedToday = prof?.session_day === today ? Math.max(0, prof?.session_progress ?? 0) : 0;
+    completedTodayRef.current = completedToday;
     if (opts.topUp !== false) {
       try {
-        const r = await replenish(supabase, user.id, pd);
+        const r = await replenish(supabase, user.id, pd, { dailyGoal: goal });
         if (r.added > 0) toast(`${r.added} new card${r.added === 1 ? "" : "s"} added from your library`);
       } catch (e) { console.error("replenish failed", e); }
     }
@@ -181,15 +199,36 @@ function Review() {
     }
     const [qr, fr] = await Promise.all([q, f]);
     if (qr.error) toast.error(qr.error.message);
-    const cards = [...(qr.data ?? []), ...(fr.data ?? [])].map(build).filter(Boolean) as DueCard[];
-    setQueue(cards);
-    setTotal(cards.length);
+    const allDue = [...(qr.data ?? []), ...(fr.data ?? [])].map(build).filter(Boolean) as DueCard[];
+    const hasFilters = !!(flt.category || flt.tag || flt.source);
+
+    if (alreadyDoneToday && !opts.extraRound && !hasFilters) {
+      setQueue([]);
+      setTotal(0);
+      setHasMoreDue(allDue.length > 0);
+      setSession({ done: 0, correct: 0 });
+      soundSessionRef.current += 1;
+      lastRef.current = null;
+      setBonus(false);
+      resetCard();
+      await loadEmptyInfo(user.id);
+      setLoading(false);
+      return;
+    }
+
+    const sessionTarget = (!alreadyDoneToday && !opts.extraRound && !hasFilters)
+      ? Math.max(1, goal - completedToday)
+      : goal;
+    const pickedCards = pickSession(allDue, sessionTarget, new Date());
+    setQueue(pickedCards);
+    setTotal(pickedCards.length);
+    setHasMoreDue(allDue.length > pickedCards.length);
     setSession({ done: 0, correct: 0 }); soundSessionRef.current += 1;
     lastRef.current = null;
     window.dispatchEvent(new CustomEvent("yu:refresh"));
     setBonus(false);
     resetCard();
-    if (cards.length === 0) await loadEmptyInfo(user.id);
+    if (pickedCards.length === 0) await loadEmptyInfo(user.id);
     setLoading(false);
   }, []);
 
@@ -244,6 +283,13 @@ function Review() {
       next_review_date: r.next_review_date, interval: r.interval,
     }).eq("id", last.card.id);
     if (last.reviewId) await supabase.from("reviews").delete().eq("id", last.reviewId);
+    if (userIdRef.current && completedTodayRef.current > 0) {
+      completedTodayRef.current = Math.max(0, completedTodayRef.current - 1);
+      await supabase.from("profiles").update({
+        session_day: todayISO(),
+        session_progress: completedTodayRef.current,
+      }).eq("user_id", userIdRef.current);
+    }
     setQueue((q) => [last.card, ...q]);
     setSession((s) => ({ done: Math.max(0, s.done - 1), correct: s.correct }));
     resetCard();
@@ -295,7 +341,14 @@ function Review() {
     const uid = userIdRef.current;
     if (uid) {
       const today = todayISO();
-      const patch: Record<string, unknown> = { user_id: uid, last_reviewed_on: today };
+      const nextProgress = completedTodayRef.current + 1;
+      completedTodayRef.current = nextProgress;
+      const patch: Record<string, unknown> = {
+        user_id: uid,
+        last_reviewed_on: today,
+        session_day: today,
+        session_progress: nextProgress,
+      };
       if (queue.length === 1) {
         const { data: p } = await supabase.from("profiles").select("current_streak, longest_streak, streak_last_day").eq("user_id", uid).maybeSingle();
         const last = p?.streak_last_day ?? null;
@@ -306,6 +359,8 @@ function Review() {
         setStreak(streak);
         patch.longest_streak = Math.max(p?.longest_streak ?? 0, streak);
         patch.streak_last_day = today;
+        patch.session_done_on = today;
+        setDoneToday(true);
       }
       await supabase.from("profiles").upsert(patch as any, { onConflict: "user_id" });
       window.dispatchEvent(new CustomEvent("yu:refresh"));
@@ -432,31 +487,53 @@ function Review() {
     const bonusBtn = empty.cards > 0 && (
       <Button variant="outline" onClick={startBonus}><Shuffle className="mr-1 h-4 w-4" /> Bonus round</Button>
     );
-    const dashBtn = <Button asChild><Link to="/dashboard">Back to dashboard</Link></Button>;
+    const keepGoingBtn = hasMoreDue && (
+      <Button onClick={() => load(filters, { topUp: false, extraRound: true })}>
+        Keep going ({dailyGoal} more) <ArrowRight className="ml-1 h-4 w-4" />
+      </Button>
+    );
+    const dashBtn = <Button variant={keepGoingBtn ? "outline" : "default"} asChild><Link to="/dashboard">Back to dashboard</Link></Button>;
+    const showDoneToday = state === "session-done" || (doneToday && !filtered);
     return (
       <div className="mx-auto max-w-6xl space-y-6">
         {header}
         {filterBar}
         <Card className="mx-auto max-w-xl space-y-4 rounded-3xl p-8 text-center">
           <img src={celebratingMascot.url} alt="" aria-hidden="true" width={160} height={160} className="mx-auto h-40 w-40 object-contain" />
-          {state === "session-done" && (
+          {showDoneToday && (
             <>
-              <h2 className="text-xl font-semibold">A little practice. Lasting progress.</h2>
-              <p className="text-sm text-muted-foreground">
-                {bonus ? "Bonus round: " : ""}You reviewed {session.done} card{session.done === 1 ? "" : "s"} and remembered {session.correct}.
-              </p>
-              {!bonus && nextLine}
+              <h2 className="text-2xl font-bold">{bonus ? "Bonus round complete!" : "Done for today!"}</h2>
+              {streak > 0 && (
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-sm font-semibold text-primary">
+                  <Flame className="h-4 w-4" /> {streak}-day streak
+                </div>
+              )}
+              {session.done > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {bonus ? "Bonus round: " : ""}You reviewed {session.done} card{session.done === 1 ? "" : "s"} and remembered {session.correct}.
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  You finished today's {dailyGoal}-card session. Come back tomorrow, or do another quick round now.
+                </p>
+              )}
+              {!bonus && !hasMoreDue && nextLine}
               {bonus && <p className="text-xs text-muted-foreground">Bonus rounds are practice only and don't change your schedule.</p>}
-              <div className="flex flex-wrap justify-center gap-2">{dashBtn}{bonusBtn}{addMore}</div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {keepGoingBtn}
+                {dashBtn}
+                {!hasMoreDue && bonusBtn}
+                {!hasMoreDue && addMore}
+              </div>
             </>
           )}
-          {state === "filtered" && (
+          {!showDoneToday && state === "filtered" && (
             <>
               <h2 className="text-xl font-semibold">Nothing due for these filters.</h2>
               <div className="flex justify-center"><Button onClick={() => setFilters({ category: null, tag: null, source: null })}>View all reviews</Button></div>
             </>
           )}
-          {state === "no-sources" && (
+          {!showDoneToday && state === "no-sources" && (
             <>
               <h2 className="text-xl font-semibold">Your study space starts with one source.</h2>
               <p className="text-sm text-muted-foreground">Add a video, document or notes and Memberry builds a quiz you can review.</p>
@@ -465,7 +542,7 @@ function Review() {
               </div>
             </>
           )}
-          {state === "nothing-in-review" && (
+          {!showDoneToday && state === "nothing-in-review" && (
             <>
               <h2 className="text-xl font-semibold">Choose what you'd like to remember.</h2>
               <p className="text-sm text-muted-foreground">Open a study pack and add questions to your reviews. Memberry also adds a few new items each day automatically.</p>
@@ -475,7 +552,7 @@ function Review() {
               </div>
             </>
           )}
-          {state === "caught-up" && (
+          {!showDoneToday && state === "caught-up" && (
             <>
               <h2 className="text-xl font-semibold">You're caught up for now.</h2>
               {nextLine}
@@ -483,7 +560,7 @@ function Review() {
               {bonusBtn && <p className="text-xs text-muted-foreground">Bonus rounds are practice only and don't change your schedule.</p>}
             </>
           )}
-          {state !== "filtered" && empty.unreviewed > 10 && (
+          {!showDoneToday && state !== "filtered" && empty.unreviewed > 10 && (
             <button type="button" className="text-xs text-muted-foreground underline" onClick={() => addNow(true)}>
               Add everything ({empty.unreviewed})
             </button>

@@ -13,8 +13,10 @@ import {
   Text,
 } from '@react-email/components'
 import type { TemplateEntry } from './registry'
+import { estimateSessionMinutes } from '../review-session'
 
 interface Props {
+  sessionCards?: number
   dueCount?: number
   reviewUrl?: string
   /** Nothing due: nudge to add cards (unreviewed > 0) or new content. */
@@ -24,7 +26,9 @@ interface Props {
 
 const SITE = 'https://memberry.co'
 
-const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = `${SITE}/review`, nudge = false, unreviewed = 0 }: Props) => {
+const ReviewReminderEmail = ({ sessionCards, dueCount = 10, reviewUrl = `${SITE}/review`, nudge = false, unreviewed = 0 }: Props) => {
+  const cards = sessionCards ?? dueCount
+  const mins = estimateSessionMinutes(cards)
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
   const ctaUrl = nudge && unreviewed === 0 ? `${SITE}/library` : reviewUrl
   return (
@@ -33,7 +37,7 @@ const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = `${SITE}/review`, nudge
       <Preview>
         {nudge
           ? 'Nothing due today — keep your memory growing.'
-          : `${plural(dueCount, 'card')} waiting — a quick review keeps it in memory.`}
+          : `Your ${mins} review is ready — ${plural(cards, 'card')}.`}
       </Preview>
       <Body style={main}>
         <Container style={outer}>
@@ -44,10 +48,10 @@ const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = `${SITE}/review`, nudge
 
           <Section style={card}>
             <Text style={nudge ? chipLavender : chipBlush}>
-              {nudge ? 'All caught up' : `${plural(dueCount, 'card')} ready`}
+              {nudge ? 'All caught up' : `${mins} session`}
             </Text>
             <Heading style={h1}>
-              {nudge ? 'Your queue is clear today' : 'Ready for today’s review?'}
+              {nudge ? 'Your queue is clear today' : `Your ${mins} review is ready`}
             </Heading>
             {nudge ? (
               <Text style={text}>
@@ -58,8 +62,8 @@ const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = `${SITE}/review`, nudge
               </Text>
             ) : (
               <Text style={text}>
-                You have <strong>{plural(dueCount, 'card')}</strong> due. A few minutes of active
-                recall now locks in what you learned — right before you'd forget it.
+                <strong>{plural(cards, 'card')}</strong> ready for today's session. A couple of minutes of
+                active recall locks in what you learned — right before you'd forget it.
               </Text>
             )}
             <Section style={{ margin: '28px 0 8px' }}>
@@ -72,8 +76,8 @@ const ReviewReminderEmail = ({ dueCount = 5, reviewUrl = `${SITE}/review`, nudge
           {!nudge && (
             <Section style={tip}>
               <Text style={tipText}>
-                <strong>Tip:</strong> short daily sessions beat long cram sessions. Most reviews take
-                under five minutes.
+                <strong>Tip:</strong> short daily sessions beat long cram sessions. Finish today's{' '}
+                {plural(cards, 'card')} to keep your streak going.
               </Text>
             </Section>
           )}
@@ -93,11 +97,12 @@ export const template = {
   component: ReviewReminderEmail,
   subject: (data: Record<string, any>) => {
     if (data?.nudge) return 'Nothing due today — add a few fresh cards?'
-    const n = Number(data?.dueCount ?? 0)
-    return n > 0 ? `${n} card${n === 1 ? '' : 's'} ready for review` : 'Time to review'
+    const n = Number(data?.sessionCards ?? data?.dueCount ?? 0)
+    if (n > 0) return `Your ${estimateSessionMinutes(n)} review is ready — ${n} card${n === 1 ? '' : 's'}`
+    return 'Time for a quick review'
   },
   displayName: 'Review reminder',
-  previewData: { dueCount: 7, reviewUrl: `${SITE}/review` },
+  previewData: { sessionCards: 10, reviewUrl: `${SITE}/review` },
 } satisfies TemplateEntry
 
 const font = '"Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'

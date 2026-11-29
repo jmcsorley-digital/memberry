@@ -574,10 +574,12 @@ export type Database = {
         Row: {
           created_at: string
           current_streak: number
+          daily_goal: number
           eligibility_confirmed_at: string | null
           first_name: string | null
           last_name: string | null
           last_nudge_at: string | null
+          last_reminder_on: string | null
           last_reviewed_on: string | null
           longest_streak: number
           new_cards_per_day: number
@@ -586,6 +588,9 @@ export type Database = {
           reminder_enabled: boolean
           reminder_hour: number
           review_cadence_days: number
+          session_day: string | null
+          session_done_on: string | null
+          session_progress: number
           streak_last_day: string | null
           target_retention: number
           terms_accepted_at: string | null
@@ -598,10 +603,12 @@ export type Database = {
         Insert: {
           created_at?: string
           current_streak?: number
+          daily_goal?: number
           eligibility_confirmed_at?: string | null
           first_name?: string | null
           last_name?: string | null
           last_nudge_at?: string | null
+          last_reminder_on?: string | null
           last_reviewed_on?: string | null
           longest_streak?: number
           new_cards_per_day?: number
@@ -610,6 +617,9 @@ export type Database = {
           reminder_enabled?: boolean
           reminder_hour?: number
           review_cadence_days?: number
+          session_day?: string | null
+          session_done_on?: string | null
+          session_progress?: number
           streak_last_day?: string | null
           target_retention?: number
           terms_accepted_at?: string | null
@@ -622,10 +632,12 @@ export type Database = {
         Update: {
           created_at?: string
           current_streak?: number
+          daily_goal?: number
           eligibility_confirmed_at?: string | null
           first_name?: string | null
           last_name?: string | null
           last_nudge_at?: string | null
+          last_reminder_on?: string | null
           last_reviewed_on?: string | null
           longest_streak?: number
           new_cards_per_day?: number
@@ -634,6 +646,9 @@ export type Database = {
           reminder_enabled?: boolean
           reminder_hour?: number
           review_cadence_days?: number
+          session_day?: string | null
+          session_done_on?: string | null
+          session_progress?: number
           streak_last_day?: string | null
           target_retention?: number
           terms_accepted_at?: string | null
