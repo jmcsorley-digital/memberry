@@ -111,7 +111,7 @@ function Arrow() {
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-8 border-t border-auth-line py-20">
+    <section id="how-it-works" className="scroll-mt-8 py-20">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <p className={eyebrow + " text-center"}>How it works</p>
         <h2 className={h2 + " mt-2 text-center"}>One source. A smarter study routine.</h2>
@@ -243,7 +243,7 @@ export function AskSpotlight() {
 
 export function Features() {
   return (
-    <section id="features" className="scroll-mt-8 border-t border-auth-line py-20">
+    <section id="features" className="scroll-mt-8 py-20">
       <div className="mx-auto max-w-6xl px-5 sm:px-8">
         <p className={eyebrow + " text-center"}>Features</p>
         <h2 className={h2 + " mt-2 text-center"}>Make the knowledge yours.</h2>
