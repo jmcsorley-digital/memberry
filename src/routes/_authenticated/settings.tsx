@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import {
   Select,
   SelectContent,
@@ -23,7 +24,14 @@ import { DeleteAccountCard } from "@/components/delete-account-card";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   staticData: { sitemap: false },
-  head: () => ({ meta: [{ title: "Settings — Memberry" }] }),
+  head: () => ({ meta: [
+    { title: "Settings — Memberry" },
+    { name: "description", content: "Manage your Memberry account, review scheduling, reminders and appearance." },
+    { property: "og:title", content: "Settings — Memberry" },
+    { property: "og:description", content: "Manage your account and personalize your Memberry study preferences." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: SettingsPage,
 });
 
@@ -37,6 +45,7 @@ type Profile = {
   first_name: string;
   last_name: string;
   new_cards_per_day: number;
+  target_retention: number;
 };
 
 const CADENCE_OPTIONS = [
@@ -62,7 +71,7 @@ function SettingsPage() {
       setEmail(user.email ?? "");
       const { data } = await supabase
         .from("profiles")
-        .select("review_cadence_days, daily_goal, reminder_enabled, reminder_hour, timezone, last_reviewed_on, first_name, last_name, new_cards_per_day")
+        .select("review_cadence_days, daily_goal, reminder_enabled, reminder_hour, timezone, last_reviewed_on, first_name, last_name, new_cards_per_day, target_retention")
         .eq("user_id", user.id)
         .maybeSingle();
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -76,6 +85,7 @@ function SettingsPage() {
         first_name: data?.first_name ?? "",
         last_name: data?.last_name ?? "",
         new_cards_per_day: data?.new_cards_per_day ?? 10,
+        target_retention: data?.target_retention ? Number(data.target_retention) : 0.9,
       });
     })();
   }, []);
@@ -265,6 +275,8 @@ function SettingsPage() {
         </RadioGroup>
       </Card>
 
+      <RetentionPanel initial={profile.target_retention} />
+
       <Card className="space-y-5 p-6">
         <div>
           <h2 className="text-base font-semibold">Review cadence</h2>
@@ -388,3 +400,22 @@ function SettingsPage() {
     </div>
   );
 }
+function RetentionPanel({ initial }: { initial: number }) {
+  const [retention, setRetention] = useState(initial);
+  const save = async (v: number) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { error } = await supabase.from("profiles").update({ target_retention: v }).eq("user_id", user.id);
+    if (error) toast.error(error.message);
+    else toast.success(`Target retention set to ${Math.round(v * 100)}%`);
+  };
+  return (
+    <Card className="space-y-5 p-6">
+      <h2 className="text-base font-semibold">Scheduling target: {Math.round(retention * 100)}%</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Higher brings cards back more often so you forget less. 90% is a good balance.</p>
+      <Slider aria-label="Target retention" className="mt-4 max-w-md" min={80} max={95} step={1}
+        value={[Math.round(retention * 100)]} onValueChange={([v]) => { if (v !== undefined) setRetention(v / 100); }} onValueCommit={([v]) => { if (v !== undefined) void save(v / 100); }} />
+    </Card>
+  );
+}
+

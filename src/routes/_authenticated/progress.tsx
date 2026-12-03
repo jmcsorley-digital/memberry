@@ -5,10 +5,8 @@ import { ArrowRight, ChevronRight, Clock, Info, Target } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { toast } from "sonner";
 import { isMastered, MASTERED_DAYS } from "@/lib/review-formats";
 import {
   browserTimezone, buildCalendar, dueSplit, filterByRange, forecast, groupMastery, pickNextStep, recallStats,
@@ -36,7 +34,6 @@ type Data = {
   sources: Map<string, { title: string; category: string | null }>;
   tagsBySource: Map<string, { id: string; label: string }[]>;
   tz: string;
-  retention: number;
 };
 
 async function loadProgress(): Promise<Data> {
@@ -47,7 +44,7 @@ async function loadProgress(): Promise<Data> {
     supabase.from("cards").select(`${cardCols}, flashcards!inner(flashcard_decks!inner(video_id))`),
     supabase.from("videos").select("id, title, category"),
     supabase.from("video_tags").select("video_id, tags(id, label)"),
-    supabase.from("profiles").select("target_retention, timezone").maybeSingle(),
+    supabase.from("profiles").select("timezone").maybeSingle(),
   ]);
   for (const x of [r, q, f, v, vt]) if (x.error) throw x.error;
   const reviews = (r.data ?? []) as ReviewRow[];
@@ -68,7 +65,7 @@ async function loadProgress(): Promise<Data> {
   }
   let tz = (p.data?.timezone as string | undefined) || browserTimezone();
   try { new Intl.DateTimeFormat("en", { timeZone: tz }); } catch { tz = browserTimezone(); }
-  return { reviews, cards, sources, tagsBySource, tz, retention: p.data?.target_retention ? Number(p.data.target_retention) : 0.9 };
+  return { reviews, cards, sources, tagsBySource, tz };
 }
 
 const RANGE_LABEL: Record<RangeKey, string> = { "7d": "Last 7 days", "30d": "Last 30 days", all: "All time" };
@@ -183,8 +180,6 @@ function ProgressView({ data, range, setRange }: { data: Data; range: RangeKey; 
       </div>
 
       <BreakdownAndNext data={data} now={now} />
-
-      <RetentionPanel initial={data.retention} />
     </div>
   );
 }
@@ -431,23 +426,3 @@ function NextStepPanel({ next }: { next: ReturnType<typeof pickNextStep> }) {
     </Card>
   );
 }
-
-function RetentionPanel({ initial }: { initial: number }) {
-  const [retention, setRetention] = useState(initial);
-  const save = async (v: number) => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const { error } = await supabase.from("profiles").update({ target_retention: v }).eq("user_id", user.id);
-    if (error) toast.error(error.message);
-    else toast.success(`Target retention set to ${Math.round(v * 100)}%`);
-  };
-  return (
-    <Card className="rounded-2xl p-5">
-      <h2 className="font-semibold">Scheduling target: {Math.round(retention * 100)}%</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Higher brings cards back more often so you forget less. 90% is a good balance.</p>
-      <Slider aria-label="Target retention" className="mt-4 max-w-md" min={80} max={95} step={1}
-        value={[Math.round(retention * 100)]} onValueChange={([v]) => setRetention(v / 100)} onValueCommit={([v]) => save(v / 100)} />
-    </Card>
-  );
-}
-
