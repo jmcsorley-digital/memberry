@@ -19,7 +19,7 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 
 // Configuration
 const SITE_NAME = "Memberry"
-const ROOT_DOMAIN = "mail.joshuamcsorley.com"
+const ROOT_DOMAIN = "memberry.co"
 
 // Sample data for preview mode ONLY (not used in actual email sending).
 // URLs are baked in at scaffold time from the project's real data.

@@ -10,9 +10,9 @@ import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
 
 // Configuration
 const SITE_NAME = "Memberry"
-const SENDER_DOMAIN = "notify.mail.joshuamcsorley.com"
-const ROOT_DOMAIN = "mail.joshuamcsorley.com"
-const FROM_DOMAIN = "notify.mail.joshuamcsorley.com"
+const SENDER_DOMAIN = "notify.memberry.co"
+const ROOT_DOMAIN = "memberry.co"
+const FROM_DOMAIN = "notify.memberry.co"
 const SITE_URL = "https://memberry.co"
 
 // The SDK handler owns verification, dispatch, and retry semantics; this file
