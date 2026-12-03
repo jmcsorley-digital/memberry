@@ -224,7 +224,7 @@ function Library() {
   });
 
   return (
-    <div className="space-y-5 pb-20">
+    <div className="space-y-7 pb-20">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Your learning, all in one place.</h1>
@@ -285,13 +285,13 @@ function Library() {
       {sourcesQ.isError ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">Couldn't load your Library. <Button variant="link" onClick={() => void sourcesQ.refetch()}>Try again</Button></Card>
       ) : loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-2xl" />)}</div>
+        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-72 rounded-2xl" />)}</div>
       ) : sources.length === 0 ? (
         <Card className="p-10 text-center"><BookOpen className="mx-auto h-8 w-8 text-primary" /><p className="mt-3 font-medium">Your Library is empty</p><p className="mt-1 text-sm text-muted-foreground">Use Add source at the top to bring in a video, PDF, Markdown or text.</p></Card>
       ) : shown.length === 0 ? (
         <Card className="p-8 text-center"><p className="text-sm text-muted-foreground">No sources match these filters.</p><Button asChild variant="link"><Link to="/library" search={{}}>Clear search and filters</Link></Button></Card>
       ) : view === "grid" ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{visible.map((v) => <SourceCard key={v.id} {...card(v)} />)}</div>
+        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">{visible.map((v) => <SourceCard key={v.id} {...card(v)} />)}</div>
       ) : (
         <Card className="divide-y divide-border overflow-hidden p-0">{visible.map((v) => <SourceRow key={v.id} {...card(v)} />)}</Card>
       )}

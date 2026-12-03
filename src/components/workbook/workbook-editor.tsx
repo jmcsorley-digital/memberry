@@ -250,7 +250,7 @@ export function WorkbookEditor({
   const refText = sourceSummary ?? loadedSummary;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-7">
       <Card className="flex flex-col gap-3 rounded-2xl px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold text-foreground">
@@ -275,7 +275,7 @@ export function WorkbookEditor({
           This workbook has no prompts yet. Try rebuilding it above.
         </Card>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[270px_minmax(0,1fr)]">
+        <div className="grid gap-8 lg:grid-cols-[270px_minmax(0,1fr)]">
           {/* Mobile section selector */}
           <div className="space-y-2 lg:hidden">
             <div className="flex items-center justify-between text-xs text-muted-foreground">

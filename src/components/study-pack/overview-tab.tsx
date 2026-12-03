@@ -80,9 +80,9 @@ export function OverviewTab({
     );
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_310px]">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_310px]">
       {/* Left main column */}
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-6">
         <Card className="rounded-3xl p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-2.5">
             <Badge variant="secondary" className="rounded-full bg-auth-lavender px-3 py-0.5 text-xs font-semibold text-foreground">
@@ -156,7 +156,7 @@ export function OverviewTab({
           <h2 className="text-lg font-extrabold tracking-tight text-foreground sm:text-xl">
             Choose how to practice
           </h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             {/* Quiz */}
             <button
               type="button"
@@ -267,7 +267,7 @@ export function OverviewTab({
       </div>
 
       {/* Right supporting rail */}
-      <div className="space-y-4">
+      <div className="space-y-6">
         <div className="rounded-3xl border border-border bg-review-panel p-5 text-center sm:text-left">
           <img
             src={readingMascot.url}

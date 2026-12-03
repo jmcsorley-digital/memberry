@@ -70,7 +70,7 @@ function PreviewDialog({ deck, onOpenChange }: { deck: Deck | null; onOpenChange
           <DialogDescription>Browse this deck. Previewing doesn't change your review schedule.</DialogDescription>
         </DialogHeader>
         {c ? (
-          <div className="space-y-4">
+          <div className="space-y-6">
             <p className="text-sm text-muted-foreground" aria-live="polite">Card {i + 1} of {cards.length}</p>
             <div className="min-h-40 space-y-3 rounded-xl border border-border bg-card p-5">
               <p className="font-semibold text-foreground">{c.front}</p>

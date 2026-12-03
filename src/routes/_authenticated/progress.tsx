@@ -123,7 +123,7 @@ function ProgressView({ data, range, setRange }: { data: Data; range: RangeKey; 
   const rangeLabel = RANGE_LABEL[range];
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6">
+    <div className="mx-auto max-w-[1400px] space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">See how your learning is sticking.</h1>
@@ -136,7 +136,7 @@ function ProgressView({ data, range, setRange }: { data: Data; range: RangeKey; 
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-3">
         <Card className="rounded-2xl p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -177,7 +177,7 @@ function ProgressView({ data, range, setRange }: { data: Data; range: RangeKey; 
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <ActivityPanel reviews={data.reviews} now={now} tz={tz} />
         <UpcomingPanel cards={data.cards} now={now} tz={tz} />
       </div>
@@ -319,7 +319,7 @@ function BreakdownAndNext({ data, now }: { data: Data; now: Date }) {
   const totalDue = dueSplit(data.cards, now, data.tz).total;
   const next = pickNextStep(groups.topics, groups.categories.filter((c) => c.id !== "__none"), groups.sources, totalDue);
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <Card className="rounded-2xl p-5">
         <Tabs defaultValue="categories">
           <div className="flex flex-wrap items-start justify-between gap-3">

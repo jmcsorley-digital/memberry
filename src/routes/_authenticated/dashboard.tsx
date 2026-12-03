@@ -116,7 +116,7 @@ function Dashboard() {
   const weeklyPct = Math.min(100, Math.round((weeklyDone / weeklyTarget) * 100));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">A little progress, every day.</h1>
         <p className="mt-1 text-base text-muted-foreground sm:text-lg">Let's make what you learn stick.</p>
@@ -208,7 +208,7 @@ function Dashboard() {
 
       {/* Continue studying */}
       <section>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-extrabold sm:text-2xl">Pick up where you left off</h2>
           <Link to="/library" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
             View library <ArrowRight className="h-3.5 w-3.5" />
@@ -219,7 +219,7 @@ function Dashboard() {
             <p className="text-sm text-muted-foreground">Nothing here yet. Add your first source below to get started.</p>
           </Card>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {videos.map((v) => {
               const st = sourceType(v.video_id);
               const pdf = st !== "video";

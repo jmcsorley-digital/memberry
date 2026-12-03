@@ -42,8 +42,8 @@ export function SourceTab({
   return (
     <div className="space-y-5">
       {isYoutube && (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-4">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6">
             <Card className="overflow-hidden rounded-3xl p-3">
               <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black">
                 <iframe
@@ -85,8 +85,8 @@ export function SourceTab({
       )}
 
       {isPdf && (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-4">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-6">
             {video.storage_path ? (
               <Card className="overflow-hidden rounded-3xl p-3">
                 <PdfViewer storagePath={video.storage_path} title={video.title ?? "Document"} />
@@ -126,7 +126,7 @@ export function SourceTab({
               </p>
             )}
           </div>
-          <div className="min-w-0 space-y-4">
+          <div className="min-w-0 space-y-6">
             <NotesCard value={video.notes ?? ""} onSave={onSaveNotes} />
             <div className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
               <FileText className="h-4 w-4 text-primary" aria-hidden="true" />

@@ -196,9 +196,9 @@ export function QuizPractice({
   const correctIdx = current.correct_index ?? -1;
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0 space-y-4">
+    <div className="space-y-7">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-6">
           {/* Progress bar */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-card px-5 py-3">
             <span className="font-bold text-foreground">Quiz practice</span>
@@ -245,7 +245,7 @@ export function QuizPractice({
             </p>
 
             {isMcq && (
-              <div className="mt-5 space-y-2.5" role="radiogroup" aria-label="Answer choices">
+              <div className="mt-5 space-y-3.5" role="radiogroup" aria-label="Answer choices">
                 {choices.map((c, i) => {
                   const selected = attempt.picked === i;
                   const isCorrect = i === correctIdx;
@@ -445,7 +445,7 @@ function SuggestQuestionSection({
             <div className="mt-4 space-y-3 rounded-xl border bg-muted/30 p-3">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">Preview</p>
               <p className="font-medium">{preview.question_text}</p>
-              <ul className="space-y-1 text-sm">
+              <ul className="space-y-2 text-sm">
                 {preview.choices.map((c, i) => (
                   <li
                     key={i}

@@ -428,7 +428,7 @@ function VideoPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pb-20 md:pb-8">
+    <div className="mx-auto max-w-6xl space-y-7 pb-20 md:pb-8">
       <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

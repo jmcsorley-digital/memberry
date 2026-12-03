@@ -495,7 +495,7 @@ function Review() {
     const dashBtn = <Button variant={keepGoingBtn ? "outline" : "default"} asChild><Link to="/dashboard">Back to dashboard</Link></Button>;
     const showDoneToday = state === "session-done" || (doneToday && !filtered);
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-8">
         {header}
         {filterBar}
         <Card className="mx-auto max-w-xl space-y-4 rounded-3xl p-8 text-center">
@@ -660,12 +660,12 @@ function Review() {
             <p className="mt-2 text-base text-muted-foreground">{instruction}</p>
 
             {current.format === "mcq" && (
-              <div className="mt-5 grid gap-3" role="radiogroup" aria-label="Answer choices">
+              <div className="mt-5 grid gap-3.5" role="radiogroup" aria-label="Answer choices">
                 {choices.map((c, i) => optionRow(i, String.fromCharCode(65 + i), c, picked === i, i === correctIdx, () => setPicked(i)))}
               </div>
             )}
             {current.format === "truefalse" && (
-              <div className="mt-5 grid gap-3" role="radiogroup" aria-label="True or false">
+              <div className="mt-5 grid gap-3.5" role="radiogroup" aria-label="True or false">
                 {[true, false].map((v) => optionRow(String(v), v ? "T" : "F", v ? "True" : "False", tfPick === v, v === current.tf!.isTrue, () => setTfPick(v)))}
               </div>
             )}
