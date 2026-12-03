@@ -8,7 +8,7 @@ export const FORMAT_LABEL: Record<ReviewFormat, string> = {
   typed: "Type your answer",
 };
 
-export const MASTERED_DAYS = 180;
+export const MASTERED_DAYS = 21;
 export function isMastered(fsrsState: number, scheduledDays: number): boolean {
   return fsrsState === 2 && scheduledDays >= MASTERED_DAYS;
 }

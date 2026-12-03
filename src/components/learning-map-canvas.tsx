@@ -8,7 +8,6 @@ import { branchOf, fitView, layoutMap, type LaidNode } from "@/lib/learning-map-
 export const STATUS_LABEL: Record<MapStatus, string> = {
   mastered: "Mastered",
   progress: "In progress",
-  review: "Needs review",
   recommended: "Not practiced yet",
   new: "No study items yet",
 };
@@ -35,9 +34,11 @@ type Props = {
   onSelect: (id: string) => void;
   /** Changing this value refits the view (initial load, category change). */
   fitKey: string;
+  /** Nodes that don't match the active status filter; drawn faded, never hidden. */
+  dimmed?: Set<string>;
 };
 
-export function LearningMapCanvas({ roots, expanded, onToggle, showAll, onShowMore, selectedId, onSelect, fitKey }: Props) {
+export function LearningMapCanvas({ roots, expanded, onToggle, showAll, onShowMore, selectedId, onSelect, fitKey, dimmed }: Props) {
   const layout = useMemo(() => layoutMap(roots, expanded, showAll), [roots, expanded, showAll]);
   const { nodes, edges, bounds } = layout;
   const width = bounds.x + bounds.w + 64;
@@ -146,7 +147,7 @@ export function LearningMapCanvas({ roots, expanded, onToggle, showAll, onShowMo
         <div className="relative origin-top-left" style={{ width, height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.z})` }}>
           <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
             {edges.map((e) => {
-              const on = !branch || (branch.has(e.from) && branch.has(e.to));
+              const on = (!branch || (branch.has(e.from) && branch.has(e.to))) && !dimmed?.has(e.to);
               return (
                 <path key={e.id} d={e.d} fill="none" strokeWidth={on && branch ? 2.5 : 2} strokeLinecap="round"
                   className={cn(TONES[e.band % TONES.length].stroke, "transition-opacity", on ? "opacity-100" : "opacity-25")} />
@@ -159,7 +160,7 @@ export function LearningMapCanvas({ roots, expanded, onToggle, showAll, onShowMo
               p={p}
               tone={TONES[p.band % TONES.length]}
               selected={p.id === selectedId}
-              faded={!!branch && !branch.has(p.id)}
+              faded={(!!branch && !branch.has(p.id)) || (!!p.node && !!dimmed?.has(p.id))}
               setRef={(el) => { if (el) btnRefs.current.set(p.id, el); else btnRefs.current.delete(p.id); }}
               onActivate={() => {
                 if (drag.current?.moved) return;

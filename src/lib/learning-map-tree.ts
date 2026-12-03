@@ -4,7 +4,12 @@ import { CATEGORIES } from "@/lib/classification";
 
 export const UNCATEGORIZED_ID = "uncategorized";
 
-export type MapStatus = "mastered" | "progress" | "review" | "recommended" | "new";
+/** How far along a node is. Cards due for review are a separate count (`due`), not a status,
+ *  so a topic can be "In progress" and have cards due at the same time. */
+export type MapStatus = "mastered" | "progress" | "recommended" | "new";
+
+/** Map filters: a progress status, or "due" for anything with cards due now. */
+export type MapFilter = "all" | "mastered" | "progress" | "due" | "recommended";
 
 export type ItemState = { mastered: boolean; due: boolean; started: boolean };
 
@@ -61,7 +66,6 @@ export function progressFor(videoIds: Iterable<string>, input: Pick<TreeInput, "
   if (items === 0) status = "new";
   else if (started === 0) status = "recommended";
   else if (mastered === items) status = "mastered";
-  else if (due > 0) status = "review";
   else status = "progress";
   return { status, items, started, mastered, due, percent: started === 0 ? null : Math.round((mastered / items) * 100) };
 }
@@ -131,13 +135,30 @@ export function buildTree(input: TreeInput): MapNode[] {
   return out;
 }
 
-/** Keep nodes matching the status filter, plus the ancestors needed to reach them. */
-export function filterTree(nodes: MapNode[], status: MapStatus | "all"): MapNode[] {
-  if (status === "all") return nodes;
-  const walk = (n: MapNode): MapNode | null => {
-    const kids = n.children.map(walk).filter((c): c is MapNode => c !== null);
-    if (n.progress.status === status || kids.length > 0) return { ...n, children: kids };
-    return null;
+export function matchesFilter(n: MapNode, filter: MapFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "due") return n.progress.due > 0;
+  return n.progress.status === filter;
+}
+
+export type FilterHighlight = {
+  /** Nodes that match; everything else is shown faded rather than hidden. */
+  matches: Set<string>;
+  /** Nodes with a matching descendant, to expand so every match is visible. */
+  openPath: Set<string>;
+};
+
+export function highlightTree(nodes: MapNode[], filter: MapFilter): FilterHighlight {
+  const matches = new Set<string>();
+  const openPath = new Set<string>();
+  const walk = (n: MapNode): boolean => {
+    let below = false;
+    for (const c of n.children) if (walk(c)) below = true;
+    if (below) openPath.add(n.id);
+    const hit = matchesFilter(n, filter);
+    if (hit) matches.add(n.id);
+    return hit || below;
   };
-  return nodes.map(walk).filter((n): n is MapNode => n !== null);
+  for (const n of nodes) walk(n);
+  return { matches, openPath };
 }

@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { ArrowRight, Flame, List, Loader2, Map as MapIcon, RefreshCw, Sparkles, X } from "lucide-react";
 import { getLearningMap, rebuildLearningMap, type LearningMapPayload } from "@/lib/learning-map.functions";
-import { filterTree, UNCATEGORIZED_ID, type MapNode, type MapStatus } from "@/lib/learning-map-tree";
+import { highlightTree, UNCATEGORIZED_ID, type MapFilter, type MapNode } from "@/lib/learning-map-tree";
 import { LearningMapCanvas, STATUS_LABEL } from "@/components/learning-map-canvas";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,12 +29,12 @@ export const Route = createFileRoute("/_authenticated/map")({
   component: LearningMapPage,
 });
 
-const FILTERS: { key: MapStatus | "all"; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "mastered", label: "Mastered" },
-  { key: "progress", label: "In progress" },
-  { key: "review", label: "Needs review" },
-  { key: "recommended", label: "Not practiced yet" },
+const FILTERS: { key: MapFilter; label: string; empty: string }[] = [
+  { key: "all", label: "All", empty: "" },
+  { key: "mastered", label: "Mastered", empty: "Nothing mastered yet. A topic is mastered once every card in it is scheduled 3+ weeks out." },
+  { key: "progress", label: "In progress", empty: "Nothing in progress yet. Practice a quiz or review some cards to get started." },
+  { key: "due", label: "Due for review", empty: "Nothing is due right now. You're all caught up." },
+  { key: "recommended", label: "Not practiced yet", empty: "You've practiced something in every topic." },
 ];
 
 function flatten(nodes: MapNode[]): MapNode[] {
@@ -60,7 +60,7 @@ function LearningMapPage() {
   const [loading, setLoading] = useState(true);
   const [building, setBuilding] = useState(false);
   const [view, setView] = useState<"map" | "list">("map");
-  const [status, setStatus] = useState<MapStatus | "all">("all");
+  const [status, setStatus] = useState<MapFilter>("all");
   const [category, setCategory] = useState<string>("all");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -97,10 +97,25 @@ function LearningMapPage() {
 
   const tree = data?.tree ?? [];
   const present = useMemo(() => new Set(tree.map((n) => n.category)), [tree]);
-  const roots = useMemo(() => {
-    const scoped = category === "all" ? tree : tree.filter((n) => n.category === category);
-    return filterTree(scoped, status);
-  }, [tree, category, status]);
+  const roots = useMemo(
+    () => (category === "all" ? tree : tree.filter((n) => n.category === category)),
+    [tree, category],
+  );
+  // Status filters fade non-matching items instead of hiding them, so the map keeps its shape.
+  const highlight = useMemo(() => (status === "all" ? null : highlightTree(roots, status)), [roots, status]);
+  const dimmed = useMemo(() => {
+    if (!highlight) return undefined;
+    return new Set(flatten(roots).map((n) => n.id).filter((id) => !highlight.matches.has(id)));
+  }, [roots, highlight]);
+  const pickStatus = (f: MapFilter) => {
+    setStatus(f);
+    if (f === "all") return;
+    // Open the branches that lead to matches, including any tucked behind "Show more".
+    const h = highlightTree(roots, f);
+    setExpanded((e) => new Set([...e, ...h.openPath]));
+    setShowAll((s) => new Set([...s, ...h.openPath]));
+  };
+  const emptyNote = highlight && highlight.matches.size === 0 ? FILTERS.find((f) => f.key === status)?.empty : null;
   const all = useMemo(() => flatten(tree), [tree]);
   const selected = all.find((n) => n.id === selectedId) ?? null;
   const toggle = (id: string) => setExpanded((e) => { const n = new Set(e); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -157,7 +172,7 @@ function LearningMapPage() {
         </Select>
         <div className="flex flex-wrap gap-1" role="group" aria-label="Status">
           {FILTERS.map((f) => (
-            <Button key={f.key} size="sm" className="rounded-full" variant={status === f.key ? "default" : "ghost"} aria-pressed={status === f.key} onClick={() => setStatus(f.key)}>{f.label}</Button>
+            <Button key={f.key} size="sm" className="rounded-full" variant={status === f.key ? "default" : "ghost"} aria-pressed={status === f.key} onClick={() => pickStatus(f.key)}>{f.label}</Button>
           ))}
         </div>
         <div className="ml-auto flex gap-1">
@@ -170,13 +185,15 @@ function LearningMapPage() {
         <p className="text-sm text-muted-foreground">No concepts yet. Use "Refresh concepts" to find specific ideas within your topics.</p>
       )}
 
-      {roots.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground">Nothing matches these filters.</Card>
-      ) : view === "map" ? (
+      {emptyNote && (
+        <p role="status" className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">{emptyNote}</p>
+      )}
+
+      {view === "map" ? (
         <LearningMapCanvas roots={roots} expanded={expanded} onToggle={toggle} showAll={showAll} onShowMore={showMore}
-          selectedId={selectedId} onSelect={setSelectedId} fitKey={category} />
+          selectedId={selectedId} onSelect={setSelectedId} fitKey={category} dimmed={dimmed} />
       ) : (
-        <Card className="p-4"><TreeList nodes={roots} expanded={expanded} onToggle={toggle} selectedId={selectedId} onSelect={setSelectedId} /></Card>
+        <Card className="p-4"><TreeList nodes={roots} expanded={expanded} onToggle={toggle} selectedId={selectedId} onSelect={setSelectedId} dimmed={dimmed} /></Card>
       )}
 
       {selected && !isMobile && <Card className="p-4">{detail}</Card>}
@@ -217,23 +234,29 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function TreeList({ nodes, expanded, onToggle, selectedId, onSelect, depth = 0 }: { nodes: MapNode[]; expanded: Set<string>; onToggle: (id: string) => void; selectedId: string | null; onSelect: (id: string) => void; depth?: number }) {
+function statusText(n: MapNode): string {
+  const p = n.progress;
+  const base = p.status === "progress" && p.percent !== null ? `${p.percent}% mastered` : STATUS_LABEL[p.status];
+  return p.due > 0 ? `${base} · ${p.due} due` : base;
+}
+
+function TreeList({ nodes, expanded, onToggle, selectedId, onSelect, dimmed, depth = 0 }: { nodes: MapNode[]; expanded: Set<string>; onToggle: (id: string) => void; selectedId: string | null; onSelect: (id: string) => void; dimmed?: Set<string>; depth?: number }) {
   return (
     <ul role={depth === 0 ? "tree" : "group"} className="space-y-1">
       {nodes.map((n) => {
         const open = expanded.has(n.id);
         return (
           <li key={n.id} role="treeitem" aria-expanded={n.children.length ? open : undefined} aria-selected={n.id === selectedId}>
-            <div className="flex items-center gap-2" style={{ paddingLeft: depth * 20 }}>
+            <div className={cn("flex items-center gap-2 transition-opacity", dimmed?.has(n.id) && "opacity-40")} style={{ paddingLeft: depth * 20 }}>
               {n.children.length > 0 ? (
                 <button type="button" className="w-5 text-muted-foreground" aria-label={`${open ? "Collapse" : "Expand"} ${n.label}`} onClick={() => onToggle(n.id)}>{open ? "▾" : "▸"}</button>
               ) : <span className="w-5" />}
               <button type="button" onClick={() => onSelect(n.id)} className={cn("flex-1 rounded-md px-2 py-1 text-left text-sm hover:bg-muted", n.id === selectedId && "bg-primary/10 font-medium", n.level === "category" && "font-semibold")}>
                 {n.label}
               </button>
-              <span className="text-xs text-muted-foreground">{n.sources.length} {n.sources.length === 1 ? "source" : "sources"} · {STATUS_LABEL[n.progress.status]}</span>
+              <span className="text-xs text-muted-foreground">{n.sources.length} {n.sources.length === 1 ? "source" : "sources"} · {statusText(n)}</span>
             </div>
-            {open && n.children.length > 0 && <TreeList nodes={n.children} expanded={expanded} onToggle={onToggle} selectedId={selectedId} onSelect={onSelect} depth={depth + 1} />}
+            {open && n.children.length > 0 && <TreeList nodes={n.children} expanded={expanded} onToggle={onToggle} selectedId={selectedId} onSelect={onSelect} dimmed={dimmed} depth={depth + 1} />}
           </li>
         );
       })}

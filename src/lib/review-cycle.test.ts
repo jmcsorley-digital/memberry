@@ -24,9 +24,9 @@ describe("add all", () => {
 });
 
 describe("mastered", () => {
-  it("needs review state and 180+ days", () => {
-    expect(isMastered(2, 180)).toBe(true);
-    expect(isMastered(2, 179)).toBe(false);
+  it("needs review state and 21+ days", () => {
+    expect(isMastered(2, 21)).toBe(true);
+    expect(isMastered(2, 20)).toBe(false);
     expect(isMastered(1, 400)).toBe(false);
   });
 });

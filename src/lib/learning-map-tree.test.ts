@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTree, filterTree, progressFor, UNCATEGORIZED_ID, type TreeInput } from "./learning-map-tree";
+import { buildTree, highlightTree, progressFor, UNCATEGORIZED_ID, type TreeInput } from "./learning-map-tree";
 
 function input(over: Partial<TreeInput> = {}): TreeInput {
   return {
@@ -58,9 +58,33 @@ describe("learning map tree", () => {
     expect(two.percent).toBe(one.percent);
   });
 
-  it("status filter keeps ancestors of matching nodes", () => {
-    const f = filterTree(buildTree(input()), "review");
-    expect(f.map((n) => n.label)).toEqual(["Business"]);
+  it("keeps a practiced node In progress even when cards are due", () => {
+    const p = progressFor(["v1"], input());
+    expect(p.status).toBe("progress");
+    expect(p.due).toBe(1);
+  });
+
+  it("calls a node Mastered only when every item is mastered", () => {
+    const all = new Map([
+      ["q1", { mastered: true, due: false, started: true }],
+      ["q2", { mastered: true, due: false, started: true }],
+    ]);
+    expect(progressFor(["v1"], input({ itemState: all })).status).toBe("mastered");
+  });
+
+  it("highlights matches and opens the path to them without removing anything", () => {
+    const tree = buildTree(input());
+    const h = highlightTree(tree, "due");
+    expect(h.matches).toEqual(new Set(["category:Business", "topic:Business:t1", "concept:c1"]));
+    expect(h.openPath).toEqual(new Set(["category:Business", "topic:Business:t1"]));
+    expect(tree.map((n) => n.label)).toEqual(["Business", "Uncategorized"]);
+  });
+
+  it("matches progress statuses and reports nothing when none match", () => {
+    const tree = buildTree(input());
+    expect(highlightTree(tree, "progress").matches.has("topic:Business:t1")).toBe(true);
+    expect(highlightTree(tree, "mastered").matches.size).toBe(0);
+    expect(highlightTree(tree, "all").matches.size).toBe(4);
   });
 });
 
