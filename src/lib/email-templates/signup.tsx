@@ -56,7 +56,7 @@ export const SignupEmail = ({
             </Button>
           </Section>
           <Text style={footer}>
-            If you didn't create an account, you can safely ignore this email.
+            You're receiving this because an account was created on {siteName} with this address. If that wasn't you, you can safely ignore this email.
           </Text>
         </Section>
 

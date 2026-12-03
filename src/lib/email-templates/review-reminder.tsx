@@ -83,7 +83,7 @@ const ReviewReminderEmail = ({ sessionCards, dueCount = 10, reviewUrl = `${SITE}
           )}
 
           <Text style={footer}>
-            You're getting this because review reminders are on. Change your cadence in{' '}
+            You're receiving this because review reminders are turned on for your Memberry account. Update your cadence or turn them off in{' '}
             <Link href={`${SITE}/settings`} style={footerLink}>Settings</Link>.
           </Text>
           <Text style={footerTag}>Memberry · Turn what you’re learning into what you remember.</Text>

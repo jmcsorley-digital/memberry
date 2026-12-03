@@ -47,7 +47,7 @@ export const MagicLinkEmail = ({
             </Button>
           </Section>
           <Text style={footer}>
-            If you didn't request this link, you can safely ignore this email.
+            You're receiving this because a sign-in link was requested for your {siteName} account. If you didn't request this link, you can safely ignore this email.
           </Text>
         </Section>
 
