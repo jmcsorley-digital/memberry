@@ -159,7 +159,7 @@ export function WorkbookEditor({
       label: f.title,
     }));
     if (checklistFields.length > 0) {
-      out.push({ id: "__checklist__", kind: "checklist", fields: checklistFields, label: "Checklist" });
+      out.push({ id: "__checklist__", kind: "checklist", fields: checklistFields, label: `Checklist (${checklistFields.length} item${checklistFields.length === 1 ? "" : "s"})` });
     }
     return out;
   }, [workbook]);
@@ -203,6 +203,7 @@ export function WorkbookEditor({
       const prefix = f.kind === "checklist" ? (draftValues[f.key] === "done" ? "[x]  " : "[  ]  ") : "";
       line(prefix + f.title, 12, true, 2);
       if (f.why) line(f.why, 10, false, 4);
+      if (f.kind !== "checklist" && f.placeholder) line(f.placeholder, 10, false, 4);
       if (f.kind !== "checklist") {
         const answer = (draftValues[f.key] ?? "").trim();
         line(answer || "____________________________________________", 11, false, 10);
@@ -357,7 +358,7 @@ export function WorkbookEditor({
               <div className="space-y-4">
                 <Badge variant="secondary" className="w-fit rounded-lg bg-auth-lavender px-3 py-1 text-xs font-bold uppercase tracking-wide text-foreground">
                   {current.kind === "checklist"
-                    ? "Checklist"
+                    ? current.label
                     : `Section ${safeIdx + 1} of ${steps.length}`}
                 </Badge>
 
@@ -370,11 +371,15 @@ export function WorkbookEditor({
                       {current.field.why && (
                         <p className="mt-1.5 text-sm text-muted-foreground">{current.field.why}</p>
                       )}
+                      {/* The prompt stays visible above the box so it can be reread while typing. */}
+                      {current.field.placeholder && (
+                        <p className="mt-3 text-base leading-relaxed text-foreground">{current.field.placeholder}</p>
+                      )}
                     </div>
                     <Textarea
                       key={current.field.key}
                       className="min-h-48 rounded-2xl bg-background/60 p-4 text-base leading-relaxed"
-                      placeholder={current.field.placeholder || "Write your response here…"}
+                      placeholder="Write your response here…"
                       aria-label={current.field.title}
                       value={draftValues[current.field.key] ?? ""}
                       onChange={(e) => setValue(current.field.key, e.target.value)}

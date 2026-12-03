@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 import celebratingMascot from "@/assets/memberry-celebrating.png.asset.json";
 import { cn } from "@/lib/utils";
+import { reviewBreakdown } from "@/lib/review-breakdown";
 import type { QuizAttempt, StudyQuestion } from "./types";
 
 export type SuggestedQ = {
@@ -182,6 +183,9 @@ export function QuizPractice({
               Back to Overview
             </Button>
           </div>
+          {pendingCount > 0 && reviewBreakdown(pendingCount, questions.length - inReviewCount) && (
+            <p className="text-sm text-muted-foreground">{reviewBreakdown(pendingCount, questions.length - inReviewCount)}</p>
+          )}
         </Card>
         <SuggestQuestionSection onSuggest={onSuggest} onAdd={onAddSuggested} />
       </div>

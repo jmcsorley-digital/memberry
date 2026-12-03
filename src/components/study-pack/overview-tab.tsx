@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import readingMascot from "@/assets/memberry-reading.png.asset.json";
 import { cn } from "@/lib/utils";
+import { reviewBreakdown } from "@/lib/review-breakdown";
 
 export type OverviewStats = {
   quizCount: number;
@@ -95,7 +96,7 @@ export function OverviewTab({
           {parsed && (parsed.overview.length > 0 || parsed.keyPoints.length > 0) ? (
             <div className="mt-4 space-y-5">
               {parsed.overview.length > 0 && (
-                <div className="space-y-2.5 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                <div className="space-y-3 text-sm leading-relaxed text-foreground/90 sm:text-base">
                   {parsed.overview.map((p, i) => (
                     <p key={i}>{p}</p>
                   ))}
@@ -105,15 +106,15 @@ export function OverviewTab({
               {parsed.keyPoints.length > 0 && (
                 <div>
                   <h3 className="text-base font-bold text-foreground">Key ideas</h3>
-                  <ol className="mt-3 space-y-3">
+                  <ol className="mt-4 space-y-5">
                     {parsed.keyPoints.map((pt, i) => (
                       <li key={i} className="flex items-start gap-3">
                         <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-auth-blush text-xs font-bold text-primary">
                           {i + 1}
                         </span>
-                        <div className="min-w-0 flex-1 text-sm leading-relaxed">
+                        <div className="min-w-0 flex-1 text-sm leading-relaxed sm:text-base">
                           {pt.title && <p className="font-semibold text-foreground">{pt.title}</p>}
-                          <p className="text-muted-foreground">{pt.body}</p>
+                          <p className="mt-0.5 text-foreground/90">{pt.body}</p>
                         </div>
                       </li>
                     ))}
@@ -124,7 +125,7 @@ export function OverviewTab({
               {parsed.takeaway && (
                 <div className="rounded-2xl border border-border bg-review-panel/50 px-4 py-3 text-sm">
                   <span className="font-semibold text-foreground">Takeaway: </span>
-                  <span className="text-muted-foreground">{parsed.takeaway}</span>
+                  <span className="text-foreground/90">{parsed.takeaway}</span>
                 </div>
               )}
 
@@ -327,16 +328,23 @@ export function OverviewTab({
 
             {totalEligible > 0 && (
               stats.pendingReviewCount > 0 ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full gap-1.5 rounded-xl"
-                  disabled={addingAll}
-                  onClick={onAddAllToReview}
-                >
-                  <Check className="h-4 w-4" />
-                  {addingAll ? "Adding…" : `Add to review (${stats.pendingReviewCount})`}
-                </Button>
+                <div className="space-y-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5 rounded-xl"
+                    disabled={addingAll}
+                    onClick={onAddAllToReview}
+                  >
+                    <Check className="h-4 w-4" />
+                    {addingAll ? "Adding…" : `Add to review (${stats.pendingReviewCount})`}
+                  </Button>
+                  {reviewBreakdown(stats.pendingReviewCount, stats.quizCount - stats.quizSavedCount) && (
+                    <p className="text-center text-xs text-muted-foreground">
+                      {reviewBreakdown(stats.pendingReviewCount, stats.quizCount - stats.quizSavedCount)}
+                    </p>
+                  )}
+                </div>
               ) : (
                 <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <Check className="h-3.5 w-3.5 text-primary" /> All eligible items are saved to review

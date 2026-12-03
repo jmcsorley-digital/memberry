@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import panel from "@/assets/memberry-sign-in-panel.png.asset.json";
+import envelope from "@/assets/memberry-envelope.png.asset.json";
 
 const searchSchema = z.object({
   mode: z.enum(["login", "signup"]).catch("login").default("login"),
@@ -41,7 +42,21 @@ function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [eligible, setEligible] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resend, setResend] = useState<"idle" | "sending" | "sent">("idle");
   const signup = mode === "signup";
+
+  const resendEmail = async () => {
+    if (!sentTo || resend === "sending") return;
+    setResend("sending");
+    const { error } = await supabase.auth.resend({ type: "signup", email: sentTo, options: { emailRedirectTo: window.location.origin } });
+    if (error) {
+      toast.error(error.message);
+      setResend("idle");
+      return;
+    }
+    setResend("sent");
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -49,7 +64,11 @@ function AuthPage() {
     });
   }, [navigate]);
 
-  useEffect(() => setError(null), [mode]);
+  useEffect(() => {
+    setError(null);
+    setSentTo(null);
+    setResend("idle");
+  }, [mode]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,8 +92,8 @@ function AuthPage() {
         // Try immediate login (works when email confirmation disabled)
         const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password });
         if (signInErr) {
-          toast.success("Account created. Check your email to confirm, then sign in.");
-          navigate({ to: "/auth", search: { mode: "login" } });
+          // Email confirmation is on: keep a persistent "check your inbox" screen up instead of a toast.
+          setSentTo(email);
           return;
         }
         navigate({ to: "/onboarding" });
@@ -124,6 +143,34 @@ function AuthPage() {
           <Link to="/" className="mb-8 flex items-center justify-center gap-2 text-xl font-bold text-auth-raspberry lg:hidden">
             <BrandMark className="h-10 w-10" /> Memberry
           </Link>
+          {sentTo ? (
+            <div className="text-center" aria-live="polite">
+              <img src={envelope.url} alt="" aria-hidden="true" className="mx-auto h-36 w-36 object-contain" />
+              <h1 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">Check your inbox.</h1>
+              <p className="mt-4 text-lg text-auth-ink">
+                We sent a confirmation link to <span className="font-semibold">{sentTo}</span>. Click it to finish creating your account, then sign in.
+              </p>
+              <p className="mt-4 rounded-2xl bg-auth-blush/70 px-4 py-3 text-sm text-auth-ink">
+                Don't see it after a minute? Check your spam or promotions folder.
+              </p>
+              <button
+                type="button"
+                onClick={resendEmail}
+                disabled={resend !== "idle"}
+                className="mt-6 text-sm font-medium text-auth-raspberry underline underline-offset-4 disabled:no-underline disabled:opacity-70"
+              >
+                {resend === "sending" ? "Sending…" : resend === "sent" ? "Sent again. Check your inbox." : "Resend the email"}
+              </button>
+              <Link
+                to="/auth"
+                search={{ mode: "login" }}
+                className="mt-6 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-auth-raspberry text-lg font-semibold text-auth-cream shadow-sm outline-none transition hover:brightness-110 focus-visible:ring-4 focus-visible:ring-auth-raspberry/30"
+              >
+                Go to sign in <ArrowRight className="h-5 w-5" />
+              </Link>
+            </div>
+          ) : (
+          <>
           <h1 className="text-center text-4xl font-extrabold tracking-tight sm:text-5xl">
             {signup ? "Create your account." : "Welcome back."}
           </h1>
@@ -255,6 +302,8 @@ function AuthPage() {
               </>
             )}
           </p>
+          </>
+          )}
         </div>
       </main>
     </div>
