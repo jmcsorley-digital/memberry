@@ -1,11 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ArrowRight, FileText, Link2, Plus, Quote, Upload, CheckCircle2 } from "lucide-react";
+import { ArrowRight, FileText, Plus, Quote, CheckCircle2 } from "lucide-react";
 import { sourceType, SOURCE_TYPE_LABEL } from "@/lib/text-source";
 import { youtubeThumbnail, nextReviewDate, todayISO } from "@/lib/sm2";
 import { computeSessionStatus, estimateSessionMinutes } from "@/lib/review-session";
@@ -111,7 +109,6 @@ function Dashboard() {
   const weekDays = data?.weekDays ?? (Array(7).fill(false) as boolean[]);
   const mastered = data?.mastered ?? 0;
   const affirmation = data?.affirmation ?? null;
-  const [link, setLink] = useState("");
 
   const canReview = !session.doneToday && session.remaining > 0 && todayISO() >= nextReviewOn;
   const weeklyTarget = Math.max(1, Math.ceil(7 / Math.max(1, cadenceDays)));
@@ -274,41 +271,6 @@ function Dashboard() {
         )}
       </section>
 
-      {/* Import */}
-      <Card className="flex flex-col gap-4 rounded-[20px] p-4 sm:p-5 lg:flex-row lg:items-center">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
-            <Plus className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="font-bold">Something new to learn?</p>
-            <p className="text-sm text-muted-foreground">Paste a video link or upload your notes.</p>
-          </div>
-        </div>
-        <form
-          className="flex flex-1 flex-col gap-2 sm:flex-row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            openAdd({ url: link.trim() || undefined, mode: "youtube" });
-            setLink("");
-          }}
-        >
-          <div className="relative flex-1">
-            <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              placeholder="Paste a YouTube link…"
-              aria-label="YouTube link"
-              className="h-11 rounded-xl pl-9"
-            />
-          </div>
-          <Button type="submit" className="h-11 rounded-xl px-5">Add source</Button>
-          <Button type="button" variant="outline" className="h-11 gap-2 rounded-xl" onClick={() => openAdd({ mode: "file" })}>
-            <Upload className="h-4 w-4" /> Upload file
-          </Button>
-        </form>
-      </Card>
     </div>
   );
 }
