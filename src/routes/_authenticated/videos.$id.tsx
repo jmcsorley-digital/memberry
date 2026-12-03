@@ -35,6 +35,7 @@ import {
   prepareExistingVideo,
   suggestQuestion,
 } from "@/lib/quiz.functions";
+import { generateQuizFor } from "@/lib/generate-quiz";
 import { replenish, loadCandidates } from "@/lib/review-intake";
 import { autoAddMissedQuestion } from "@/lib/review-intake.functions";
 import { shouldAutoAddMissedQuestion } from "@/lib/review-session";
@@ -350,10 +351,10 @@ function VideoPage() {
     setGenerateError(null);
     try {
       await prep({ data: { video_id: video.id } });
-      const q = await genQ({ data: { video_id: video.id } });
+      const count = await generateQuizFor(genQ, video.id);
       await genT({ data: { video_id: video.id } }).catch(() => {});
       handleRetryQuiz();
-      toast.success(`Generated ${q.count} questions.`);
+      toast.success(`Generated ${count} questions.`);
       await load();
     } catch (err) {
       const m = err instanceof Error ? err.message : "Generation failed";

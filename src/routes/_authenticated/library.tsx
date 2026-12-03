@@ -15,6 +15,7 @@ import { ArrowUpDown, BookOpen, Clock, FileText, LayoutGrid, List, MoreVertical,
 import { sourceType, SOURCE_TYPE_LABEL } from "@/lib/text-source";
 import { youtubeThumbnail } from "@/lib/sm2";
 import { deleteVideo, prepareExistingVideo, generateQuestions, generateTags } from "@/lib/quiz.functions";
+import { generateQuizFor } from "@/lib/generate-quiz";
 import { FilterMenu, type FilterOption } from "@/components/library/filter-menu";
 import { ManageTagsSheet } from "@/components/library/manage-tags-sheet";
 import { filterSources, parseView, PAGE_SIZE, VIEW_STORAGE_KEY, type LibrarySort, type LibraryView } from "@/lib/taxonomy";
@@ -197,9 +198,9 @@ function Library() {
     setBusyId(id);
     try {
       await prep({ data: { video_id: id } });
-      const r = await genQ({ data: { video_id: id } });
+      const count = await generateQuizFor(genQ, id);
       await genT({ data: { video_id: id } }).catch(() => {});
-      toast.success(`Generated ${r.count} questions.`);
+      toast.success(`Generated ${count} questions.`);
       await refresh();
     } catch (err) { toast.error(err instanceof Error ? err.message : "Generation failed"); } finally { setBusyId(null); }
   };

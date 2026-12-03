@@ -12,6 +12,7 @@ import { generateFlashcards } from "@/lib/flashcards.functions";
 import { generateWorkbook } from "@/lib/workbook.functions";
 import { summarizeTranscript } from "@/lib/summary.functions";
 import { packOutcomeMessage } from "@/lib/study-pack";
+import { generateQuizFor } from "@/lib/generate-quiz";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -173,10 +174,10 @@ export function AddVideoFlow({ onComplete, onLaunch, compact: _compact, initialU
   const runQuiz = async (videoId: string) => {
     updateStep("questions", { status: "running", error: undefined });
     try {
-      const s2 = await genQ({ data: { video_id: videoId } });
+      const count = await generateQuizFor(genQ, videoId);
       updateStep("questions", {
         status: "done",
-        detail: `${s2.count} questions ready`,
+        detail: `${count} questions ready`,
         action: launch("/videos/$id", { id: videoId }, "Start quiz"),
       });
       onComplete?.(videoId);
