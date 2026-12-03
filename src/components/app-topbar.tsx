@@ -35,6 +35,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { AddVideoFlow } from "@/components/add-video-flow";
+import { GenerationTray } from "@/components/generation/generation-tray";
 import { todayISO, nextReviewDate } from "@/lib/sm2";
 
 type Header = { title: string; subtitle?: string };
@@ -197,7 +198,6 @@ export function AppTopbar() {
                   initialUrl={addInit.url}
                   initialMode={addInit.mode}
                   onGuardChange={setAddGuard}
-                  onComplete={() => window.dispatchEvent(new CustomEvent("yu:refresh"))}
                   onLaunch={() => setAddOpen(false)}
                 />
               </DialogContent>
@@ -207,7 +207,7 @@ export function AppTopbar() {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Close this window?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Anything you've pasted will be lost, and a study pack that's still building may not finish.
+                    The text you've pasted hasn't been added yet and will be lost.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -216,6 +216,8 @@ export function AppTopbar() {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
+
+            <GenerationTray />
 
             <Popover>
               <PopoverTrigger asChild>

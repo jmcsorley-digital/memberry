@@ -9,6 +9,7 @@ import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { AppTopbar } from "@/components/app-topbar";
 import { ThemeProvider } from "@/components/theme-provider";
+import { GenerationProvider } from "@/components/generation/generation-provider";
 import { needsPolicyAcceptance } from "@/lib/legal/config";
 import { useFocusMode, setFocusMode } from "@/lib/focus-mode";
 
@@ -85,6 +86,7 @@ function AuthedLayout() {
 
   return (
     <ThemeProvider>
+      <GenerationProvider>
       <TutorProvider>
         <SidebarProvider open={sidebarOpen} onOpenChange={handleOpenChange}>
           <div className="flex min-h-screen w-full bg-background">
@@ -100,6 +102,7 @@ function AuthedLayout() {
           <TutorLauncher />
         </SidebarProvider>
       </TutorProvider>
+      </GenerationProvider>
     </ThemeProvider>
   );
 }
