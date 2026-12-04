@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { Rating, State } from "ts-fsrs";
-import { toFsrsCard, scheduler, formatInterval, formatGradeInterval } from "./fsrs";
+import { Rating, State, type Grade } from "ts-fsrs";
+import { toFsrsCard, scheduler, scheduleNext, formatInterval, formatGradeInterval } from "./fsrs";
 import { estimatePdfQuestionTarget } from "./sm2";
 
 const base = {
@@ -9,10 +9,36 @@ const base = {
 };
 
 describe("FSRS", () => {
-  it("new card rated Again comes back within minutes", () => {
+  it("Again brings a new card back tomorrow", () => {
     const now = new Date("2026-10-26T12:00:00Z");
     const next = scheduler(0.9).next(toFsrsCard(base, now), now, Rating.Again).card;
-    expect(next.due.getTime() - now.getTime()).toBeLessThan(60 * 60 * 1000);
+    expect(next.due.getTime() - now.getTime()).toBe(86400000);
+  });
+  it("Again on a card you knew brings it back tomorrow", () => {
+    const now = new Date("2026-10-26T12:00:00Z");
+    const f = scheduler(0.9);
+    const learned = scheduleNext(toFsrsCard(base, now), now, Rating.Good, 0.9);
+    const later = new Date(learned.due.getTime());
+    const lapsed = scheduleNext(learned, later, Rating.Again, 0.9);
+    expect(lapsed.due.getTime() - later.getTime()).toBe(86400000);
+  });
+  it("first review: Again 1 day, Hard 1 week, Good 2 weeks, Easy 1 month", () => {
+    const now = new Date("2026-10-26T12:00:00Z");
+    const c = toFsrsCard(base, now);
+    const days = ([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as Grade[]).map(
+      (g) => Math.round((scheduleNext(c, now, g, 0.9).due.getTime() - now.getTime()) / 86400000),
+    );
+    expect(days).toEqual([1, 7, 14, 30]);
+  });
+  it("later reviews keep Hard within a week and Good/Easy at least 2 weeks/1 month", () => {
+    const now = new Date("2026-10-26T12:00:00Z");
+    const learned = scheduleNext(toFsrsCard(base, now), now, Rating.Good, 0.9);
+    const t = learned.due;
+    const d = (g: Grade) => Math.round((scheduleNext(learned, t, g, 0.9).due.getTime() - t.getTime()) / 86400000);
+    expect(d(Rating.Hard)).toBeLessThanOrEqual(7);
+    expect(d(Rating.Good)).toBeGreaterThanOrEqual(14);
+    expect(d(Rating.Easy)).toBeGreaterThan(d(Rating.Good));
+    expect(scheduleNext(learned, t, Rating.Hard, 0.9).scheduled_days).toBe(7);
   });
   it("Easy schedules further out than Good", () => {
     const now = new Date("2026-10-26T12:00:00Z");

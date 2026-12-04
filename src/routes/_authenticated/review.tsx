@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { todayISO } from "@/lib/sm2";
-import { toFsrsCard, scheduler, previewIntervals, toRowPatch, GRADES, formatInterval, type CardRow } from "@/lib/fsrs";
+import { toFsrsCard, scheduleNext, previewIntervals, toRowPatch, GRADES, formatInterval, type CardRow } from "@/lib/fsrs";
 import { replenish, loadCandidates, DEFAULT_NEW_PER_DAY } from "@/lib/review-intake";
 import { removeFromReview, restoreToReview, type ReviewItemRef } from "@/lib/review-exclusions";
 import { pickSession, normalizeDailyGoal, DEFAULT_DAILY_GOAL, type DailyGoal } from "@/lib/review-session";
@@ -411,7 +411,7 @@ function Review() {
 
   const gradeInner = async (current: DueCard, rating: Grade, wasCorrect: boolean) => {
     const now = new Date();
-    const next = scheduler(retention).next(toFsrsCard(current.row, now), now, rating).card;
+    const next = scheduleNext(toFsrsCard(current.row, now), now, rating, retention);
     const { error: uErr } = await supabase.from("cards").update(toRowPatch(next)).eq("id", current.id);
     if (uErr) { setSaveError(true); return; }
     const { data: rev, error: rErr } = await supabase

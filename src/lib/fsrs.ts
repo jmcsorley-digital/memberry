@@ -1,4 +1,4 @@
-import { createEmptyCard, fsrs, Rating, State, type Card, type Grade } from "ts-fsrs";
+import { createEmptyCard, default_w, fsrs, Rating, State, type Card, type Grade } from "ts-fsrs";
 
 export type CardRow = {
   ease_factor: number;
@@ -46,8 +46,39 @@ export function toFsrsCard(row: CardRow, now = new Date()): Card {
   return createEmptyCard(now);
 }
 
+// First-review stability per grade, in days: Again 1, Hard 7, Good 14, Easy 30.
+const FIRST_STABILITY = [1, 7, 14, 30];
+const WEIGHTS = default_w.map((v, i) => (i < 4 ? FIRST_STABILITY[i] : v));
+
+// No same-day (minute) learning steps: reviews happen in short daily sessions, so a
+// missed card comes back tomorrow rather than in 10 minutes.
 export function scheduler(targetRetention = 0.9) {
-  return fsrs({ request_retention: Math.min(0.97, Math.max(0.7, targetRetention)), enable_fuzz: false });
+  return fsrs({
+    w: WEIGHTS,
+    request_retention: Math.min(0.97, Math.max(0.7, targetRetention)),
+    enable_fuzz: false,
+    learning_steps: [],
+    relearning_steps: [],
+  });
+}
+
+/** Interval rules on every review: Again tomorrow, Hard within a week, Good at least 2 weeks, Easy at least a month. */
+const GRADE_BOUNDS: Record<number, { min?: number; max?: number }> = {
+  [Rating.Again]: { max: 1 },
+  [Rating.Hard]: { max: 7 },
+  [Rating.Good]: { min: 14 },
+  [Rating.Easy]: { min: 30 },
+};
+
+/** Next state of a card after a grade, with the interval rules applied. */
+export function scheduleNext(card: Card, now: Date, grade: Grade, targetRetention = 0.9): Card {
+  const next = scheduler(targetRetention).next(card, now, grade).card;
+  const b = GRADE_BOUNDS[grade];
+  if (!b) return next;
+  const days = Math.round((next.due.getTime() - now.getTime()) / 86400000);
+  const bounded = Math.min(b.max ?? Infinity, Math.max(b.min ?? 0, days));
+  if (bounded === days) return next;
+  return { ...next, due: new Date(now.getTime() + bounded * 86400000), scheduled_days: bounded };
 }
 
 export const GRADES: { grade: Grade; label: string; key: string }[] = [
@@ -58,9 +89,8 @@ export const GRADES: { grade: Grade; label: string; key: string }[] = [
 ];
 
 export function previewIntervals(card: Card, targetRetention: number, now = new Date()) {
-  const f = scheduler(targetRetention);
   const out: Record<number, string> = {};
-  for (const g of GRADES) out[g.grade] = formatGradeInterval(f.next(card, now, g.grade).card.due.getTime() - now.getTime());
+  for (const g of GRADES) out[g.grade] = formatGradeInterval(scheduleNext(card, now, g.grade, targetRetention).due.getTime() - now.getTime());
   return out;
 }
 
