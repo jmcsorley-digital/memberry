@@ -720,6 +720,46 @@ export type Database = {
           },
         ]
       }
+      review_exclusions: {
+        Row: {
+          created_at: string
+          flashcard_id: string | null
+          id: string
+          question_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          flashcard_id?: string | null
+          id?: string
+          question_id?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          flashcard_id?: string | null
+          id?: string
+          question_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_exclusions_flashcard_id_fkey"
+            columns: ["flashcard_id"]
+            isOneToOne: false
+            referencedRelation: "flashcards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "review_exclusions_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reviews: {
         Row: {
           card_id: string
