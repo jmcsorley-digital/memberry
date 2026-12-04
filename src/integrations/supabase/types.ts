@@ -25,6 +25,7 @@ export type Database = {
           user_id: string
           video_id: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -62,6 +63,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           endpoint: string
@@ -95,6 +97,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           difficulty?: number | null
@@ -157,6 +160,7 @@ export type Database = {
           sort_order: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -179,15 +183,16 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          parts: Json
+          parts: NonNullable<Json>
           role: string
           thread_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          parts?: Json
+          parts?: NonNullable<Json>
           role: string
           thread_id: string
           user_id: string
@@ -195,7 +200,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          parts?: Json
+          parts?: NonNullable<Json>
           role?: string
           thread_id?: string
           user_id?: string
@@ -220,6 +225,7 @@ export type Database = {
           user_id: string
           video_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -257,6 +263,7 @@ export type Database = {
           user_email: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -284,6 +291,7 @@ export type Database = {
           user_id: string
           video_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -321,6 +329,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           back: string
           created_at?: string
@@ -357,6 +366,7 @@ export type Database = {
           domain_id: string
           tag_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           domain_id: string
@@ -396,6 +406,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           color_key?: number
           created_at?: string
@@ -428,6 +439,7 @@ export type Database = {
           skill_id: string
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -479,6 +491,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           domain_id: string
@@ -534,6 +547,7 @@ export type Database = {
           user_id: string
           video_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           creator?: string | null
@@ -600,6 +614,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_streak?: number
@@ -672,6 +687,7 @@ export type Database = {
           talking_point: string | null
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           answer: string
           choices?: Json | null
@@ -704,45 +720,6 @@ export type Database = {
           },
         ]
       }
-      review_exclusions: {
-        Row: {
-          created_at: string
-          flashcard_id: string | null
-          id: string
-          question_id: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          flashcard_id?: string | null
-          id?: string
-          question_id?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          flashcard_id?: string | null
-          id?: string
-          question_id?: string | null
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "review_exclusions_flashcard_id_fkey"
-            columns: ["flashcard_id"]
-            isOneToOne: false
-            referencedRelation: "flashcards"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "review_exclusions_question_id_fkey"
-            columns: ["question_id"]
-            isOneToOne: false
-            referencedRelation: "questions"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       reviews: {
         Row: {
           card_id: string
@@ -752,6 +729,7 @@ export type Database = {
           reviewed_at: string
           scheduled_days: number | null
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           id?: string
@@ -787,6 +765,7 @@ export type Database = {
           slug: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           created_at?: string
@@ -827,6 +806,7 @@ export type Database = {
           user_id: string
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           answer?: string
           created_at?: string
@@ -876,19 +856,20 @@ export type Database = {
           created_at: string
           hint: string
           id: string
-          passages: Json
+          passages: NonNullable<Json>
           position: number
           prompt: string
           title: string
           user_id: string
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           content_version: string
           created_at?: string
           hint?: string
           id?: string
-          passages?: Json
+          passages?: NonNullable<Json>
           position: number
           prompt: string
           title: string
@@ -900,7 +881,7 @@ export type Database = {
           created_at?: string
           hint?: string
           id?: string
-          passages?: Json
+          passages?: NonNullable<Json>
           position?: number
           prompt?: string
           title?: string
@@ -928,6 +909,7 @@ export type Database = {
           user_id: string
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           chunk_index: number
           content: string
@@ -965,6 +947,7 @@ export type Database = {
           tag_id: string
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           source?: string
@@ -1016,6 +999,7 @@ export type Database = {
           video_id: string
           youtube_url: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           category_source?: string
@@ -1070,6 +1054,7 @@ export type Database = {
           value: string
           workbook_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           field_key: string
@@ -1101,7 +1086,7 @@ export type Database = {
       workbooks: {
         Row: {
           created_at: string
-          fields: Json
+          fields: NonNullable<Json>
           id: string
           intro: string | null
           is_actionable: boolean
@@ -1110,9 +1095,10 @@ export type Database = {
           user_id: string
           video_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          fields?: Json
+          fields?: NonNullable<Json>
           id?: string
           intro?: string | null
           is_actionable?: boolean
@@ -1123,7 +1109,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          fields?: Json
+          fields?: NonNullable<Json>
           id?: string
           intro?: string | null
           is_actionable?: boolean
@@ -1157,29 +1143,32 @@ export type Database = {
         Returns: Json
       }
       default_affirmations: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           category: string
           text: string
         }[]
       }
       default_affirmations_more: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           category: string
           text: string
         }[]
       }
-      default_category_labels: { Args: never; Returns: string[] }
+      default_category_labels: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       default_motivation: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           takeaway: string
           theme: string
         }[]
       }
       default_motivation_more: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           takeaway: string
           theme: string
