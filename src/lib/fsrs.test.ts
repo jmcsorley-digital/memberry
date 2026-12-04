@@ -22,23 +22,23 @@ describe("FSRS", () => {
     const lapsed = scheduleNext(learned, later, Rating.Again, 0.9);
     expect(lapsed.due.getTime() - later.getTime()).toBe(86400000);
   });
-  it("first review: Again 1 day, Hard 1 week, Good 2 weeks, Easy 1 month", () => {
+  it("first review: Again 1 day, Hard 5 days, Good 2 weeks, Easy 1 month", () => {
     const now = new Date("2026-10-26T12:00:00Z");
     const c = toFsrsCard(base, now);
     const days = ([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as Grade[]).map(
       (g) => Math.round((scheduleNext(c, now, g, 0.9).due.getTime() - now.getTime()) / 86400000),
     );
-    expect(days).toEqual([1, 7, 14, 30]);
+    expect(days).toEqual([1, 5, 14, 30]);
   });
-  it("later reviews keep Hard within a week and Good/Easy at least 2 weeks/1 month", () => {
+  it("later reviews use the same fixed gaps", () => {
     const now = new Date("2026-10-26T12:00:00Z");
-    const learned = scheduleNext(toFsrsCard(base, now), now, Rating.Good, 0.9);
-    const t = learned.due;
-    const d = (g: Grade) => Math.round((scheduleNext(learned, t, g, 0.9).due.getTime() - t.getTime()) / 86400000);
-    expect(d(Rating.Hard)).toBeLessThanOrEqual(7);
-    expect(d(Rating.Good)).toBeGreaterThanOrEqual(14);
-    expect(d(Rating.Easy)).toBeGreaterThan(d(Rating.Good));
-    expect(scheduleNext(learned, t, Rating.Hard, 0.9).scheduled_days).toBe(7);
+    let c = scheduleNext(toFsrsCard(base, now), now, Rating.Good, 0.9);
+    for (let i = 0; i < 4; i++) c = scheduleNext(c, c.due, Rating.Easy, 0.9); // a well-known card
+    const t = c.due;
+    const days = ([Rating.Again, Rating.Hard, Rating.Good, Rating.Easy] as Grade[]).map(
+      (g) => Math.round((scheduleNext(c, t, g, 0.9).due.getTime() - t.getTime()) / 86400000),
+    );
+    expect(days).toEqual([1, 5, 14, 30]);
   });
   it("Easy schedules further out than Good", () => {
     const now = new Date("2026-10-26T12:00:00Z");
@@ -62,7 +62,8 @@ describe("FSRS", () => {
     expect(formatGradeInterval(d)).toBe("1 day");
     expect(formatGradeInterval(4 * d)).toBe("4 days");
     expect(formatGradeInterval(25 * d)).toBe("4 weeks");
-    expect(formatGradeInterval(31 * d)).toBe("4 weeks");
+    expect(formatGradeInterval(30 * d)).toBe("1 month");
+    expect(formatGradeInterval(14 * d)).toBe("2 weeks");
     expect(formatGradeInterval(90 * d)).toBe("3 months");
     expect(formatGradeInterval(400 * d)).toBe("1 year");
   });

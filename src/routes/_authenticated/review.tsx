@@ -802,7 +802,7 @@ function Review() {
                         onClick={() => grade(g.grade)}
                       >
                         <span>{g.label}</span>
-                        <span className="text-xs opacity-90">{previews[g.grade]} · {g.key}</span>
+                        <span className="text-xs opacity-90">{previews[g.grade]}</span>
                       </Button>
                     ))}
                   </div>

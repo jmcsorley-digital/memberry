@@ -46,8 +46,8 @@ export function toFsrsCard(row: CardRow, now = new Date()): Card {
   return createEmptyCard(now);
 }
 
-// First-review stability per grade, in days: Again 1, Hard 7, Good 14, Easy 30.
-const FIRST_STABILITY = [1, 7, 14, 30];
+// First-review stability per grade, in days: Again 1, Hard 5, Good 14, Easy 30.
+const FIRST_STABILITY = [1, 5, 14, 30];
 const WEIGHTS = default_w.map((v, i) => (i < 4 ? FIRST_STABILITY[i] : v));
 
 // No same-day (minute) learning steps: reviews happen in short daily sessions, so a
@@ -62,23 +62,20 @@ export function scheduler(targetRetention = 0.9) {
   });
 }
 
-/** Interval rules on every review: Again tomorrow, Hard within a week, Good at least 2 weeks, Easy at least a month. */
-const GRADE_BOUNDS: Record<number, { min?: number; max?: number }> = {
-  [Rating.Again]: { max: 1 },
-  [Rating.Hard]: { max: 7 },
-  [Rating.Good]: { min: 14 },
-  [Rating.Easy]: { min: 30 },
+/** Fixed review gaps in days, the same on every review: Again 1 day, Hard 5 days,
+ *  Good 2 weeks, Easy 1 month. FSRS still tracks memory (stability, difficulty). */
+export const GRADE_DAYS: Record<number, number> = {
+  [Rating.Again]: 1,
+  [Rating.Hard]: 5,
+  [Rating.Good]: 14,
+  [Rating.Easy]: 30,
 };
 
-/** Next state of a card after a grade, with the interval rules applied. */
+/** Next state of a card after a grade, due exactly GRADE_DAYS later. */
 export function scheduleNext(card: Card, now: Date, grade: Grade, targetRetention = 0.9): Card {
   const next = scheduler(targetRetention).next(card, now, grade).card;
-  const b = GRADE_BOUNDS[grade];
-  if (!b) return next;
-  const days = Math.round((next.due.getTime() - now.getTime()) / 86400000);
-  const bounded = Math.min(b.max ?? Infinity, Math.max(b.min ?? 0, days));
-  if (bounded === days) return next;
-  return { ...next, due: new Date(now.getTime() + bounded * 86400000), scheduled_days: bounded };
+  const days = GRADE_DAYS[grade];
+  return { ...next, due: new Date(now.getTime() + days * 86400000), scheduled_days: days };
 }
 
 export const GRADES: { grade: Grade; label: string; key: string }[] = [
@@ -103,7 +100,7 @@ export function formatGradeInterval(ms: number): string {
   const days = Math.round(ms / DAY_MS);
   if (days < 1) return "Today";
   if (days < 14) return plural(days, "day");
-  if (days < 60) return plural(Math.round(days / 7), "week");
+  if (days < 30) return plural(Math.round(days / 7), "week");
   if (days < 365) return plural(Math.round(days / 30), "month");
   return plural(Math.round(days / 365), "year");
 }
