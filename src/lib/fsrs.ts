@@ -60,8 +60,22 @@ export const GRADES: { grade: Grade; label: string; key: string }[] = [
 export function previewIntervals(card: Card, targetRetention: number, now = new Date()) {
   const f = scheduler(targetRetention);
   const out: Record<number, string> = {};
-  for (const g of GRADES) out[g.grade] = formatInterval(f.next(card, now, g.grade).card.due.getTime() - now.getTime());
+  for (const g of GRADES) out[g.grade] = formatGradeInterval(f.next(card, now, g.grade).card.due.getTime() - now.getTime());
   return out;
+}
+
+const DAY_MS = 86400000;
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+
+/** Grade-button label in days, weeks, months or years. Short relearning steps
+ *  (minutes or hours) read as "Today" since they come back in the same day. */
+export function formatGradeInterval(ms: number): string {
+  const days = Math.round(ms / DAY_MS);
+  if (days < 1) return "Today";
+  if (days < 14) return plural(days, "day");
+  if (days < 60) return plural(Math.round(days / 7), "week");
+  if (days < 365) return plural(Math.round(days / 30), "month");
+  return plural(Math.round(days / 365), "year");
 }
 
 export function formatInterval(ms: number): string {

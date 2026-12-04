@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Rating, State } from "ts-fsrs";
-import { toFsrsCard, scheduler, formatInterval } from "./fsrs";
+import { toFsrsCard, scheduler, formatInterval, formatGradeInterval } from "./fsrs";
 import { estimatePdfQuestionTarget } from "./sm2";
 
 const base = {
@@ -28,6 +28,17 @@ describe("FSRS", () => {
   it("formats intervals", () => {
     expect(formatInterval(10 * 60000)).toBe("10m");
     expect(formatInterval(3 * 86400000)).toBe("3d");
+  });
+
+  it("labels grade buttons in days, weeks, months and years", () => {
+    const d = 86400000;
+    expect(formatGradeInterval(10 * 60000)).toBe("Today");
+    expect(formatGradeInterval(d)).toBe("1 day");
+    expect(formatGradeInterval(4 * d)).toBe("4 days");
+    expect(formatGradeInterval(25 * d)).toBe("4 weeks");
+    expect(formatGradeInterval(31 * d)).toBe("4 weeks");
+    expect(formatGradeInterval(90 * d)).toBe("3 months");
+    expect(formatGradeInterval(400 * d)).toBe("1 year");
   });
 });
 
