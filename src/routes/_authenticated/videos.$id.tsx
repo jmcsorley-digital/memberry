@@ -259,6 +259,8 @@ function VideoPage() {
           .select("id")
           .single();
         if (error) throw error;
+        // Adding it back by hand undoes an earlier "Remove from review".
+        await supabase.from("review_exclusions").delete().eq("question_id", q.id);
         setRemembered((r) => ({ ...r, [q.id]: data.id }));
         setStats((s) => ({
           ...s,
@@ -292,7 +294,9 @@ function VideoPage() {
   const handleAutoAddMissed = async (q: StudyQuestion) => {
     try {
       const res = await autoAddMissedFn({ data: { questionId: q.id } });
-      setRemembered((r) => ({ ...r, [q.id]: res.cardId }));
+      if (!res.cardId) return; // removed from review earlier; leave it out
+      const cardId = res.cardId;
+      setRemembered((r) => ({ ...r, [q.id]: cardId }));
       if (res.created) {
         setAutoAdded((a) => ({ ...a, [q.id]: true }));
         setStats((s) => ({

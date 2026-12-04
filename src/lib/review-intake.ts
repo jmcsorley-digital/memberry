@@ -1,6 +1,7 @@
 // Daily intake: moves library items (quiz questions + flashcards) that aren't
 // in review yet into the review list, a few per day.
 import { DEFAULT_DAILY_GOAL, intakeAllowance } from "./review-session";
+import { loadExcluded } from "./review-exclusions";
 
 export type Candidate = { kind: "question" | "flashcard"; id: string; sourceId: string; sourceCreatedAt: string };
 
@@ -39,13 +40,15 @@ export async function loadCandidates(client: any, userId: string, sourceId?: str
   let fq = client.from("flashcards").select("id, deck_id, flashcard_decks!inner(video_id, created_at)").eq("user_id", userId);
   if (sourceId) fq = fq.eq("flashcard_decks.video_id", sourceId);
   if (deckId) fq = fq.eq("deck_id", deckId);
-  const [q, f, c] = await Promise.all([
+  const [q, f, c, ex] = await Promise.all([
     deckId ? Promise.resolve({ data: [] }) : qq,
     fq,
     client.from("cards").select("question_id, flashcard_id").eq("user_id", userId),
+    loadExcluded(client, userId),
   ]);
-  const haveQ = new Set((c.data ?? []).map((r: any) => r.question_id).filter(Boolean));
-  const haveF = new Set((c.data ?? []).map((r: any) => r.flashcard_id).filter(Boolean));
+  // Items already in review, or removed from review, aren't candidates.
+  const haveQ = new Set<string>([...(c.data ?? []).map((r: any) => r.question_id).filter(Boolean), ...ex.questions]);
+  const haveF = new Set<string>([...(c.data ?? []).map((r: any) => r.flashcard_id).filter(Boolean), ...ex.flashcards]);
   const out: Candidate[] = [];
   for (const r of q.data ?? []) {
     if (!haveQ.has(r.id)) out.push({ kind: "question", id: r.id, sourceId: r.video_id, sourceCreatedAt: r.videos?.created_at ?? "" });

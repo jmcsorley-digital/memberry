@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Rating } from "ts-fsrs";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { insertCards } from "@/lib/review-intake";
+import { isExcluded, loadExcluded } from "@/lib/review-exclusions";
 import { scheduler, toFsrsCard, toRowPatch, type CardRow } from "@/lib/fsrs";
 
 const missedQuestionSchema = z.object({
@@ -29,6 +30,11 @@ export const autoAddMissedQuestion = createServerFn({ method: "POST" })
 
     if (qErr) throw qErr;
     if (!q) throw new Error("Question not found");
+
+    // The person removed this question from review; respect that.
+    if (isExcluded(await loadExcluded(supabase, userId), { questionId: data.questionId, flashcardId: null })) {
+      return { cardId: null, created: false };
+    }
 
     // If a card already exists for this question, leave it untouched.
     const { data: existing, error: exErr } = await supabase

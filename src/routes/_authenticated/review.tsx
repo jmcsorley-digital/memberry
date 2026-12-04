@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { todayISO } from "@/lib/sm2";
 import { toFsrsCard, scheduler, previewIntervals, toRowPatch, GRADES, formatInterval, type CardRow } from "@/lib/fsrs";
 import { replenish, loadCandidates, DEFAULT_NEW_PER_DAY } from "@/lib/review-intake";
+import { removeFromReview, restoreToReview, type ReviewItemRef } from "@/lib/review-exclusions";
 import { pickSession, normalizeDailyGoal, DEFAULT_DAILY_GOAL, type DailyGoal } from "@/lib/review-session";
 import { reviewEmptyState } from "@/lib/review-empty-state";
 import {
@@ -17,7 +18,7 @@ import {
 } from "@/lib/review-formats";
 import type { Grade } from "ts-fsrs";
 import { toast } from "sonner";
-import { Check, X, Plus, Shuffle, Lightbulb, ArrowRight, Focus, FileText, Sparkles, Minimize2, Flame } from "lucide-react";
+import { Check, X, Plus, Shuffle, Lightbulb, ArrowRight, Focus, FileText, Sparkles, Minimize2, Flame, SkipForward, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTutorPageContext, useTutor } from "@/components/tutor/tutor-provider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -57,6 +58,9 @@ function toRow(c: any): CardRow {
 type DueCard = {
   id: string;
   sourceId: string | null;
+  ref: ReviewItemRef;
+  /** Original card columns, used to put a removed card back on undo. */
+  raw: Record<string, unknown>;
   row: CardRow;
   kind: "quiz" | "flashcard";
   format: ReviewFormat;
@@ -75,7 +79,8 @@ type DueCard = {
 type TagOpt = { id: string; label: string };
 type SourceOpt = { id: string; title: string; category: string | null };
 export type ReviewFilters = { category: string | null; tag: string | null; source: string | null };
-const CARD_COLS = "id, ease_factor, interval, next_review_date, stability, difficulty, reps, lapses, fsrs_state, last_review, due_at";
+const CARD_COLS = "id, question_id, flashcard_id, status, ease_factor, interval, next_review_date, stability, difficulty, reps, lapses, fsrs_state, last_review, due_at";
+const RAW_KEYS = CARD_COLS.split(", ");
 
 function build(c: any): DueCard | null {
   const row = toRow(c);
@@ -90,7 +95,9 @@ function build(c: any): DueCard | null {
   } else return null;
   const hasChoices = (question.choices?.length ?? 0) >= 2 && question.correct_index != null;
   const format = pickFormat({ kind, stability: row.stability, reps: row.reps, hasChoices, answer: question.answer });
-  const card: DueCard = { id: c.id, sourceId: c.questions?.video_id ?? c.flashcards?.flashcard_decks?.video_id ?? null, row, kind, format, question, mastered: isMastered(row.fsrs_state, row.interval) };
+  const raw = Object.fromEntries(RAW_KEYS.map((k) => [k, c[k]]));
+  const ref: ReviewItemRef = { questionId: c.question_id ?? null, flashcardId: c.flashcard_id ?? null };
+  const card: DueCard = { id: c.id, sourceId: c.questions?.video_id ?? c.flashcards?.flashcard_decks?.video_id ?? null, ref, raw, row, kind, format, question, mastered: isMastered(row.fsrs_state, row.interval) };
   if (format === "truefalse") card.tf = buildTrueFalse(question.choices!, question.correct_index!);
   if (format === "blank") card.blank = blankWord(question.answer) ?? undefined;
   return card;
@@ -322,6 +329,86 @@ function Review() {
     finally { savingRef.current = false; setSaving(false); }
   };
 
+  /** Streak + "done today" fields for finishing today's session. */
+  const sessionDonePatch = async (uid: string, today: string): Promise<Record<string, unknown>> => {
+    const { data: p } = await supabase.from("profiles").select("current_streak, longest_streak, streak_last_day").eq("user_id", uid).maybeSingle();
+    const last = p?.streak_last_day ?? null;
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    let streak = p?.current_streak ?? 0;
+    if (last !== today) streak = last === y.toISOString().slice(0, 10) ? streak + 1 : 1;
+    setStreak(streak);
+    setDoneToday(true);
+    return {
+      current_streak: streak,
+      longest_streak: Math.max(p?.longest_streak ?? 0, streak),
+      streak_last_day: today,
+      session_done_on: today,
+    };
+  };
+
+  /** The queue just ran out without a grade (last card skipped or removed). */
+  const queueEmptied = async () => {
+    const uid = userIdRef.current;
+    if (!uid) return;
+    if (!bonus && session.done > 0) {
+      const today = todayISO();
+      const patch = await sessionDonePatch(uid, today);
+      await supabase.from("profiles").update(patch as any).eq("user_id", uid);
+      window.dispatchEvent(new CustomEvent("yu:refresh"));
+    }
+    void loadEmptyInfo(uid);
+  };
+
+  /** Leave the current card out of this session without grading it; it stays due. */
+  const skip = () => {
+    if (!queue[0] || revealed || savingRef.current) return;
+    const wasLast = queue.length === 1;
+    setQueue((q) => q.slice(1));
+    setTotal((t) => Math.max(0, t - 1));
+    resetCard();
+    if (wasLast) void queueEmptied();
+  };
+
+  /** Take the current card out of spaced repetition for good (undo from the toast). */
+  const removeCurrent = async () => {
+    const card = queue[0];
+    const uid = userIdRef.current;
+    if (!card || !uid || savingRef.current) return;
+    savingRef.current = true; setSaving(true);
+    try {
+      await removeFromReview(supabase, uid, card.id, card.ref);
+    } catch (e) {
+      console.error(e);
+      toast.error("Couldn't remove that card. Please try again.");
+      return;
+    } finally { savingRef.current = false; setSaving(false); }
+    if (lastRef.current?.card.id === card.id) lastRef.current = null;
+    const wasLast = queue.length === 1;
+    setQueue((q) => q.slice(1));
+    setTotal((t) => Math.max(0, t - 1));
+    resetCard();
+    window.dispatchEvent(new CustomEvent("yu:refresh"));
+    toast("Removed from your reviews", {
+      description: "It won't come back unless you add it again from its study pack.",
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          try {
+            await restoreToReview(supabase, uid, card.raw, card.ref);
+            setQueue((q) => [card, ...q]);
+            setTotal((t) => t + 1);
+            resetCard();
+            window.dispatchEvent(new CustomEvent("yu:refresh"));
+          } catch (e) {
+            console.error(e);
+            toast.error("Couldn't put that card back.");
+          }
+        },
+      },
+    });
+    if (wasLast) void queueEmptied();
+  };
+
   const gradeInner = async (current: DueCard, rating: Grade, wasCorrect: boolean) => {
     const now = new Date();
     const next = scheduler(retention).next(toFsrsCard(current.row, now), now, rating).card;
@@ -349,19 +436,7 @@ function Review() {
         session_day: today,
         session_progress: nextProgress,
       };
-      if (queue.length === 1) {
-        const { data: p } = await supabase.from("profiles").select("current_streak, longest_streak, streak_last_day").eq("user_id", uid).maybeSingle();
-        const last = p?.streak_last_day ?? null;
-        const y = new Date(); y.setDate(y.getDate() - 1);
-        let streak = p?.current_streak ?? 0;
-        if (last !== today) streak = last === y.toISOString().slice(0, 10) ? streak + 1 : 1;
-        patch.current_streak = streak;
-        setStreak(streak);
-        patch.longest_streak = Math.max(p?.longest_streak ?? 0, streak);
-        patch.streak_last_day = today;
-        patch.session_done_on = today;
-        setDoneToday(true);
-      }
+      if (queue.length === 1) Object.assign(patch, await sessionDonePatch(uid, today));
       await supabase.from("profiles").upsert(patch as any, { onConflict: "user_id" });
       window.dispatchEvent(new CustomEvent("yu:refresh"));
     }
@@ -410,6 +485,7 @@ function Review() {
         const i = Number(e.key) - 1; if (i < (current.question.choices?.length ?? 0)) setPicked(i);
       }
       if (current.format === "truefalse" && (e.key === "t" || e.key === "f")) setTfPick(e.key === "t");
+      if (e.key === "s" || e.key === "S") { skip(); return; }
       if (e.key === "Enter") { e.preventDefault(); checkAnswer(); }
       return;
     }
@@ -693,9 +769,14 @@ function Review() {
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               {!revealed ? (
-                <Button variant="outline" className="h-11 gap-2 rounded-xl" onClick={hint} disabled={!tutorCtx}>
-                  <Lightbulb className="h-4 w-4" /> Get a hint
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" className="h-11 gap-2 rounded-xl" onClick={hint} disabled={!tutorCtx}>
+                    <Lightbulb className="h-4 w-4" /> Get a hint
+                  </Button>
+                  <Button variant="ghost" className="h-11 gap-2 rounded-xl text-muted-foreground" onClick={skip}>
+                    <SkipForward className="h-4 w-4" aria-hidden /> Skip
+                  </Button>
+                </div>
               ) : <span />}
               {!revealed && current.format === "flip" && (
                 <Button className="h-11 gap-2 rounded-xl px-6" onClick={() => reveal(null)}>Reveal answer <ArrowRight className="h-4 w-4" /></Button>
@@ -728,9 +809,16 @@ function Review() {
                 </div>
               )
             )}
+            {revealed && (
+              <div className="mt-3 flex justify-end">
+                <Button variant="ghost" size="sm" className="gap-1.5 rounded-lg text-muted-foreground" disabled={saving} onClick={() => void removeCurrent()}>
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden /> Remove from review
+                </Button>
+              </div>
+            )}
           </Card>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>1–4 select or grade · Enter check · Space flip · Z undo{focus ? " · Esc exit focus" : ""}</span>
+            <span>1–4 select or grade · Enter check · Space flip · S skip · Z undo{focus ? " · Esc exit focus" : ""}</span>
             <Link to="/dashboard" onClick={() => setFocusMode(false)} className="underline">End session</Link>
           </div>
         </div>
